@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.0.5 — Phase 4b: Owner management screens
+- Implemented `ManageCore.gs` (pure validation, phone/plate normalisation, `D-22` derived report tokens, VPA validation/masking, `D-27`/`D-28` reminder template & due queue, `D-4` follow-up derivation, `D-25` worker wash counts, `D-29` BOM+CRLF CSV builder with formula-injection guard) + `tests/unit/managecore.test.js`.
+- Implemented `Manage.gs`, `Followups.gs`, and `Export.gs` (27 `owner.*` endpoints with `LockService`, `requestId` idempotency, `updateRow` whitelist, and `Audit` logging).
+- Updated `Schema.gs` (10th tab `Followups`, `Customers.token_version`, `Workers.pin_changed_at`, `Settings.default_country_code`), `Setup.gs` (idempotent migration & defaults), `Sheet.gs` (`updateRow`), `AuthCore.gs`, `Auth.gs` (`D-22`, `D-24`), `Api.gs`, `Code.gs` (`0.0.5`), and `Tests.gs` (tests 17–19).
+- Implemented `/owner` management views (`customers.js`, `plans.js`, `reminders.js`, `followups.js`, `workers.js`, `settings.js`, `export.js`), Home follow-ups widget, Customer edit/vehicles/notes/report-link controls, WhatsApp/report URL helpers in `web/shared/format.js`, and `scripts/api-tests-manage.js`.
+
 ## v0.0.5-a — Phase 4a: Owner money screens
 - Implemented `DashboardCore.gs` (`computeHome`, `buildDuesRows`, `filterAndSortDues`, `customerStatus`, `photoState`, `summariseCustomer`) + `tests/unit/dashboardcore.test.js`.
 - Implemented `Dashboard.gs` (`owner.getHome`, `owner.listDues`, `owner.getCustomer`, Drive usage 10-min cache, editor-only `seedLoadTestData`/`cleanupLoadTestData`).

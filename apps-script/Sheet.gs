@@ -151,6 +151,56 @@ function updateRowByKey(name, keyCol, keyVal, patchObj) {
   });
 }
 
+function updateRow(tabName, keyColumn, keyValue, patchObject) {
+  if (UPDATE_WHITELIST_TABS.indexOf(tabName) === -1) {
+    throw new AppError_('NOT_ALLOWED', tabName + ' cannot be updated.', false);
+  }
+  var headers = SCHEMA[tabName];
+  if (!headers) {
+    throw new AppError_('SERVER_ERROR', 'Unknown table: ' + tabName, false);
+  }
+  var keyIdx = headers.indexOf(keyColumn);
+  if (keyIdx === -1) {
+    throw new AppError_('SERVER_ERROR', 'Invalid key column: ' + keyColumn, false);
+  }
+  var cleanPatch = Object.assign({}, patchObject || {});
+  delete cleanPatch[keyColumn];
+
+  return withScriptLock_(function () {
+    var sheet = getSS().getSheetByName(tabName);
+    if (!sheet) {
+      throw new AppError_('SERVER_ERROR', 'Missing sheet tab: ' + tabName, false);
+    }
+    var values = sheet.getDataRange().getValues();
+    for (var r = 1; r < values.length; r++) {
+      if (String(values[r][keyIdx]) === String(keyValue)) {
+        var updated = values[r].slice();
+        var changes = {};
+        for (var c = 0; c < headers.length; c++) {
+          var colName = headers[c];
+          if (Object.prototype.hasOwnProperty.call(cleanPatch, colName)) {
+            var oldVal = values[r][c];
+            var newVal = cleanPatch[colName];
+            if (String(oldVal) !== String(newVal)) {
+              var isSecret = /_hash$/i.test(colName);
+              changes[colName] = isSecret ? 'changed' : { old: oldVal, new: newVal };
+            }
+            updated[c] = newVal;
+          }
+        }
+        sheet.getRange(r + 1, 1, 1, headers.length).setValues([updated]);
+        clearTableCache(tabName);
+        var rowObj = {};
+        for (var h = 0; h < headers.length; h++) {
+          rowObj[headers[h]] = updated[h];
+        }
+        return { updated: true, row: rowObj, changes: changes };
+      }
+    }
+    return { updated: false, row: null, changes: {} };
+  });
+}
+
 function AppError_(code, message, retryable) {
   this.code = code;
   this.message = message;

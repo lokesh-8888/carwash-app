@@ -9,10 +9,11 @@ var SCHEMA = {
   Plans: ['plan_code', 'label', 'price', 'active'],
   Customers: [
     'customer_id', 'name', 'phone', 'flat_or_address', 'plan_code',
-    'custom_price', 'start_date', 'end_date', 'active', 'report_token_hash', 'notes'
+    'custom_price', 'start_date', 'end_date', 'active', 'report_token_hash', 'notes',
+    'token_version'
   ],
   Vehicles: ['vehicle_id', 'customer_id', 'type', 'number_plate', 'model', 'colour', 'active'],
-  Workers: ['worker_id', 'name', 'phone', 'pin_hash', 'active'],
+  Workers: ['worker_id', 'name', 'phone', 'pin_hash', 'active', 'pin_changed_at'],
   Washes: ['wash_id', 'vehicle_id', 'customer_id', 'worker_id', 'washed_at', 'photo_file_id', 'photo_deleted', 'source'],
   Invoices: [
     'invoice_ref', 'customer_id', 'month', 'line_items_json', 'amount_due',
@@ -26,14 +27,18 @@ var SCHEMA = {
   Settings: [
     'business_name', 'logo_url', 'owner_slug', 'owner_name', 'owner_vpa',
     'whatsapp_number', 'owner_pin_hash', 'invoice_prefix', 'billing_day',
-    'reminder_days', 'reminder_template', 'worker_language', 'photo_retention_days', 'last_backup_at'
+    'reminder_days', 'reminder_template', 'worker_language', 'photo_retention_days', 'last_backup_at',
+    'default_country_code'
   ],
-  Audit: ['audit_id', 'at', 'actor_role', 'actor_id', 'action', 'target', 'detail', 'device_id']
+  Audit: ['audit_id', 'at', 'actor_role', 'actor_id', 'action', 'target', 'detail', 'device_id'],
+  Followups: ['followup_id', 'customer_id', 'kind', 'note', 'invoice_ref', 'next_followup_date', 'created_at', 'created_by']
 };
 
 var WASH_SOURCES = ['app', 'manual', 'late'];
 
 var CACHEABLE_TABS = ['Customers', 'Vehicles', 'Workers', 'Plans', 'Settings'];
 
-var APPEND_ONLY_TABS = ['Washes', 'Payments', 'Audit'];
+var APPEND_ONLY_TABS = ['Washes', 'Payments', 'Audit', 'Followups'];
+
+var UPDATE_WHITELIST_TABS = ['Customers', 'Vehicles', 'Plans', 'Workers', 'Settings'];
 

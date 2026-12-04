@@ -128,6 +128,30 @@ function runAllTests() {
   var zeroDrive = computeDriveUsageFromValues_(1024, 0);
   assert('drive_zero_limit_safe', zeroDrive.available === false && zeroDrive.percent === null);
 
+  // 17. Phase 4b: Migration idempotent (10 tabs, new columns present)
+  var mig2 = setup();
+  assert('migration_10_tabs_idempotent', Object.keys(SCHEMA).length === 10 && Boolean(ss.getSheetByName('Followups')) && mig2.tabsCreated.length === 0 && mig2.columnsAdded.length === 0);
+
+  // 18. Phase 4b: updateRow whitelist refuses Washes, Payments, Invoices, Audit, Followups
+  var blockedTabs = ['Washes', 'Payments', 'Invoices', 'Audit', 'Followups'];
+  var allRefused = true;
+  for (var bt = 0; bt < blockedTabs.length; bt++) {
+    var threw = false;
+    try {
+      updateRow(blockedTabs[bt], SCHEMA[blockedTabs[bt]][0], 'X', {});
+    } catch (e) {
+      threw = e && e.code === 'NOT_ALLOWED';
+    }
+    if (!threw) allRefused = false;
+  }
+  assert('updateRow_whitelist_enforced', allRefused);
+
+  // 19. Phase 4b: Derived token round trip + regenerate
+  var rl1 = ownerGetReportLink({ role: 'owner', id: 'OWNER', deviceId: 'test' }, { customerId: 'CW002' });
+  var reg2 = ownerRegenerateCustomerToken({ role: 'owner', id: 'OWNER', deviceId: 'test' }, { customerId: 'CW002' });
+  var rl2 = ownerGetReportLink({ role: 'owner', id: 'OWNER', deviceId: 'test' }, { customerId: 'CW002' });
+  assert('derived_token_round_trip', rl2.matches === true && rl2.token === reg2.customerToken && rl1.token !== rl2.token);
+
   var failed = 0;
   for (var r = 0; r < results.length; r++) {
     var item = results[r];

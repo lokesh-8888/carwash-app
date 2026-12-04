@@ -72,8 +72,9 @@ function setup() {
     summary.secretsCreated.push('SIGNING_SECRET');
   }
 
-  // Default Settings row if empty
-  if (readTable('Settings', { useCache: false }).length === 0) {
+  // Default Settings row if empty, or backfill blank Phase 4b defaults
+  var existingSettings = readTable('Settings', { useCache: false });
+  if (existingSettings.length === 0) {
     appendRows('Settings', [{
       business_name: 'Your Car Wash',
       logo_url: '',
@@ -84,13 +85,23 @@ function setup() {
       owner_pin_hash: '',
       invoice_prefix: 'CW',
       billing_day: 1,
-      reminder_days: '5,8,11',
-      reminder_template: '',
+      reminder_days: '5,10,20',
+      reminder_template: DEFAULT_REMINDER_TEMPLATE,
       worker_language: 'te',
       photo_retention_days: 90,
-      last_backup_at: ''
+      last_backup_at: '',
+      default_country_code: '91'
     }]);
     summary.defaultsSeeded.push('Settings');
+  } else {
+    var curSet = existingSettings[0];
+    var patchSet = {};
+    if (!String(curSet.default_country_code || '').trim()) patchSet.default_country_code = '91';
+    if (!String(curSet.reminder_days || '').trim()) patchSet.reminder_days = '5,10,20';
+    if (!String(curSet.reminder_template || '').trim()) patchSet.reminder_template = DEFAULT_REMINDER_TEMPLATE;
+    if (Object.keys(patchSet).length > 0) {
+      updateRow('Settings', 'owner_slug', curSet.owner_slug, patchSet);
+    }
   }
 
   // Default Plans if empty

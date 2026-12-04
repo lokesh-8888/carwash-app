@@ -81,6 +81,60 @@ function dispatchAction(payload) {
       return ownerListDues(payload);
     case 'owner.getCustomer':
       return ownerGetCustomer(payload);
+    case 'owner.listCustomerDirectory':
+      return ownerListCustomerDirectory();
+    case 'owner.createCustomer':
+      return ownerCreateCustomer(actor, payload);
+    case 'owner.updateCustomer':
+      return ownerUpdateCustomer(actor, payload);
+    case 'owner.stopCustomer':
+      return ownerStopCustomer(actor, payload);
+    case 'owner.reactivateCustomer':
+      return ownerReactivateCustomer(actor, payload);
+    case 'owner.addVehicle':
+      return ownerAddVehicle(actor, payload);
+    case 'owner.updateVehicle':
+      return ownerUpdateVehicle(actor, payload);
+    case 'owner.deactivateVehicle':
+      return ownerDeactivateVehicle(actor, payload);
+    case 'owner.reactivateVehicle':
+      return ownerReactivateVehicle(actor, payload);
+    case 'owner.listPlans':
+      return ownerListPlans();
+    case 'owner.createPlan':
+      return ownerCreatePlan(actor, payload);
+    case 'owner.updatePlan':
+      return ownerUpdatePlan(actor, payload);
+    case 'owner.createWorker':
+      return ownerCreateWorker(actor, payload);
+    case 'owner.resetWorkerPin':
+      return ownerResetWorkerPin(actor, payload);
+    case 'owner.reactivateWorker':
+      return ownerReactivateWorker(actor, payload);
+    case 'owner.workerWashCounts':
+      return ownerWorkerWashCounts(payload);
+    case 'owner.updateSettings':
+      return ownerUpdateSettings(actor, payload);
+    case 'owner.changeVpa':
+      return ownerChangeVpa(actor, payload);
+    case 'owner.getReportLink':
+      return ownerGetReportLink(actor, payload);
+    case 'owner.addFollowup':
+      return ownerAddFollowup(actor, payload);
+    case 'owner.completeFollowup':
+      return ownerCompleteFollowup(actor, payload);
+    case 'owner.listFollowups':
+      return ownerListFollowups();
+    case 'owner.getReminderQueue':
+      return ownerGetReminderQueue();
+    case 'owner.buildReminder':
+      return ownerBuildReminder(actor, payload);
+    case 'owner.logReminder':
+      return ownerLogReminder(actor, payload);
+    case 'owner.customerNotes':
+      return ownerCustomerNotes(payload);
+    case 'owner.exportMonth':
+      return ownerExportMonth(payload);
     default:
       throw new AppError_('NOT_ALLOWED', 'Not allowed.', false);
   }

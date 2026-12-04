@@ -36,6 +36,32 @@ Run these steps in order against your **TEST** Sheet and Apps Script project:
     git push origin main --tags
     ```
 
+## Phase 4b (v0.0.5 — Owner Management Screens)
+
+1. Push Apps Script from `apps-script/` and update the **existing** Web App deployment to a new version (**Deploy > Manage deployments > Edit > Version: New version > Deploy**):
+   ```powershell
+   cd apps-script
+   npx @google/clasp push
+   ```
+2. In the Apps Script editor, run **`setup()`** (creates 10th tab `Followups`, adds `token_version`, `pin_changed_at`, `default_country_code` columns, backfills default `reminder_days` / `reminder_template`), then run **`runAllTests()`**; expect all 19 tests to log `PASS`.
+3. From repo root, run unit and API test suites (keep golden data in place; do NOT run `resetBillingTestData()`):
+   ```powershell
+   cd ..
+   node --test tests/unit
+   node --env-file=.env scripts/api-tests.js
+   node --env-file=.env scripts/api-tests-owner.js
+   node --env-file=.env scripts/api-tests-manage.js
+   ```
+4. Push branch `phase-4b` and open `<preview-url>/owner/?o=test1` on laptop and real phone.
+5. Complete the device checklist in `docs/phase4b-report.md` (Customers & Vehicles add/edit/stop/reactivate, Plans add/edit, Reminders WhatsApp click-to-chat + S-2 text, Follow-ups add/complete/Home widget, Workers add/reset PIN kills old session/wash counts, Settings + S-1 UPI change alert, Export two Excel CSVs with Telugu text).
+6. Merge `phase-4b` into `main` and tag `v0.0.5`:
+   ```powershell
+   git checkout main
+   git merge --no-ff phase-4b -m "Merge phase-4b (v0.0.5)"
+   git tag -a v0.0.5 -m "Phase 4b: owner management screens"
+   git push origin main --tags
+   ```
+
 ## Phase 2 (v0.0.3 — Billing Engine)
 
 1. Push the updated Apps Script files from `apps-script/`:
@@ -105,6 +131,32 @@ Run these steps in order against your **TEST** Sheet and Apps Script project:
     git tag -a v0.0.4 -m "Phase 3: worker app"
     git push origin main --tags
     ```
+
+## Phase 4b (v0.0.5 — Owner Management Screens)
+
+1. Push Apps Script from `apps-script/` and update the **existing** Web App deployment to a new version (**Deploy > Manage deployments > Edit > Version: New version > Deploy**):
+   ```powershell
+   cd apps-script
+   npx @google/clasp push
+   ```
+2. In the Apps Script editor, run **`setup()`** (creates 10th tab `Followups`, adds `token_version`, `pin_changed_at`, `default_country_code` columns, backfills default `reminder_days` / `reminder_template`), then run **`runAllTests()`**; expect all 19 tests to log `PASS`.
+3. From repo root, run unit and API test suites (keep golden data in place; do NOT run `resetBillingTestData()`):
+   ```powershell
+   cd ..
+   node --test tests/unit
+   node --env-file=.env scripts/api-tests.js
+   node --env-file=.env scripts/api-tests-owner.js
+   node --env-file=.env scripts/api-tests-manage.js
+   ```
+4. Push branch `phase-4b` and open `<preview-url>/owner/?o=test1` on laptop and real phone.
+5. Complete the device checklist in `docs/phase4b-report.md` (Customers & Vehicles add/edit/stop/reactivate, Plans add/edit, Reminders WhatsApp click-to-chat + S-2 text, Follow-ups add/complete/Home widget, Workers add/reset PIN kills old session/wash counts, Settings + S-1 UPI change alert, Export two Excel CSVs with Telugu text).
+6. Merge `phase-4b` into `main` and tag `v0.0.5`:
+   ```powershell
+   git checkout main
+   git merge --no-ff phase-4b -m "Merge phase-4b (v0.0.5)"
+   git tag -a v0.0.5 -m "Phase 4b: owner management screens"
+   git push origin main --tags
+   ```
 
 ## Phase 4a (v0.0.5-a — Owner Money Screens)
 
