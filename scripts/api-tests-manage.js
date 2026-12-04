@@ -65,7 +65,7 @@ async function main() {
   assert.equal(wLogin.ok, true, 'Worker login failed');
   const workerToken = wLogin.data.token;
 
-  let testPlanId = '';
+  let testPlanCode = '';
   let testCustId = '';
   let testVehId = '';
   let testWorkerId = '';
@@ -81,31 +81,32 @@ async function main() {
   // 2. Plan create with idempotency + update
   await runTest('2. Plan create (idempotent) & update', async () => {
     const rid = 'plan_' + ts;
+    const code = 'ZZTEST_' + String(ts).slice(-6);
     const p1 = await postAction('owner.createPlan', {
       token: ownerToken,
       requestId: rid,
-      plan: { name: 'ZZTEST-Plan-' + ts, vehicle_type: 'Car', washes_per_month: 24, price_per_month: 600 }
+      fields: { plan_code: code, label: 'ZZTEST Plan ' + ts, price: 600, active: 'Y' }
     });
     assert.equal(p1.ok, true, p1.error && p1.error.message);
     assert.equal(p1.data.duplicate, false);
-    testPlanId = p1.data.plan.plan_id;
+    testPlanCode = p1.data.plan.plan_code;
 
     const p2 = await postAction('owner.createPlan', {
       token: ownerToken,
       requestId: rid,
-      plan: { name: 'ZZTEST-Plan-' + ts, vehicle_type: 'Car', washes_per_month: 24, price_per_month: 600 }
+      fields: { plan_code: code, label: 'ZZTEST Plan ' + ts, price: 600, active: 'Y' }
     });
     assert.equal(p2.ok, true);
     assert.equal(p2.data.duplicate, true);
-    assert.equal(p2.data.plan.plan_id, testPlanId);
+    assert.equal(p2.data.plan.plan_code, testPlanCode);
 
     const upd = await postAction('owner.updatePlan', {
       token: ownerToken,
-      planId: testPlanId,
-      patch: { price_per_month: 650, active: 'N' }
+      planCode: testPlanCode,
+      patch: { price: 650, active: 'N' }
     });
-    assert.equal(upd.ok, true);
-    assert.equal(Number(upd.data.plan.price_per_month), 650);
+    assert.equal(upd.ok, true, upd.error && upd.error.message);
+    assert.equal(Number(upd.data.plan.price), 650);
   });
 
   // 3. Customer + first vehicle create (idempotent), update, stop, reactivate
@@ -118,12 +119,13 @@ async function main() {
     const rid = 'cust_' + ts;
     const phone = '9' + String(ts).slice(-9);
     const plate = 'TS09ZZ' + String(ts).slice(-4);
+    const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 
     const c1 = await postAction('owner.createCustomer', {
       token: ownerToken,
       requestId: rid,
-      customer: { name: 'ZZTEST-Cust-' + ts, flat_or_address: 'Z-999', phone, plan_id: activePlan.plan_id },
-      vehicle: { type: 'Car', number_plate: plate, model: 'Swift', colour: 'White' }
+      fields: { name: 'ZZTEST-Cust-' + ts, flat_or_address: 'Z-999', phone, plan_code: activePlan.plan_code, start_date: today },
+      vehicles: [{ type: 'car', number_plate: plate, model: 'Swift', colour: 'White' }]
     });
     assert.equal(c1.ok, true, c1.error && c1.error.message);
     assert.equal(c1.data.duplicate, false);
@@ -132,8 +134,8 @@ async function main() {
     const c2 = await postAction('owner.createCustomer', {
       token: ownerToken,
       requestId: rid,
-      customer: { name: 'ZZTEST-Cust-' + ts, flat_or_address: 'Z-999', phone, plan_id: activePlan.plan_id },
-      vehicle: { type: 'Car', number_plate: plate, model: 'Swift', colour: 'White' }
+      fields: { name: 'ZZTEST-Cust-' + ts, flat_or_address: 'Z-999', phone, plan_code: activePlan.plan_code, start_date: today },
+      vehicles: [{ type: 'car', number_plate: plate, model: 'Swift', colour: 'White' }]
     });
     assert.equal(c2.ok, true);
     assert.equal(c2.data.duplicate, true);
@@ -143,15 +145,15 @@ async function main() {
       customerId: testCustId,
       patch: { flat_or_address: 'Z-998' }
     });
-    assert.equal(upd.ok, true);
+    assert.equal(upd.ok, true, upd.error && upd.error.message);
     assert.equal(upd.data.customer.flat_or_address, 'Z-998');
 
-    const stop = await postAction('owner.stopCustomer', { token: ownerToken, customerId: testCustId });
-    assert.equal(stop.ok, true);
+    const stop = await postAction('owner.stopCustomer', { token: ownerToken, customerId: testCustId, endDate: today });
+    assert.equal(stop.ok, true, stop.error && stop.error.message);
     assert.equal(stop.data.customer.active, 'N');
 
-    const react = await postAction('owner.reactivateCustomer', { token: ownerToken, customerId: testCustId });
-    assert.equal(react.ok, true);
+    const react = await postAction('owner.reactivateCustomer', { token: ownerToken, customerId: testCustId, reason: 'API test reactivate' });
+    assert.equal(react.ok, true, react.error && react.error.message);
     assert.equal(react.data.customer.active, 'Y');
   });
 
@@ -163,7 +165,7 @@ async function main() {
       token: ownerToken,
       customerId: testCustId,
       requestId: 'veh_' + ts,
-      vehicle: { type: 'Bike', number_plate: plate2, model: 'Activa', colour: 'Black' }
+      fields: { type: 'bike', number_plate: plate2, model: 'Activa', colour: 'Black' }
     });
     assert.equal(v1.ok, true, v1.error && v1.error.message);
     testVehId = v1.data.vehicle.vehicle_id;
@@ -192,18 +194,19 @@ async function main() {
     assert.equal(l1.ok, true);
     assert.ok(l1.data.token && l1.data.token.length === 12);
 
-    const r1 = await postAction('customer.report', { token: l1.data.token });
-    assert.equal(r1.ok, true);
+    const r1 = await postAction('customer.report', { customerToken: l1.data.token });
+    assert.equal(r1.ok, true, r1.error && r1.error.message);
 
     const reg = await postAction('owner.regenerateCustomerToken', { token: ownerToken, customerId: testCustId });
-    assert.equal(reg.ok, true);
-    assert.notEqual(reg.data.token, l1.data.token);
+    assert.equal(reg.ok, true, reg.error && reg.error.message);
+    assert.ok(reg.data.customerToken && reg.data.customerToken.length === 12);
+    assert.notEqual(reg.data.customerToken, l1.data.token);
 
-    const oldCheck = await postAction('customer.report', { token: l1.data.token });
+    const oldCheck = await postAction('customer.report', { customerToken: l1.data.token });
     assert.equal(oldCheck.ok, false);
 
-    const newCheck = await postAction('customer.report', { token: reg.data.token });
-    assert.equal(newCheck.ok, true);
+    const newCheck = await postAction('customer.report', { customerToken: reg.data.customerToken });
+    assert.equal(newCheck.ok, true, newCheck.error && newCheck.error.message);
   });
 
   // 6. Follow-ups add, list, complete (D-4)
@@ -254,7 +257,7 @@ async function main() {
     const cw = await postAction('owner.createWorker', {
       token: ownerToken,
       requestId: 'wrk_' + ts,
-      worker: { name: testWorkerName, phone: wPhone, pin: '1357' }
+      fields: { name: testWorkerName, phone: wPhone, pin: '1357' }
     });
     assert.equal(cw.ok, true, cw.error && cw.error.message);
     testWorkerId = cw.data.worker.worker_id;
@@ -344,8 +347,9 @@ async function main() {
       await postAction('owner.deactivateVehicle', { token: ownerToken, vehicleId: testVehId });
     }
     if (testCustId) {
-      const stop = await postAction('owner.stopCustomer', { token: ownerToken, customerId: testCustId });
-      assert.equal(stop.ok, true);
+      const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+      const stop = await postAction('owner.stopCustomer', { token: ownerToken, customerId: testCustId, endDate: today });
+      assert.equal(stop.ok, true, stop.error && stop.error.message);
     }
   });
 

@@ -18,10 +18,10 @@ function runAllTests() {
   assert('setup_idempotent', s2.tabsCreated.length === 0 && s2.secretsCreated.length === 0,
     'second setup created tabs=' + s2.tabsCreated.length);
 
-  // 2. Headers match Schema.gs (all 9 tabs)
+  // 2. Headers match Schema.gs (all 10 tabs)
   var ss = getSS();
   var tabNames = Object.keys(SCHEMA);
-  var allHeadersMatch = tabNames.length === 9;
+  var allHeadersMatch = tabNames.length === 10;
   for (var i = 0; i < tabNames.length; i++) {
     var sheet = ss.getSheetByName(tabNames[i]);
     if (!sheet) {
