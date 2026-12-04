@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.0.3 — Phase 2: Billing engine
+- Implemented `BillingCore.gs` (pure integer-paise money math, pro-rating, D-7 line model, D-8 unique paise, D-12 derived allocation & credit carry-over) + `tests/unit/billingcore.test.js`, `tests/unit/proration.test.js`, and `tests/fixtures/golden-set.json`.
+- Added `reverses_payment_id` column to `Payments` in `Schema.gs` and idempotent missing-column migration in `Setup.gs`.
+- Implemented `Invoices.gs`, `Payments.gs`, `Triggers.gs` (`installBillingTrigger`, `runMonthlyInvoicesJob`), `Api.gs` owner-only billing routes, `Seed.gs` (`resetBillingTestData`), `Tests.gs` billing checks, and `scripts/api-tests-billing.js`.
+
 ## v0.0.2 — Phase 1: Backend core
 - Implemented `Schema.gs` (9 tabs including `Audit`, and `Washes.source` values `app`, `manual`, `late` per D-1/D-5).
 - Implemented `Sheet.gs` (batched `getValues`/`setValues`, 5-minute `CacheService` for lookup tabs, `LockService` 10 s wait with retryable `BUSY`, append-only guard on `Washes`/`Payments`/`Audit`).

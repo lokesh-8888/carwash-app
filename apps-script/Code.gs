@@ -5,7 +5,7 @@
  * Rule: Keep routing thin; delegate actions to Api.gs.
  */
 
-var VERSION = APP_VERSION;
+var VERSION = '0.0.3';
 
 function doGet() {
   return okResponse({ status: 'ok', version: VERSION });

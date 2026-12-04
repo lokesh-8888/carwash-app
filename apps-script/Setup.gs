@@ -17,9 +17,11 @@ function setup() {
   var summary = {
     tabsCreated: [],
     tabsSkipped: [],
+    columnsAdded: [],
     foldersCreated: [],
     secretsCreated: [],
-    defaultsSeeded: []
+    defaultsSeeded: [],
+    triggersInstalled: []
   };
 
   var tabNames = Object.keys(SCHEMA);
@@ -35,6 +37,20 @@ function setup() {
     } else {
       if (sheet.getLastRow() === 0) {
         sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      } else {
+        // D-11: append any missing schema columns at the end of existing tabs without touching data
+        var lastCol = Math.max(sheet.getLastColumn(), 1);
+        var existingHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+        var missing = [];
+        for (var h = 0; h < headers.length; h++) {
+          if (existingHeaders.indexOf(headers[h]) === -1) {
+            missing.push(headers[h]);
+          }
+        }
+        if (missing.length > 0) {
+          sheet.getRange(1, existingHeaders.length + 1, 1, missing.length).setValues([missing]);
+          summary.columnsAdded.push(name + ':' + missing.join(','));
+        }
       }
       if (sheet.getFrozenRows() < 1) {
         sheet.setFrozenRows(1);
@@ -87,7 +103,9 @@ function setup() {
     summary.defaultsSeeded.push('Plans');
   }
 
-  // TODO(phase-2/6): Install invoicing, backup, 90-day cleanup, and archive triggers via Triggers.gs.
+  installBillingTrigger();
+  summary.triggersInstalled.push('runMonthlyInvoicesJob');
+  // TODO(phase-6): Install backup, 90-day cleanup, and archive triggers via Triggers.gs.
 
   Logger.log('setup() summary: ' + JSON.stringify(summary));
   return summary;

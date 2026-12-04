@@ -129,3 +129,26 @@ function seedTestData() {
   }
 }
 
+/**
+ * WARNING: Editor-only test helper. NEVER run against a real owner's Sheet!
+ * Clears all data rows (preserving headers) in Invoices and Payments so the
+ * golden-set end-to-end test can be re-run cleanly.
+ */
+function resetBillingTestData() {
+  if (getScriptProp('ENV') !== 'test') {
+    throw new Error('resetBillingTestData() aborted: Script Property ENV must equal "test".');
+  }
+  withScriptLock_(function () {
+    var ss = getSS();
+    var tabs = ['Invoices', 'Payments'];
+    for (var i = 0; i < tabs.length; i++) {
+      var sheet = ss.getSheetByName(tabs[i]);
+      if (sheet && sheet.getLastRow() > 1) {
+        sheet.deleteRows(2, sheet.getLastRow() - 1);
+      }
+    }
+  });
+  logAudit('system', 'EDITOR', 'resetBillingTestData', 'Invoices,Payments', 'Cleared test billing rows', '');
+  Logger.log('resetBillingTestData(): cleared Invoices and Payments data rows.');
+}
+

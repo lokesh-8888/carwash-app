@@ -14,16 +14,14 @@ Run these steps in order against your **TEST** Sheet and Apps Script project:
 4. Run **`runAllTests()`** in the Apps Script editor and confirm all tests log `PASS`.
 5. Update the **existing** Web App deployment so the `/exec` URL stays the same:
    - **Deploy > Manage deployments > Edit (pencil icon) > Version: New version > Deploy**.
-6. In PowerShell (from the repo root), set the test environment variables and run `scripts/api-tests.js`:
-   ```powershell
-   cd ..
-   $env:API_URL = "<your-exec-url>"
-   $env:WORKER_PIN = "1111"
-   $env:OWNER_PIN = "123456"
-   $env:CUSTOMER_TOKEN_1 = "<CW001-token-from-log>"
-   $env:CUSTOMER_TOKEN_2 = "<CW002-token-from-log>"
-   node scripts/api-tests.js
-   ```
+6. Run `scripts/api-tests.js` from the repo root using `.env` (requires Node 20.6+):
+   - Copy `.env.example` to `.env` and fill in `API_URL`, `CUSTOMER_TOKEN_1`, and `CUSTOMER_TOKEN_2`. *(Customer tokens come from the `seedTestData()` Execution Log and must **never** be committed to Git.)*
+   - Run:
+     ```powershell
+     cd ..
+     node --env-file=.env scripts/api-tests.js
+     ```
+   - *(Older Node alternative: set `$env:API_URL`, `$env:WORKER_PIN`, `$env:OWNER_PIN`, `$env:CUSTOMER_TOKEN_1`, `$env:CUSTOMER_TOKEN_2` manually in PowerShell, then run `node scripts/api-tests.js`.)*
 7. Run the local unit tests:
    ```powershell
    node --test tests/unit
@@ -37,3 +35,38 @@ Run these steps in order against your **TEST** Sheet and Apps Script project:
     git tag -a v0.0.2 -m "Phase 1: backend core"
     git push origin main --tags
     ```
+
+## Phase 2 (v0.0.3 — Billing Engine)
+
+1. Push the updated Apps Script files from `apps-script/`:
+   ```powershell
+   cd apps-script
+   npx @google/clasp push
+   ```
+2. In the Apps Script editor (`npx @google/clasp open-script`), run **`setup()`**; confirm the `Payments` tab gained `reverses_payment_id` and **Triggers** (clock icon) shows **exactly one** daily trigger for `runMonthlyInvoicesJob`.
+3. Run **`resetBillingTestData()`**, then **`runAllTests()`**; confirm all 11 tests log `PASS`.
+4. Update the **existing** Web App deployment to a new version (**Deploy > Manage deployments > Edit > Version: New version > Deploy**) so the `/exec` URL stays the same.
+5. Run local unit tests from repo root:
+   ```powershell
+   cd ..
+   node --test tests/unit
+   ```
+6. Run Phase 1 regression tests:
+   ```powershell
+   node --env-file=.env scripts/api-tests.js
+   ```
+7. Run **`resetBillingTestData()`** again in the Apps Script editor, then run Phase 2 billing tests:
+   ```powershell
+   node --env-file=.env scripts/api-tests-billing.js
+   ```
+8. Open the TEST Sheet and inspect:
+   - `Invoices` (`CW001-1126` to `CW006-1126`)
+   - `Payments` (reversal row with `reverses_payment_id`, original row untouched)
+   - `Audit` (invoice run, payment, reversal, amount edit, mark-sent rows)
+9. Merge `phase-2` into `main` and tag `v0.0.3`:
+   ```powershell
+   git checkout main
+   git merge --no-ff phase-2 -m "Merge phase-2 (v0.0.3)"
+   git tag -a v0.0.3 -m "Phase 3 prerequisite: billing engine"
+   git push origin main --tags
+   ```
