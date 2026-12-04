@@ -1,0 +1,10 @@
+.clasp.json
+apps-script/.clasp.json
+node_modules/
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+private/*
+!private/README.md
