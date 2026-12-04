@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.0.4 — Phase 3: Worker app
+- Implemented `WashCore.gs` (pure IST day/yesterday, `washId` validation, D-15 `washed_at` rules, D-16 duplicate/confirmAgain rules, `buildTodayList`) + `tests/unit/washcore.test.js`.
+- Implemented `Washes.gs` (`worker.listToday`, `worker.logWash` with Drive upload outside `LockService`, `worker.myCount`), `Seed.gs` (`resetWashTestData`), `Tests.gs` wash checks, and `scripts/api-tests-worker.js`.
+- Implemented `web/shared/` (`i18n.js`, `format.js`, `base.css`, `lang/en.json`, `lang/te.json`, slug persistence in `config.js`, 30 s `AbortController` timeout in `api.js`).
+- Implemented Worker PWA under `web/worker/` (`index.html`, `app.js`, `app.css`, `camera.js`, `queue.js` IndexedDB offline queue, `sw.js`, `manifest.webmanifest`) and updated `web/_headers`.
+
 ## v0.0.3 — Phase 2: Billing engine
 - Implemented `BillingCore.gs` (pure integer-paise money math, pro-rating, D-7 line model, D-8 unique paise, D-12 derived allocation & credit carry-over) + `tests/unit/billingcore.test.js`, `tests/unit/proration.test.js`, and `tests/fixtures/golden-set.json`.
 - Added `reverses_payment_id` column to `Payments` in `Schema.gs` and idempotent missing-column migration in `Setup.gs`.

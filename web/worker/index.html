@@ -1,18 +1,95 @@
+<!--
+  File: web/worker/index.html
+  Purpose: Worker app shell (Telugu default, 720p low-RAM Android)
+  Owning phase: Phase 3 (v0.0.4)
+  Rule: Utilitarian mobile UI; >=48px tap targets; all strings from lang/*.json; no CDN links.
+-->
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="te">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Worker App - Phase 0 Placeholder</title>
+  <meta name="theme-color" content="#0b57d0">
+  <title>Wash Log</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="./app.css">
 </head>
-
 <body>
-  <main>
-    <h1>Worker App</h1>
-    <p>Phase 0 placeholder. Implementation starts in Phase 1+.</p>
-    <p><a href="/">Back to Phase 0 home</a></p>
-  </main>
-</body>
+  <header class="app-header">
+    <div class="header-top">
+      <strong id="hdr-title"></strong>
+      <div style="display:flex;gap:8px;">
+        <button id="btn-lang" type="button" class="secondary"></button>
+        <button id="btn-logout" type="button" class="secondary hidden"></button>
+      </div>
+    </div>
+    <div id="hdr-stats" class="header-stats hidden">
+      <span id="hdr-today" class="badge"></span>
+      <span id="hdr-pending" class="badge badge-warn hidden"></span>
+    </div>
+  </header>
 
+  <div id="banner-offline" class="banner banner-offline hidden"></div>
+  <button id="banner-update" type="button" class="banner banner-update hidden" style="width:100%;text-align:left;border:none;border-radius:0;"></button>
+  <div id="banner-error" class="banner banner-error hidden" role="alert">
+    <span id="error-msg"></span>
+    <button id="btn-error-retry" type="button" class="secondary"></button>
+  </div>
+
+  <main class="container">
+    <section id="view-login" class="card hidden">
+      <h1 id="login-title" style="margin-top:0;"></h1>
+      <form id="login-form">
+        <div class="form-row">
+          <label for="login-name" id="lbl-login-name"></label>
+          <input id="login-name" type="text" autocomplete="username" required>
+        </div>
+        <div class="form-row">
+          <label for="login-pin" id="lbl-login-pin"></label>
+          <input id="login-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required>
+        </div>
+        <button id="btn-login" type="submit" style="width:100%;"></button>
+      </form>
+    </section>
+
+    <section id="view-main" class="hidden">
+      <div class="nav-bar">
+        <button id="btn-nav-today" type="button"></button>
+        <button id="btn-nav-late" type="button" class="secondary"></button>
+        <button id="btn-refresh" type="button" class="secondary"></button>
+      </div>
+
+      <div id="late-badge" class="badge-late hidden"></div>
+
+      <div class="card">
+        <label for="search-input" id="lbl-search"></label>
+        <input id="search-input" type="search" inputmode="numeric" autocomplete="off">
+      </div>
+
+      <div id="problems-box" class="card hidden">
+        <strong id="problems-title"></strong>
+        <ul id="problems-list" class="vehicle-list" style="margin-top:8px;"></ul>
+      </div>
+
+      <div id="retry-bar" class="card hidden">
+        <button id="btn-retry-now" type="button" style="width:100%;"></button>
+      </div>
+
+      <ul id="vehicle-list" class="vehicle-list"></ul>
+      <p id="empty-msg" class="card hidden"></p>
+    </section>
+
+    <input id="camera-input" type="file" accept="image/*" capture="environment" class="hidden" aria-hidden="true">
+    <footer id="debug-footer" class="debug-footer hidden"></footer>
+  </main>
+
+  <script src="/shared/i18n.js"></script>
+  <script src="/shared/format.js"></script>
+  <script src="/shared/config.js"></script>
+  <script src="/shared/api.js"></script>
+  <script src="./camera.js"></script>
+  <script src="./queue.js"></script>
+  <script src="./app.js"></script>
+</body>
 </html>

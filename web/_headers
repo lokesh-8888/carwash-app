@@ -2,12 +2,19 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
 
 /owner/*
   Cache-Control: no-store, no-cache, must-revalidate
 
-/owners.json
+/worker/sw.js
+  Cache-Control: no-cache, must-revalidate
+
+/worker/manifest.webmanifest
   Cache-Control: no-cache
 
 /vendor/*
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=86400
+
+/owners.json
+  Cache-Control: no-cache

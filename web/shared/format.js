@@ -1,0 +1,54 @@
+/**
+ * File: web/shared/format.js
+ * Purpose: IST date/time and rupees formatting helpers (no libraries)
+ * Owning phase: Phase 3 (v0.0.4)
+ */
+
+(function (global) {
+  'use strict';
+
+  var IST_OFFSET_MS = 330 * 60 * 1000;
+
+  function istDayFromMs(ms) {
+    var d = new Date(ms + IST_OFFSET_MS);
+    var y = d.getUTCFullYear();
+    var m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    var day = String(d.getUTCDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function istDayToday() {
+    return istDayFromMs(Date.now());
+  }
+
+  function istDayYesterday() {
+    var today = istDayToday();
+    var utcMid = Date.parse(today + 'T00:00:00Z');
+    return new Date(utcMid - 86400000).toISOString().slice(0, 10);
+  }
+
+  function formatIstTime(isoOrStr) {
+    if (!isoOrStr) return '';
+    var ms = Date.parse(String(isoOrStr));
+    if (!isFinite(ms)) return String(isoOrStr);
+    var d = new Date(ms + IST_OFFSET_MS);
+    var hh = d.getUTCHours();
+    var mm = String(d.getUTCMinutes()).padStart(2, '0');
+    var ampm = hh >= 12 ? 'PM' : 'AM';
+    var h12 = hh % 12 || 12;
+    return h12 + ':' + mm + ' ' + ampm;
+  }
+
+  function formatRupees(amount) {
+    var num = Number(amount || 0);
+    return '\u20B9' + num.toFixed(2);
+  }
+
+  global.CarWashFormat = {
+    istDayToday: istDayToday,
+    istDayYesterday: istDayYesterday,
+    formatIstTime: formatIstTime,
+    formatRupees: formatRupees
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+

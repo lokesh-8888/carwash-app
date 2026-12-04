@@ -70,3 +70,38 @@ Run these steps in order against your **TEST** Sheet and Apps Script project:
    git tag -a v0.0.3 -m "Phase 3 prerequisite: billing engine"
    git push origin main --tags
    ```
+
+## Phase 3 (v0.0.4 — Worker App)
+
+1. Add `web/icons/icon-192.png` and `web/icons/icon-512.png` (provided by you; not created by agent).
+2. Push Apps Script from `apps-script/`:
+   ```powershell
+   cd apps-script
+   npx @google/clasp push
+   ```
+   In the Apps Script editor, run **`resetWashTestData()`**, then **`runAllTests()`**; confirm all 13 tests log `PASS`.
+3. Update the **existing** Web App deployment to a new version (**Deploy > Manage deployments > Edit > Version: New version > Deploy**).
+4. Run local unit tests from repo root:
+   ```powershell
+   cd ..
+   node --test tests/unit
+   ```
+5. Run API test suites (ensure `W3` is `active = Y` and `CW001` token in `.env` is current):
+   ```powershell
+   node --env-file=.env scripts/api-tests.js
+   # After resetBillingTestData():
+   node --env-file=.env scripts/api-tests-billing.js
+   # After resetWashTestData():
+   node --env-file=.env scripts/api-tests-worker.js
+   ```
+6. Push branch `phase-3` to GitHub and open the Cloudflare Pages preview URL on your real Android phone (HTTPS): `<preview-url>/worker/?o=test1`.
+7. Run the phone checklist in `docs/phase3-report.md` (install PWA, Ramesh/1111 login, search `4521` <1 s, camera <=15 s on 4G, Done tick, Wash again?, airplane mode 3 washes -> Pending: 3 -> reconnect auto-flush, late wash, Sheet/Drive <=100 KB check, 720p Telugu screenshot & native speaker review, deactivated worker rejection).
+8. In Chrome DevTools (`Application > Service Workers` or `chrome://serviceworker-internals`), confirm only `/worker/` is covered by the service worker.
+9. Delete the test photos from Google Drive `/CarWash/Photos` by hand when done.
+10. Merge `phase-3` into `main` and tag `v0.0.4`:
+    ```powershell
+    git checkout main
+    git merge --no-ff phase-3 -m "Merge phase-3 (v0.0.4)"
+    git tag -a v0.0.4 -m "Phase 3: worker app"
+    git push origin main --tags
+    ```
