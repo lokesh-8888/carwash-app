@@ -8,9 +8,9 @@
     'use strict';
 
     var IST_OFFSET_MS = 330 * 60 * 1000;
-  var inrFmt = typeof Intl !== 'undefined'
-    ? new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : null;
+    var inrFmt = typeof Intl !== 'undefined'
+        ? new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : null;
 
     function istDayFromMs(ms) {
         var d = new Date(ms + IST_OFFSET_MS);
@@ -42,37 +42,60 @@
         return h12 + ':' + mm + ' ' + ampm;
     }
 
-  function formatIstDate(isoOrStr) {
-    if (!isoOrStr) return '';
-    var s = String(isoOrStr).trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-    var ms = Date.parse(s);
-    if (!isFinite(ms)) return s;
-    return istDayFromMs(ms);
+    function formatIstDate(isoOrStr) {
+        if (!isoOrStr) return '';
+        var s = String(isoOrStr).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        var ms = Date.parse(s);
+        if (!isFinite(ms)) return s;
+        return istDayFromMs(ms);
+    }
+
+    function formatIstDateTime(isoOrStr) {
+        var d = formatIstDate(isoOrStr);
+        var tm = formatIstTime(isoOrStr);
+        return d && tm ? (d + ' ' + tm) : (d || tm);
+    }
+
+    function formatInr(amount) {
+        var num = Number(amount || 0);
+        if (!isFinite(num)) num = 0;
+        var neg = num < 0;
+        var abs = Math.abs(num);
+        var formatted = inrFmt ? inrFmt.format(abs) : abs.toFixed(2);
+        return (neg ? '-' : '') + '\u20B9' + formatted;
+    }
+
+    function formatPaiseInr(paise) {
+        var p = Math.round(Number(paise || 0));
+        return formatInr(p / 100);
+    }
+
+    function formatRupees(amount) {
+        return formatInr(amount);
+    }
+
+  function normalisePhoneClient(raw, countryCode) {
+    var cc = String(countryCode || '91').replace(/\D/g, '') || '91';
+    var digits = String(raw || '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.length === 10) return cc + digits;
+    if (digits.length === 11 && digits.charAt(0) === '0') return cc + digits.slice(1);
+    return digits;
   }
 
-  function formatIstDateTime(isoOrStr) {
-    var d = formatIstDate(isoOrStr);
-    var tm = formatIstTime(isoOrStr);
-    return d && tm ? (d + ' ' + tm) : (d || tm);
+  function buildWhatsappUrl(phone, countryCode, message) {
+    var digits = normalisePhoneClient(phone, countryCode);
+    if (!digits) return '';
+    var text = message ? '?text=' + encodeURIComponent(String(message)) : '';
+    return 'https://wa.me/' + digits + text;
   }
 
-  function formatInr(amount) {
-    var num = Number(amount || 0);
-    if (!isFinite(num)) num = 0;
-    var neg = num < 0;
-    var abs = Math.abs(num);
-    var formatted = inrFmt ? inrFmt.format(abs) : abs.toFixed(2);
-    return (neg ? '-' : '') + '\u20B9' + formatted;
-  }
-
-  function formatPaiseInr(paise) {
-    var p = Math.round(Number(paise || 0));
-    return formatInr(p / 100);
-  }
-
-  function formatRupees(amount) {
-    return formatInr(amount);
+  function buildReportUrl(origin, token, slug) {
+    var base = String(origin || (typeof window !== 'undefined' && window.location ? window.location.origin : '')).replace(/\/+$/, '');
+    var url = base + '/r/' + encodeURIComponent(String(token || ''));
+    if (slug) url += '?o=' + encodeURIComponent(String(slug));
+    return url;
   }
 
   global.CarWashFormat = {
@@ -83,6 +106,9 @@
     formatIstDateTime: formatIstDateTime,
     formatInr: formatInr,
     formatPaiseInr: formatPaiseInr,
-    formatRupees: formatRupees
+    formatRupees: formatRupees,
+    normalisePhoneClient: normalisePhoneClient,
+    buildWhatsappUrl: buildWhatsappUrl,
+    buildReportUrl: buildReportUrl
   };
 })(typeof window !== 'undefined' ? window : globalThis);

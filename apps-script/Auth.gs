@@ -186,15 +186,24 @@ function authenticateRequest(payload, allowedRoles) {
   var claims = verified.payload;
   if (claims.role === 'worker') {
     var workers = readTable('Workers');
-    var activeWorker = false;
+    var matchedWorker = null;
     for (var j = 0; j < workers.length; j++) {
       if (String(workers[j].worker_id) === String(claims.id) && String(workers[j].active) === 'Y') {
-        activeWorker = true;
+        matchedWorker = workers[j];
         break;
       }
     }
-    if (!activeWorker) {
+    if (!matchedWorker) {
       throw new AppError_('UNAUTHENTICATED', 'Worker account is inactive.', false);
+    }
+    // D-24: reject worker token issued before pin_changed_at
+    var pinChangedAt = String(matchedWorker.pin_changed_at || '').trim();
+    if (pinChangedAt) {
+      var changedMs = Date.parse(pinChangedAt);
+      var issuedMs = Number(claims.exp) - TOKEN_TTL_MS;
+      if (isFinite(changedMs) && issuedMs < changedMs) {
+        throw new AppError_('UNAUTHENTICATED', 'Worker PIN was reset. Please sign in again.', false);
+      }
     }
   }
 
@@ -228,20 +237,79 @@ function ownerChangePin(actor, payload) {
   return { changed: true };
 }
 
+function clearWorkerLockouts_(workerName) {
+  if (!workerName) return;
+  CacheService.getScriptCache().remove('lock_acct_worker_' + String(workerName).trim().toLowerCase());
+}
+
+function hmacBytesForReport_(signingSecret, msg) {
+  return hmacSha256Bytes_(utf8Bytes_(String(signingSecret)), utf8Bytes_(String(msg)));
+}
+
 function ownerRegenerateCustomerToken(actor, payload) {
   var customerId = String(payload.customerId || '').trim();
   if (!customerId) {
     throw new AppError_('BAD_REQUEST', 'customerId is required.', false);
   }
   var secrets = requireSecrets_();
-  var plainToken = newCustomerToken(uuidRandomBytes_);
-  var tokenHash = hashSecret(secrets.salt, 'customer', plainToken);
-  var updated = updateRowByKey('Customers', 'customer_id', customerId, { report_token_hash: tokenHash });
-  if (!updated) {
+  var customers = readTable('Customers', { useCache: false });
+  var cust = null;
+  for (var i = 0; i < customers.length; i++) {
+    if (String(customers[i].customer_id) === customerId) {
+      cust = customers[i];
+      break;
+    }
+  }
+  if (!cust) {
     throw new AppError_('NOT_FOUND', 'Customer not found.', false);
   }
-  logAudit(actor.role, actor.id, 'owner.regenerateCustomerToken', customerId, 'Token regenerated', actor.deviceId);
-  return { customerId: customerId, customerToken: plainToken };
+
+  var nextVer = Number(cust.token_version || 0) + 1;
+  var plainToken = deriveReportToken(function (msg) {
+    return hmacBytesForReport_(secrets.signingSecret, msg);
+  }, customerId, nextVer);
+  var tokenHash = hashSecret(secrets.salt, 'customer', plainToken);
+
+  updateRow('Customers', 'customer_id', customerId, {
+    token_version: nextVer,
+    report_token_hash: tokenHash
+  });
+  logAudit(actor.role, actor.id, 'owner.regenerateCustomerToken', customerId, 'token_version=' + nextVer, actor.deviceId);
+  return { customerId: customerId, customerToken: plainToken, token_version: nextVer };
+}
+
+function ownerGetReportLink(actor, payload) {
+  var customerId = String(payload.customerId || '').trim();
+  if (!customerId) {
+    throw new AppError_('BAD_REQUEST', 'customerId is required.', false);
+  }
+  var secrets = requireSecrets_();
+  var customers = readTable('Customers', { useCache: false });
+  var cust = null;
+  for (var i = 0; i < customers.length; i++) {
+    if (String(customers[i].customer_id) === customerId) {
+      cust = customers[i];
+      break;
+    }
+  }
+  if (!cust) {
+    throw new AppError_('NOT_FOUND', 'Customer not found.', false);
+  }
+
+  var ver = Number(cust.token_version || 0);
+  if (ver <= 0 || !cust.report_token_hash) {
+    return { customerId: customerId, matches: false, needs_regenerate: true };
+  }
+
+  var derived = deriveReportToken(function (msg) {
+    return hmacBytesForReport_(secrets.signingSecret, msg);
+  }, customerId, ver);
+  var derivedHash = hashSecret(secrets.salt, 'customer', derived);
+
+  if (constantTimeEqual_(derivedHash, String(cust.report_token_hash))) {
+    return { customerId: customerId, token: derived, matches: true, token_version: ver };
+  }
+  return { customerId: customerId, matches: false, needs_regenerate: true };
 }
 
 function ownerDeactivateWorker(actor, payload) {
