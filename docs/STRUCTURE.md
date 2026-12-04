@@ -1,0 +1,14 @@
+# Project Structure
+
+## Tooling & Environment Files
+- `.env.example` (owner: `tooling`, `v0.0.2`): Template of test environment variables for `scripts/api-tests.js` (placeholders only, no real secrets).
+- `.env` (gitignored, **not** in `scripts/structure-manifest.json`): Local copy created by the developer with test values; never committed.
+
+## Core Folders
+- `apps-script/` — Google Apps Script backend (`Code.gs`, `Util.gs`, `Schema.gs`, `Sheet.gs`, `Audit.gs`, `AuthCore.gs`, `Auth.gs`, `Api.gs`, `Photos.gs`, `Setup.gs`, `Seed.gs`, `Tests.gs`, etc.).
+- `web/` — Static Cloudflare Pages frontend (`index.html`, `owners.json`, `_headers`, `shared/`, `spikes/`, `vendor/`, `worker/`, `owner/`, `r/`).
+- `tests/` — Node unit tests (`tests/unit/`) and Section 7 fixtures (`tests/fixtures/`).
+- `scripts/` — Tooling (`check-structure.js`, `structure-manifest.json`, `api-tests.js`, `api-tests-billing.js` [P2, `v0.0.3`]).
+- `docs/` — Requirements, decisions, manual steps, and per-phase reports.
+- `private/` — Gitignored local folder for real customer lists and plain tokens (only `private/README.md` is tracked).
+

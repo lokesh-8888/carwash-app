@@ -1,0 +1,8 @@
+customer_id,name,phone,flat_or_address,plan_code,custom_price,start_date,end_date,active
+CW001,Ravi Kumar,9000000001,A-101 Sunrise Apts,CAR,,2026-11-01,,Y
+CW002,Lakshmi Devi,9000000002,A-204 Sunrise Apts,CAR_BIKE,,2026-11-01,,Y
+CW003,Suresh Reddy,9000000003,B-305 Sunrise Apts,CAR,350,2026-11-01,,Y
+CW004,Priya Sharma,9000000004,B-102 Sunrise Apts,CAR,,2026-11-16,,Y
+CW005,Kiran Rao,9000000005,C-401 Sunrise Apts,CAR,,2026-11-01,,Y
+CW006,Anitha Naidu,9000000006,C-210 Sunrise Apts,CAR_BIKE,,2026-10-01,2026-11-30,N
+

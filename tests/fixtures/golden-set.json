@@ -1,0 +1,69 @@
+{
+  "month": "2026-11",
+  "invoices": [
+    {
+      "invoiceRef": "CW001-1126",
+      "customerId": "CW001",
+      "customerName": "Ravi",
+      "plan": "CAR",
+      "baseAmount": 400,
+      "uniquePaise": "xx",
+      "testPayment": "400.xx",
+      "expectedStatus": "Paid"
+    },
+    {
+      "invoiceRef": "CW002-1126",
+      "customerId": "CW002",
+      "customerName": "Lakshmi",
+      "plan": "CAR_BIKE",
+      "baseAmount": 500,
+      "uniquePaise": "xx",
+      "testPayment": 250,
+      "expectedStatus": "Partial"
+    },
+    {
+      "invoiceRef": "CW003-1126",
+      "customerId": "CW003",
+      "customerName": "Suresh",
+      "plan": "CAR (custom)",
+      "baseAmount": 350,
+      "uniquePaise": "xx",
+      "testPayment": null,
+      "expectedStatus": "Unpaid"
+    },
+    {
+      "invoiceRef": "CW004-1126",
+      "customerId": "CW004",
+      "customerName": "Priya",
+      "plan": "CAR, joined 16 Nov",
+      "baseAmount": 200,
+      "proRated": true,
+      "uniquePaise": "xx",
+      "testPayment": "200.xx",
+      "expectedStatus": "Paid"
+    },
+    {
+      "invoiceRef": "CW005-1126",
+      "customerId": "CW005",
+      "customerName": "Kiran",
+      "plan": "CAR + CAR",
+      "baseAmount": 800,
+      "uniquePaise": "xx",
+      "testPayment": 900,
+      "expectedStatus": "Overpaid",
+      "note": "Rs 100 credit to Dec"
+    },
+    {
+      "invoiceRef": "CW006-1126",
+      "customerId": "CW006",
+      "customerName": "Anitha",
+      "plan": "CAR_BIKE, stopped 30 Nov",
+      "baseAmount": 500,
+      "uniquePaise": "xx",
+      "testPayment": null,
+      "expectedStatus": "Unpaid",
+      "note": "no Dec invoice"
+    }
+  ]
+}
+

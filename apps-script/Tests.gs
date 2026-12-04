@@ -71,6 +71,33 @@ function runAllTests() {
   var cachedRaw = CacheService.getScriptCache().get('table_v1_Plans');
   assert('readTable_caches_plans', Array.isArray(p1) && Boolean(cachedRaw));
 
+  // 8. Phase 2: Payments tab has reverses_payment_id and setup() stays idempotent
+  var paySheet = ss.getSheetByName('Payments');
+  var payHeaders = paySheet.getRange(1, 1, 1, SCHEMA.Payments.length).getValues()[0];
+  assert('payments_has_reverses_payment_id', payHeaders[payHeaders.length - 1] === 'reverses_payment_id');
+
+  // 9. Phase 2: installBillingTrigger() idempotency -> exactly 1 trigger for runMonthlyInvoicesJob
+  installBillingTrigger();
+  installBillingTrigger();
+  var billingTriggers = ScriptApp.getProjectTriggers().filter(function (t) {
+    return t.getHandlerFunction() === 'runMonthlyInvoicesJob';
+  });
+  assert('single_billing_trigger', billingTriggers.length === 1, 'count=' + billingTriggers.length);
+
+  // 10. Phase 2: Pure invoice generation twice creates no duplicates
+  var gCustomers = [{ customer_id: 'CW001', plan_code: 'CAR', start_date: '2026-11-01', end_date: '', active: 'Y' }];
+  var gVehicles = [{ vehicle_id: 'V1', customer_id: 'CW001', type: 'car', active: 'Y' }];
+  var gPlans = [{ plan_code: 'CAR', label: '1 Car', price: 400, active: 'Y' }];
+  var genA = generateInvoices({ customers: gCustomers, vehicles: gVehicles, plans: gPlans, existingInvoices: [], settings: { invoice_prefix: 'CW' }, month: '2026-11', now: '2026-12-01T06:00:00+05:30' });
+  var genB = generateInvoices({ customers: gCustomers, vehicles: gVehicles, plans: gPlans, existingInvoices: genA.newInvoices, settings: { invoice_prefix: 'CW' }, month: '2026-11', now: '2026-12-02T06:00:00+05:30' });
+  assert('invoice_gen_idempotent', genA.newInvoices.length === 1 && genB.newInvoices.length === 0 && genB.summary.skipped_existing === 1);
+
+  // 11. Phase 2: Reversal leaves original payment untouched (pure check)
+  var origPay = { payment_id: 'P_TEST_1', customer_id: 'CW001', invoice_ref: 'CW001-1126', amount: 400.14, mode: 'UPI', utr: 'UTR999', paid_on: '2026-12-02' };
+  var origSnapshot = JSON.stringify(origPay);
+  var revPay = buildReversal(origPay, [origPay], 'Test reversal', '2026-12-04');
+  assert('reversal_preserves_original', JSON.stringify(origPay) === origSnapshot && revPay.amount === -400.14 && revPay.reverses_payment_id === 'P_TEST_1');
+
   var failed = 0;
   for (var r = 0; r < results.length; r++) {
     var item = results[r];

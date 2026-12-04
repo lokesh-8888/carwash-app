@@ -24,7 +24,7 @@ function dispatchAction(payload) {
 
   switch (action) {
     case 'ping':
-      return { serverTimeIst: nowIstString(), version: APP_VERSION };
+      return { serverTimeIst: nowIstString(), version: VERSION };
     case 'echo':
       return { echo: payload };
     case 'login.worker':
@@ -53,6 +53,22 @@ function dispatchAction(payload) {
       return handleUploadPhoto(actor, payload);
     case 'getPhoto':
       return handleGetPhoto(actor, payload);
+    case 'owner.runInvoices':
+      return runInvoicesForMonth(actor, payload.month);
+    case 'owner.listInvoices':
+      return ownerListInvoices(payload);
+    case 'owner.getInvoice':
+      return ownerGetInvoice(payload);
+    case 'owner.updateInvoiceAmount':
+      return ownerUpdateInvoiceAmount(actor, payload);
+    case 'owner.markInvoiceSent':
+      return ownerMarkInvoiceSent(actor, payload);
+    case 'owner.recordPayment':
+      return ownerRecordPayment(actor, payload);
+    case 'owner.reversePayment':
+      return ownerReversePayment(actor, payload);
+    case 'owner.listPayments':
+      return ownerListPayments(payload);
     default:
       throw new AppError_('NOT_ALLOWED', 'Not allowed.', false);
   }

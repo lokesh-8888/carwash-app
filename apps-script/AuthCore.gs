@@ -25,7 +25,15 @@ var ROLE_PERMISSIONS = {
   'owner.listWorkers': ['owner'],
   'owner.changePin': ['owner'],
   'owner.regenerateCustomerToken': ['owner'],
-  'owner.deactivateWorker': ['owner']
+  'owner.deactivateWorker': ['owner'],
+  'owner.runInvoices': ['owner'],
+  'owner.listInvoices': ['owner'],
+  'owner.getInvoice': ['owner'],
+  'owner.updateInvoiceAmount': ['owner'],
+  'owner.markInvoiceSent': ['owner'],
+  'owner.recordPayment': ['owner'],
+  'owner.reversePayment': ['owner'],
+  'owner.listPayments': ['owner']
 };
 
 function isRoleAllowed(action, role) {

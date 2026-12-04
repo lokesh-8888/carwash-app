@@ -1,0 +1,11 @@
+vehicle_id,customer_id,type,number_plate,model,colour
+V001,CW001,car,TS09EA4521,Swift,White
+V002,CW002,car,TS08FB1190,Creta,Grey
+V003,CW002,bike,TS08GC7734,Activa,Black
+V004,CW003,car,AP39CD2208,i20,Red
+V005,CW004,car,TS07HJ6612,Nexon,Blue
+V006,CW005,car,TS10KK3301,Innova,Silver
+V007,CW005,car,TS10KL3302,Baleno,White
+V008,CW006,car,TS09MN8890,City,Black
+V009,CW006,bike,TS09MP8891,Pulsar,Blue
+

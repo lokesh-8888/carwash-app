@@ -20,7 +20,8 @@ var SCHEMA = {
   ],
   Payments: [
     'payment_id', 'customer_id', 'invoice_ref', 'amount', 'paid_on',
-    'mode', 'utr', 'screenshot_file_id', 'reason', 'marked_by', 'marked_at'
+    'mode', 'utr', 'screenshot_file_id', 'reason', 'marked_by', 'marked_at',
+    'reverses_payment_id'
   ],
   Settings: [
     'business_name', 'logo_url', 'owner_slug', 'owner_name', 'owner_vpa',

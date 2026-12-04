@@ -15,6 +15,23 @@ npx serve web
 
 Then open the URL printed by `serve` (for example `http://localhost:3000`).
 
+## Running API tests
+
+1. Copy `.env.example` to `.env` and fill in your test `API_URL` and the `CW001`/`CW002` tokens from `seedTestData()`.
+2. Run (requires Node 20.6+):
+   ```powershell
+   node --env-file=.env scripts/api-tests.js
+   ```
+3. On older Node versions, set the variables manually in PowerShell before running `node scripts/api-tests.js`:
+   ```powershell
+   $env:API_URL = "<your-exec-url>"
+   $env:WORKER_PIN = "1111"
+   $env:OWNER_PIN = "123456"
+   $env:CUSTOMER_TOKEN_1 = "<CW001-token>"
+   $env:CUSTOMER_TOKEN_2 = "<CW002-token>"
+   node scripts/api-tests.js
+   ```
+
 ## Deploy
 
 Pushing to `main` deploys `web/` directly to Cloudflare Pages with no build command (output directory: `web`).
