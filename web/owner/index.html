@@ -1,18 +1,83 @@
+<!--
+  File: web/owner/index.html
+  Purpose: Owner dashboard shell (Phase 4a money screens)
+  Owning phase: Phase 4a (v0.0.5-a)
+  Rule: NO service worker, NO cached pages (D-3); <meta name="referrer" content="no-referrer">; no CDN links.
+-->
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Owner Dashboard - Phase 0 Placeholder</title>
+  <meta name="referrer" content="no-referrer">
+  <title>Car Wash Owner</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./app.css">
 </head>
-
 <body>
-  <main>
-    <h1>Owner Dashboard</h1>
-    <p>Phase 0 placeholder. Implementation starts in Phase 1+.</p>
-    <p><a href="/">Back to Phase 0 home</a></p>
-  </main>
-</body>
+  <div id="owner-shell" class="shell">
+    <aside id="side-nav" class="side-nav hidden" aria-label="Owner Navigation">
+      <div class="brand-box">
+        <div id="side-biz-name" class="brand-title">Car Wash Owner</div>
+        <div class="brand-sub">Owner Ledger</div>
+      </div>
+      <nav class="nav-links">
+        <a href="#home" data-route="home">Home</a>
+        <a href="#dues" data-route="dues">Dues</a>
+        <a href="#invoices" data-route="invoices">Invoices</a>
+        <hr class="nav-sep">
+        <a href="#customers" data-route="customers" class="nav-muted">Customers (4b)</a>
+        <a href="#plans" data-route="plans" class="nav-muted">Plans (4b)</a>
+        <a href="#reminders" data-route="reminders" class="nav-muted">Reminders (4b)</a>
+        <a href="#settings" data-route="settings" class="nav-muted">Settings (4b)</a>
+      </nav>
+      <div class="side-foot">
+        <button id="btn-logout-side" type="button" class="btn btn-ghost">Sign Out</button>
+      </div>
+    </aside>
 
+    <div class="main-col">
+      <header id="top-bar" class="top-bar hidden">
+        <div>
+          <div id="top-biz-name" class="top-title">Car Wash Owner</div>
+          <div id="top-updated" class="top-meta"></div>
+        </div>
+        <div class="top-actions">
+          <button id="btn-refresh" type="button" class="btn btn-ghost">Refresh</button>
+          <button id="btn-logout-top" type="button" class="btn btn-ghost mobile-only">Sign Out</button>
+        </div>
+      </header>
+
+      <div id="global-error" class="alert alert-danger hidden" role="alert">
+        <span id="global-error-msg"></span>
+        <button id="btn-global-retry" type="button" class="btn btn-ghost">Retry</button>
+      </div>
+
+      <main id="app-root" class="content"></main>
+
+      <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Mobile Navigation">
+        <a href="#home" data-route="home">Home</a>
+        <a href="#dues" data-route="dues">Dues</a>
+        <a href="#invoices" data-route="invoices">Invoices</a>
+      </nav>
+    </div>
+  </div>
+
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="modal-body" class="modal-card"></div>
+  </div>
+
+  <script src="/vendor/qrcode.js"></script>
+  <script src="/worker/camera.js"></script>
+  <script src="/shared/format.js"></script>
+  <script src="/shared/config.js"></script>
+  <script src="/shared/api.js"></script>
+  <script src="/shared/upi.js"></script>
+  <script src="./views/home.js"></script>
+  <script src="./views/dues.js"></script>
+  <script src="./views/customer.js"></script>
+  <script src="./views/invoices.js"></script>
+  <script src="./views/payments.js"></script>
+  <script src="./app.js"></script>
+</body>
 </html>

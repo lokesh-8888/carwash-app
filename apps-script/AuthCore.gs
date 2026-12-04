@@ -36,7 +36,10 @@ var ROLE_PERMISSIONS = {
   'owner.markInvoiceSent': ['owner'],
   'owner.recordPayment': ['owner'],
   'owner.reversePayment': ['owner'],
-  'owner.listPayments': ['owner']
+  'owner.listPayments': ['owner'],
+  'owner.getHome': ['owner'],
+  'owner.listDues': ['owner'],
+  'owner.getCustomer': ['owner']
 };
 
 function isRoleAllowed(action, role) {

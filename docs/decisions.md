@@ -18,6 +18,11 @@
 | D-14 | 2026-12-04 | `worker.logWash` uploads photo to Drive **outside** `LockService`, then acquires lock to re-check duplicates and append `Washes`; trashes uploaded file if duplicate or append fails. | Keeps slow Drive I/O out of the 10 s script lock (`N-10`). | DECIDED |
 | D-15 | 2026-12-04 | `washed_at` is IST (`+05:30`); `today` accepts `capturedAt` within `[now - 36h, now + 5m]` else `now` (`clock_adjusted` in Audit); `yesterday` sets yesterday `23:59:00 IST` and `source = "late"`. | Handles phone clock skew and `W-6` late logging cleanly. | DECIDED |
 | D-16 | 2026-12-04 | Same vehicle on same IST day returns `ALREADY_WASHED` unless `confirmAgain: true`; inactive vehicle/customer returns `NOT_FOUND`. | Prevents accidental double-logging (`W-4`). | DECIDED |
+| D-17 | 2026-12-05 | Home counts (`unpaid`, `partial`) are per customer; `total_due` sums positive invoice balances in paise; `collected_this_month` sums payments/reversals with `paid_on` in current IST month. | Keeps Home cards consistent with `Dues` and `Payments` (`O-1`). | DECIDED |
+| D-18 | 2026-12-05 | Dues list is per customer (`unpaid`, `partial`, `paid`, `credit`, `no_invoice`), sorted by `days_overdue` desc, `total_due` desc, `name` asc; inactive customers appear only if open balance > 0 (`BR-7`). | Supports fast scanning of 300+ customers (`O-2`). | DECIDED |
+| D-19 | 2026-12-05 | Customer page shows full plates for owner, last 30 washes with on-demand `getPhoto` modal (never 30 at once), and "Photo removed" when `photo_deleted = Y` or age > `photo_retention_days`. | Respects `phase0-report.md` photo performance limit (`O-3`). | DECIDED |
+| D-20 | 2026-12-05 | Drive usage (`DriveApp.getStorageUsed() / getStorageLimit()`) cached 10 min in `CacheService`; warns at `>=80%`; shows "not available" if limit unavailable/0. | Avoids repeated Drive quota calls (`N-3`). | DECIDED |
+| D-21 | 2026-12-05 | Mark Paid screenshot upload reuses `web/worker/camera.js` as-is + `uploadPhoto`, storing `fileId` in `Payments.screenshot_file_id`. | Reuses tested compression without duplicating code (`O-8`). | DECIDED |
 
 ## Requirements Updates Needed (from Phase 2 Decisions)
 - **Section 4 (`Payments` columns):** Add `reverses_payment_id` at the end of the `Payments` column list (`D-11`).

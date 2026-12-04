@@ -6,67 +6,67 @@
  */
 
 (function (global) {
-    'use strict';
+  'use strict';
 
-  var DEFAULT_TIMEOUT_MS = 30000;
+    var DEFAULT_TIMEOUT_MS = 30000;
 
-    async function call(action, payload, options) {
-        var body = Object.assign({}, payload || {}, { action: action });
-        var apiUrl;
-        try {
-            apiUrl = (options && options.apiUrl) || await global.CarWashConfig.getApiUrl(options);
-        } catch (cfgErr) {
-            return {
-                ok: false,
-                error: {
-                    code: 'SERVER_ERROR',
-                    message: cfgErr && cfgErr.message ? cfgErr.message : 'Configuration error.',
-                    retryable: false
-                }
-            };
-        }
-
-    var timeoutMs = (options && options.timeoutMs) || DEFAULT_TIMEOUT_MS;
-    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = controller ? setTimeout(function () { controller.abort(); }, timeoutMs) : null;
-
+  async function call(action, payload, options) {
+    var body = Object.assign({}, payload || {}, { action: action });
+    var apiUrl;
     try {
-      var fetchOpts = {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(body),
-        redirect: 'follow'
+      apiUrl = (options && options.apiUrl) || await global.CarWashConfig.getApiUrl(options);
+    } catch (cfgErr) {
+      return {
+        ok: false,
+        error: {
+          code: 'SERVER_ERROR',
+          message: cfgErr && cfgErr.message ? cfgErr.message : 'Configuration error.',
+          retryable: false
+        }
       };
-      if (controller) fetchOpts.signal = controller.signal;
+    }
 
-      var res = await fetch(apiUrl, fetchOpts);
-      if (timer) clearTimeout(timer);
+        var timeoutMs = (options && options.timeoutMs) || DEFAULT_TIMEOUT_MS;
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timer = controller ? setTimeout(function () { controller.abort(); }, timeoutMs) : null;
 
-            var text = await res.text();
-            var envelope;
-            try {
-                envelope = JSON.parse(text);
-            } catch (parseErr) {
-                return {
-                    ok: false,
-                    error: {
-                        code: 'SERVER_ERROR',
-                        message: 'Unexpected response from server. Please try again.',
-                        retryable: true
-                    }
-                };
-            }
+        try {
+            var fetchOpts = {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(body),
+                redirect: 'follow'
+            };
+            if (controller) fetchOpts.signal = controller.signal;
 
-            if (!res.ok) {
-                return {
-                    ok: false,
-                    error: {
-                        code: 'SERVER_ERROR',
-                        message: 'Server error (HTTP ' + res.status + '). Please try again.',
-                        retryable: true
-                    }
-                };
-            }
+            var res = await fetch(apiUrl, fetchOpts);
+            if (timer) clearTimeout(timer);
+
+      var text = await res.text();
+      var envelope;
+      try {
+        envelope = JSON.parse(text);
+      } catch (parseErr) {
+        return {
+          ok: false,
+          error: {
+            code: 'SERVER_ERROR',
+            message: 'Unexpected response from server. Please try again.',
+            retryable: true
+          }
+        };
+      }
+
+      if (!res.ok) {
+        return {
+          ok: false,
+          error: {
+            code: 'SERVER_ERROR',
+            message: 'Server error (HTTP ' + res.status + '). Please try again.',
+            retryable: true
+          }
+        };
+      }
 
       return envelope;
     } catch (netErr) {
@@ -88,9 +88,11 @@
           message: 'Could not reach the server. Check your connection and try again.',
           retryable: true
         }
+      };
     }
+  }
 
-    global.CarWashApi = {
-        call: call
-    };
+  global.CarWashApi = {
+    call: call
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.0.5-a — Phase 4a: Owner money screens
+- Implemented `DashboardCore.gs` (`computeHome`, `buildDuesRows`, `filterAndSortDues`, `customerStatus`, `photoState`, `summariseCustomer`) + `tests/unit/dashboardcore.test.js`.
+- Implemented `Dashboard.gs` (`owner.getHome`, `owner.listDues`, `owner.getCustomer`, Drive usage 10-min cache, editor-only `seedLoadTestData`/`cleanupLoadTestData`).
+- Implemented `web/shared/upi.js`, `en-IN` paise-safe formatting in `web/shared/format.js`, and Owner dashboard money screens (`web/owner/index.html`, `app.js`, `app.css`, `manifest.webmanifest`, `views/home.js`, `dues.js`, `customer.js`, `invoices.js`, `payments.js`) with no service worker or caching.
+- Added `scripts/api-tests-owner.js` and updated `Tests.gs`.
+
 ## v0.0.4 — Phase 3: Worker app
 - Implemented `WashCore.gs` (pure IST day/yesterday, `washId` validation, D-15 `washed_at` rules, D-16 duplicate/confirmAgain rules, `buildTodayList`) + `tests/unit/washcore.test.js`.
 - Implemented `Washes.gs` (`worker.listToday`, `worker.logWash` with Drive upload outside `LockService`, `worker.myCount`), `Seed.gs` (`resetWashTestData`), `Tests.gs` wash checks, and `scripts/api-tests-worker.js`.

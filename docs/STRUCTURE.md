@@ -5,10 +5,10 @@
 - `.env` (gitignored, **not** in `scripts/structure-manifest.json`): Local copy created by the developer with test values; never committed.
 
 ## Core Folders
-- `apps-script/` — Google Apps Script backend (`Code.gs`, `Util.gs`, `Schema.gs`, `Sheet.gs`, `Audit.gs`, `AuthCore.gs`, `Auth.gs`, `Api.gs`, `Photos.gs`, `Setup.gs`, `Seed.gs`, `Tests.gs`, `WashCore.gs` [P3, `v0.0.4`], `Washes.gs` [P3, `v0.0.4`], etc.).
+- `apps-script/` — Google Apps Script backend (`Code.gs`, `Util.gs`, `Schema.gs`, `Sheet.gs`, `Audit.gs`, `AuthCore.gs`, `Auth.gs`, `Api.gs`, `Photos.gs`, `Setup.gs`, `Seed.gs`, `Tests.gs`, `WashCore.gs` [P3, `v0.0.4`], `Washes.gs` [P3, `v0.0.4`], `DashboardCore.gs` [P4a, `v0.0.5-a`], `Dashboard.gs` [P4a, `v0.0.5-a`], etc.).
 - `web/` — Static Cloudflare Pages frontend (`index.html`, `owners.json`, `_headers`, `shared/`, `spikes/`, `vendor/`, `worker/`, `owner/`, `r/`).
-- `tests/` — Node unit tests (`tests/unit/`, including `washcore.test.js` [P3, `v0.0.4`]) and Section 7 fixtures (`tests/fixtures/`).
-- `scripts/` — Tooling (`check-structure.js`, `structure-manifest.json`, `api-tests.js`, `api-tests-billing.js` [P2, `v0.0.3`], `api-tests-worker.js` [P3, `v0.0.4`]).
+- `tests/` — Node unit tests (`tests/unit/`, including `washcore.test.js` [P3, `v0.0.4`] and `dashboardcore.test.js` [P4a, `v0.0.5-a`]) and Section 7 fixtures (`tests/fixtures/`).
+- `scripts/` — Tooling (`check-structure.js`, `structure-manifest.json`, `api-tests.js`, `api-tests-billing.js` [P2, `v0.0.3`], `api-tests-worker.js` [P3, `v0.0.4`], `api-tests-owner.js` [P4a, `v0.0.5-a`]).
 - `docs/` — Requirements, decisions, manual steps, and per-phase reports.
 - `private/` — Gitignored local folder for real customer lists and plain tokens (only `private/README.md` is tracked).
 

@@ -1,0 +1,281 @@
+/**
+ * File: web/owner/app.js
+ * Purpose: Owner dashboard router, session management, escaping helper, and modals
+ * Owning phase: Phase 4a (v0.0.5-a)
+ * Rule: Store ONLY {token, deviceId} in localStorage; keep fetched data in memory only; never use caches.* or SW.
+ */
+
+(function (global) {
+  'use strict';
+
+  var SESSION_KEY = 'cw_owner_session';
+  var DEVICE_KEY = 'cw_device_id';
+
+  var state = {
+    session: null,
+    settings: null,
+    duesFilter: 'all',
+    draftPayment: null,
+    lastRefreshFn: null,
+    wakeLock: null
+  };
+
+  function el(id) { return document.getElementById(id); }
+
+  function esc(val) {
+    return String(val === null || val === undefined ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function newId(prefix) {
+    if (global.crypto && typeof global.crypto.randomUUID === 'function') {
+      return prefix + '_' + global.crypto.randomUUID().replace(/-/g, '').slice(0, 24);
+    }
+    var s = prefix + '_';
+    while (s.length < 28) s += Math.random().toString(36).slice(2);
+    return s.slice(0, 28);
+  }
+
+  function getDeviceId() {
+    var existing = localStorage.getItem(DEVICE_KEY);
+    if (existing) return existing;
+    var created = newId('dev');
+    localStorage.setItem(DEVICE_KEY, created);
+    return created;
+  }
+
+  function loadSession() {
+    try {
+      var raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      return s && s.token ? s : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveSession(token, deviceId) {
+    var obj = { token: token, deviceId: deviceId };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(obj));
+    state.session = obj;
+  }
+
+  function clearSession() {
+    localStorage.removeItem(SESSION_KEY);
+    state.session = null;
+  }
+
+  function showError(msg, retryFn) {
+    el('global-error-msg').textContent = msg;
+    el('btn-global-retry').classList.toggle('hidden', !retryFn);
+    el('btn-global-retry').onclick = function () {
+      clearError();
+      if (retryFn) retryFn();
+    };
+    el('global-error').classList.remove('hidden');
+  }
+
+  function clearError() {
+    el('global-error').classList.add('hidden');
+    el('global-error-msg').textContent = '';
+  }
+
+  function plainError(err) {
+    if (!err) return 'Something went wrong. Please try again.';
+    if (err.code === 'LOCKED') return 'Too many wrong PINs. Wait 15 minutes and try again.';
+    if (err.code === 'UNAUTHENTICATED') return 'Session expired or wrong PIN. Please sign in.';
+    if (err.code === 'BUSY') return 'Server is busy. Please tap Retry.';
+    return err.message || 'Something went wrong. Please try again.';
+  }
+
+  async function api(action, payload) {
+    var body = Object.assign({}, payload || {});
+    if (state.session && state.session.token) {
+      body.token = state.session.token;
+    }
+    var res = await global.CarWashApi.call(action, body);
+    if (!res.ok && res.error && res.error.code === 'UNAUTHENTICATED' && action !== 'login.owner') {
+      clearSession();
+      showError(plainError(res.error));
+      renderRoute();
+      return res;
+    }
+    return res;
+  }
+
+  function setLastUpdated(asOf) {
+    el('top-updated').textContent = asOf ? ('Last updated: ' + asOf) : '';
+  }
+
+  function openModal(html) {
+    el('modal-body').innerHTML = html;
+    el('modal-backdrop').classList.remove('hidden');
+  }
+
+  function closeModal() {
+    el('modal-backdrop').classList.add('hidden');
+    el('modal-body').innerHTML = '';
+    if (state.wakeLock && typeof state.wakeLock.release === 'function') {
+      state.wakeLock.release().catch(function () {});
+      state.wakeLock = null;
+    }
+  }
+
+  async function requestWakeLock() {
+    try {
+      if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+        state.wakeLock = await navigator.wakeLock.request('screen');
+      }
+    } catch (e) {}
+  }
+
+  function renderLogin() {
+    el('side-nav').classList.add('hidden');
+    el('top-bar').classList.add('hidden');
+    el('bottom-nav').classList.add('hidden');
+
+    el('app-root').innerHTML =
+      '<div class="card" style="max-width:380px;margin:40px auto;">' +
+      '<h1 style="margin:0 0 6px;font-size:20px;">Owner Sign In</h1>' +
+      '<p style="margin:0 0 16px;color:var(--muted);font-size:14px;">Enter your 6-digit owner PIN.</p>' +
+      '<form id="owner-login-form">' +
+      '<div class="form-row"><label for="owner-pin">6-Digit PIN</label>' +
+      '<input id="owner-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>' +
+      '<button id="btn-owner-login" type="submit" style="width:100%;" class="btn">Sign In</button>' +
+      '</form></div>';
+
+    el('owner-login-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      clearError();
+      var btn = el('btn-owner-login');
+      var pin = el('owner-pin').value.trim();
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+
+      var devId = getDeviceId();
+      var res = await global.CarWashApi.call('login.owner', { pin: pin, deviceId: devId });
+      btn.disabled = false;
+      btn.textContent = 'Sign In';
+
+      if (!res.ok) {
+        showError(plainError(res.error));
+        return;
+      }
+      saveSession(res.data.token, devId);
+      await ensureSettings();
+      if (!window.location.hash || window.location.hash === '#login') {
+        window.location.hash = '#home';
+      }
+      renderRoute();
+    });
+  }
+
+  async function ensureSettings() {
+    if (state.settings) return state.settings;
+    var res = await api('owner.getSettings', {});
+    if (res.ok && res.data && res.data.settings) {
+      state.settings = res.data.settings;
+      var biz = state.settings.business_name || 'Car Wash Owner';
+      el('side-biz-name').textContent = biz;
+      el('top-biz-name').textContent = biz;
+    }
+    return state.settings;
+  }
+
+  function updateNavHighlight(route) {
+    document.querySelectorAll('[data-route]').forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('data-route') === route);
+    });
+  }
+
+  function renderComingSoon(title) {
+    el('app-root').innerHTML =
+      '<div class="card"><h2 style="margin:0 0 8px;">' + esc(title) + '</h2>' +
+      '<p style="margin:0;color:var(--muted);">Coming in the next release (Phase 4b).</p></div>';
+    state.lastRefreshFn = null;
+  }
+
+  function renderRoute() {
+    clearError();
+    if (!state.session) {
+      renderLogin();
+      return;
+    }
+
+    el('side-nav').classList.remove('hidden');
+    el('top-bar').classList.remove('hidden');
+    el('bottom-nav').classList.remove('hidden');
+    ensureSettings();
+
+    var hash = (window.location.hash || '#home').replace(/^#/, '');
+    if (hash.indexOf('customer-') === 0) {
+      var cid = hash.slice('customer-'.length);
+      updateNavHighlight('dues');
+      global.OwnerCustomerView.render(cid);
+      return;
+    }
+
+    updateNavHighlight(hash);
+    if (hash === 'home' || hash === '') {
+      global.OwnerHomeView.render();
+    } else if (hash === 'dues') {
+      global.OwnerDuesView.render();
+    } else if (hash === 'invoices') {
+      global.OwnerInvoicesView.render();
+    } else if (['customers', 'plans', 'reminders', 'followups', 'workers', 'settings', 'export'].indexOf(hash) !== -1) {
+      renderComingSoon(hash.charAt(0).toUpperCase() + hash.slice(1));
+    } else {
+      global.OwnerHomeView.render();
+    }
+  }
+
+  function init() {
+    global.CarWashConfig.resolveOwnerSlug();
+    state.session = loadSession();
+
+    el('btn-refresh').addEventListener('click', function () {
+      if (state.lastRefreshFn) state.lastRefreshFn();
+    });
+    function doLogout() {
+      clearSession();
+      state.settings = null;
+      clearError();
+      renderRoute();
+    }
+    el('btn-logout-side').addEventListener('click', doLogout);
+    el('btn-logout-top').addEventListener('click', doLogout);
+
+    el('modal-backdrop').addEventListener('click', function (e) {
+      if (e.target === el('modal-backdrop')) closeModal();
+    });
+
+    global.addEventListener('hashchange', renderRoute);
+    renderRoute();
+  }
+
+  global.OwnerApp = {
+    state: state,
+    el: el,
+    esc: esc,
+    newId: newId,
+    api: api,
+    plainError: plainError,
+    showError: showError,
+    clearError: clearError,
+    setLastUpdated: setLastUpdated,
+    openModal: openModal,
+    closeModal: closeModal,
+    requestWakeLock: requestWakeLock,
+    ensureSettings: ensureSettings,
+    setRefreshFn: function (fn) { state.lastRefreshFn = fn; },
+    navigate: function (h) { window.location.hash = h; }
+  };
+
+  init();
+})(window);
+
