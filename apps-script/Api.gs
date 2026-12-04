@@ -35,6 +35,12 @@ function dispatchAction(payload) {
       return { role: actor.role, id: actor.id };
     case 'worker.listVehicles':
       return handleWorkerListVehicles_();
+    case 'worker.listToday':
+      return workerListToday(actor, payload);
+    case 'worker.logWash':
+      return workerLogWash(actor, payload);
+    case 'worker.myCount':
+      return workerMyCount(actor);
     case 'owner.getSettings':
       return handleOwnerGetSettings_();
     case 'owner.listCustomers':

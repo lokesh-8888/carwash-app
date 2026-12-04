@@ -8,7 +8,11 @@
 var MAX_PHOTO_BYTES = 300 * 1024;
 
 function handleUploadPhoto(actor, payload) {
-  var rawBase64 = String(payload.base64 || '').trim();
+  return uploadPrivateJpegPhoto(payload.base64, payload.fileName, payload.folderMonth);
+}
+
+function uploadPrivateJpegPhoto(base64Input, fileNameInput, folderMonthInput) {
+  var rawBase64 = String(base64Input || '').trim();
   if (!rawBase64) {
     throw new AppError_('BAD_REQUEST', 'Missing base64 image data.', false);
   }
@@ -23,12 +27,12 @@ function handleUploadPhoto(actor, payload) {
     throw new AppError_('BAD_REQUEST', 'Photo exceeds 300 KB limit.', false);
   }
 
-  var folderMonth = String(payload.folderMonth || '').trim();
+  var folderMonth = String(folderMonthInput || '').trim();
   if (!/^\d{4}-\d{2}$/.test(folderMonth)) {
     throw new AppError_('BAD_REQUEST', 'folderMonth must be in YYYY-MM format.', false);
   }
 
-  var fileName = String(payload.fileName || 'wash-photo.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
+  var fileName = String(fileNameInput || 'wash-photo.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
   if (!/\.jpe?g$/i.test(fileName)) {
     fileName += '.jpg';
   }
@@ -42,6 +46,15 @@ function handleUploadPhoto(actor, payload) {
     fileId: file.getId(),
     sizeBytes: bytes.length
   };
+}
+
+function trashDriveFile_(fileId) {
+  if (!fileId) return;
+  try {
+    DriveApp.getFileById(fileId).setTrashed(true);
+  } catch (e) {
+    // Ignore cleanup error
+  }
 }
 
 function handleGetPhoto(actor, payload) {

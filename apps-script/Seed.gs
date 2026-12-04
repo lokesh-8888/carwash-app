@@ -112,8 +112,8 @@ function seedTestData() {
     existingWashIds[String(existingWashes[x].wash_id)] = true;
   }
   var sampleWashes = [
-    { wash_id: 'TEST_WASH_1', vehicle_id: 'V001', customer_id: 'CW001', worker_id: 'W1', washed_at: nowIstString(), photo_file_id: 'TEST_PHOTO_CW001', photo_deleted: 'N', source: 'app' },
-    { wash_id: 'TEST_WASH_2', vehicle_id: 'V002', customer_id: 'CW002', worker_id: 'W1', washed_at: nowIstString(), photo_file_id: 'TEST_PHOTO_CW002', photo_deleted: 'N', source: 'manual' }
+    { wash_id: 'TEST_WASH_1', vehicle_id: 'V001', customer_id: 'CW001', worker_id: 'W1', washed_at: '2026-10-01T08:00:00+05:30', photo_file_id: 'TEST_PHOTO_CW001', photo_deleted: 'N', source: 'app' },
+    { wash_id: 'TEST_WASH_2', vehicle_id: 'V002', customer_id: 'CW002', worker_id: 'W1', washed_at: '2026-10-01T08:05:00+05:30', photo_file_id: 'TEST_PHOTO_CW002', photo_deleted: 'N', source: 'manual' }
   ];
   var toInsertWashes = sampleWashes.filter(function (ws) {
     return !existingWashIds[ws.wash_id];
@@ -150,5 +150,29 @@ function resetBillingTestData() {
   });
   logAudit('system', 'EDITOR', 'resetBillingTestData', 'Invoices,Payments', 'Cleared test billing rows', '');
   Logger.log('resetBillingTestData(): cleared Invoices and Payments data rows.');
+}
+
+/**
+ * WARNING: Editor-only test helper. NEVER run against a real owner's Sheet!
+ * Clears all Washes data rows and re-inserts the 2 Phase 1 TEST_WASH rows
+ * (dated 2026-10-01 so they are never today or yesterday).
+ */
+function resetWashTestData() {
+  if (getScriptProp('ENV') !== 'test') {
+    throw new Error('resetWashTestData() aborted: Script Property ENV must equal "test".');
+  }
+  withScriptLock_(function () {
+    var ss = getSS();
+    var sheet = ss.getSheetByName('Washes');
+    if (sheet && sheet.getLastRow() > 1) {
+      sheet.deleteRows(2, sheet.getLastRow() - 1);
+    }
+  });
+  appendRows('Washes', [
+    { wash_id: 'TEST_WASH_1', vehicle_id: 'V001', customer_id: 'CW001', worker_id: 'W1', washed_at: '2026-10-01T08:00:00+05:30', photo_file_id: 'TEST_PHOTO_CW001', photo_deleted: 'N', source: 'app' },
+    { wash_id: 'TEST_WASH_2', vehicle_id: 'V002', customer_id: 'CW002', worker_id: 'W1', washed_at: '2026-10-01T08:05:00+05:30', photo_file_id: 'TEST_PHOTO_CW002', photo_deleted: 'N', source: 'manual' }
+  ]);
+  logAudit('system', 'EDITOR', 'resetWashTestData', 'Washes', 'Reset test wash rows', '');
+  Logger.log('resetWashTestData(): reset Washes to 2 older TEST_WASH rows.');
 }
 

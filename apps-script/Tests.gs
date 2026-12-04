@@ -98,6 +98,16 @@ function runAllTests() {
   var revPay = buildReversal(origPay, [origPay], 'Test reversal', '2026-12-04');
   assert('reversal_preserves_original', JSON.stringify(origPay) === origSnapshot && revPay.amount === -400.14 && revPay.reverses_payment_id === 'P_TEST_1');
 
+  // 12. Phase 3: listToday shape (no phone, flat_or_address, full number_plate)
+  var todayRes = workerListToday({ role: 'worker', id: 'W1', deviceId: 'test' }, {});
+  var todayJson = JSON.stringify(todayRes);
+  assert('listToday_shape_s13', Array.isArray(todayRes.vehicles) && todayRes.vehicles.length > 0 &&
+    !todayJson.includes('9000000001') && !todayJson.includes('Sunrise') && !todayJson.includes('TS09EA4521'));
+
+  // 13. Phase 3: WashCore late logging & duplicate rules
+  var lateRes = resolveWashedAt({ day: 'yesterday', capturedAt: '', now: Date.parse('2026-12-04T10:00:00+05:30') });
+  assert('wash_late_2359_ist', lateRes.washedAt === '2026-12-03T23:59:00+05:30' && lateRes.source === 'late');
+
   var failed = 0;
   for (var r = 0; r < results.length; r++) {
     var item = results[r];

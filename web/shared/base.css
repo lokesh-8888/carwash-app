@@ -1,0 +1,75 @@
+/**
+ * File: web/shared/base.css
+ * Purpose: Utilitarian base styles for 720p low-RAM Android phones (N-11)
+ * Owning phase: Phase 3 (v0.0.4)
+ * Rule: System fonts only, 16-18px body, 1.6 line-height, >=48px tap targets, no animations.
+ */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+  color: #111111;
+  background: #f5f5f5;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0.12);
+}
+
+button, input, select {
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 1.4;
+  min-height: 48px;
+}
+
+button {
+  cursor: pointer;
+  border: 1px solid #0b57d0;
+  background: #0b57d0;
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-weight: 600;
+}
+
+button.secondary {
+  background: #ffffff;
+  color: #111111;
+  border-color: #666666;
+}
+
+button.danger {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid #555555;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #111111;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.hidden {
+  display: none !important;
+}
+
