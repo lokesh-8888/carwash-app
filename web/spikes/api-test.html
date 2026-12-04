@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spike 1: Apps Script POST Test</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 640px;
+      margin: 1.5rem auto;
+      padding: 0 1rem;
+      line-height: 1.6;
+      color: #111;
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .meta {
+      font-size: 0.9rem;
+      color: #444;
+      word-break: break-all;
+      margin-bottom: 1rem;
+    }
+
+    .row {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 200px;
+      padding: 0.65rem 0.75rem;
+      font-size: 1rem;
+      border: 1px solid #bbb;
+      border-radius: 6px;
+    }
+
+    button {
+      min-height: 48px;
+      padding: 0.65rem 1.1rem;
+      font-size: 1rem;
+      border: 1px solid #0b57d0;
+      background: #0b57d0;
+      color: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #fff;
+      color: #0b57d0;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .error-box {
+      display: none;
+      background: #fdecea;
+      border: 1px solid #f5c2c0;
+      color: #842029;
+      padding: 0.85rem 1rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+    }
+
+    .error-box.visible {
+      display: block;
+    }
+
+    .status {
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+
+    pre {
+      background: #f6f8fa;
+      border: 1px solid #ddd;
+      padding: 0.85rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <p><a href="/">← Phase 0 Home</a></p>
+    <h1>Spike 1: Apps Script POST</h1>
+    <div class="meta">Owner slug: <strong id="owner-slug">loading...</strong> · API URL: <span
+        id="api-url">loading...</span></div>
+
+    <div class="row">
+      <input id="echo-input" type="text" value="hello from phase 0" aria-label="Echo message">
+    </div>
+    <div class="row">
+      <button id="btn-ping" type="button">Ping</button>
+      <button id="btn-echo" type="button" class="secondary">Echo</button>
+    </div>
+
+    <div id="error-box" class="error-box" role="alert">
+      <div id="error-text"></div>
+      <div style="margin-top: 0.5rem;">
+        <button id="btn-retry" type="button">Retry</button>
+      </div>
+    </div>
+
+    <div id="timing" class="status"></div>
+    <pre id="output">Click Ping or Echo to test the Apps Script endpoint.</pre>
+  </main>
+
+  <script>
+    (function () {
+      const slugEl = document.getElementById('owner-slug');
+      const urlEl = document.getElementById('api-url');
+      const echoInput = document.getElementById('echo-input');
+      const btnPing = document.getElementById('btn-ping');
+      const btnEcho = document.getElementById('btn-echo');
+      const btnRetry = document.getElementById('btn-retry');
+      const errorBox = document.getElementById('error-box');
+      const errorText = document.getElementById('error-text');
+      const timingEl = document.getElementById('timing');
+      const outputEl = document.getElementById('output');
+
+      let apiUrl = '';
+      let lastAction = null;
+
+      function showError(message) {
+        errorText.textContent = message;
+        errorBox.classList.add('visible');
+      }
+
+      function clearError() {
+        errorText.textContent = '';
+        errorBox.classList.remove('visible');
+      }
+
+      function setBusy(busy) {
+        btnPing.disabled = busy;
+        btnEcho.disabled = busy;
+        btnRetry.disabled = busy;
+      }
+
+      async function loadConfig() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const wantedSlug = params.get('owner') || 'test1';
+          const res = await fetch('../owners.json', { cache: 'no-cache' });
+          if (!res.ok) {
+            throw new Error('Could not load owners.json (HTTP ' + res.status + ').');
+          }
+          const data = await res.json();
+          const owners = Array.isArray(data.owners) ? data.owners : [];
+          const owner = owners.find((o) => o.slug === wantedSlug) || owners[0];
+          if (!owner || !owner.apiUrl) {
+            throw new Error('No owner entry found in owners.json.');
+          }
+          slugEl.textContent = owner.slug;
+          apiUrl = owner.apiUrl;
+          urlEl.textContent = apiUrl;
+
+          if (apiUrl === 'PASTE_APPS_SCRIPT_URL_HERE') {
+            showError('API URL is still a placeholder. Deploy Apps Script first and paste the /exec URL into web/owners.json.');
+          }
+        } catch (err) {
+          showError('Could not load app configuration: ' + err.message);
+        }
+      }
+
+      async function callApi(payload) {
+        lastAction = payload;
+        clearError();
+
+        if (!apiUrl || apiUrl === 'PASTE_APPS_SCRIPT_URL_HERE') {
+          showError('Please set a valid Apps Script /exec URL in web/owners.json before testing.');
+          return;
+        }
+
+        setBusy(true);
+        timingEl.textContent = 'Sending request...';
+        const startedAt = performance.now();
+
+        try {
+          // Content-Type: text/plain avoids CORS preflight; redirect: 'follow' handles Apps Script 302
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+            redirect: 'follow'
+          });
+
+          const elapsedMs = Math.round(performance.now() - startedAt);
+          if (!res.ok) {
+            throw new Error('Server returned HTTP ' + res.status + '. Check that Apps Script is deployed with Access: Anyone.');
+          }
+
+          const rawText = await res.text();
+          let json;
+          try {
+            json = JSON.parse(rawText);
+          } catch (_) {
+            throw new Error('Server did not return JSON. If you see a Google login page, re-deploy Apps Script with "Who has access: Anyone".');
+          }
+
+          timingEl.textContent = 'Round-trip time: ' + elapsedMs + ' ms';
+          outputEl.textContent = JSON.stringify(json, null, 2);
+
+          if (json && json.ok === false) {
+            showError('Request failed: ' + (json.error || 'Unknown error'));
+          }
+        } catch (err) {
+          const elapsedMs = Math.round(performance.now() - startedAt);
+          timingEl.textContent = 'Failed after ' + elapsedMs + ' ms';
+          showError('Could not reach the server. Check your internet connection and Apps Script URL. (' + err.message + ')');
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      btnPing.addEventListener('click', () => callApi({ action: 'ping' }));
+      btnEcho.addEventListener('click', () => callApi({
+        action: 'echo',
+        message: echoInput.value,
+        sentAt: new Date().toISOString()
+      }));
+      btnRetry.addEventListener('click', () => {
+        if (lastAction) {
+          callApi(lastAction);
+        } else {
+          loadConfig();
+        }
+      });
+
+      loadConfig();
+    })();
+  </script>
+</body>
+
+</html>

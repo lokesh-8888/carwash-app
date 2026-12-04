@@ -1,0 +1,140 @@
+/**
+ * File: apps-script/Api.gs
+ * Purpose: Action router and single permission table
+ * Owning phase: Phase 1 (v0.0.2)
+ * Rule: Nothing is reachable unless listed in ROLE_PERMISSIONS; enforce role checks before dispatching (S-10).
+ */
+
+function dispatchAction(payload) {
+  var action = payload && payload.action ? String(payload.action).trim() : '';
+  if (!action) {
+    throw new AppError_('BAD_REQUEST', 'Missing action.', false);
+  }
+
+  if (!Object.prototype.hasOwnProperty.call(ROLE_PERMISSIONS, action)) {
+    throw new AppError_('NOT_ALLOWED', 'Not allowed.', false);
+  }
+
+  var allowedRoles = ROLE_PERMISSIONS[action];
+  var actor = authenticateRequest(payload, allowedRoles);
+
+  if (!isRoleAllowed(action, actor.role)) {
+    throw new AppError_('NOT_ALLOWED', 'Not allowed.', false);
+  }
+
+  switch (action) {
+    case 'ping':
+      return { serverTimeIst: nowIstString(), version: APP_VERSION };
+    case 'echo':
+      return { echo: payload };
+    case 'login.worker':
+      return loginWorker(payload);
+    case 'login.owner':
+      return loginOwner(payload);
+    case 'session.whoami':
+      return { role: actor.role, id: actor.id };
+    case 'worker.listVehicles':
+      return handleWorkerListVehicles_();
+    case 'owner.getSettings':
+      return handleOwnerGetSettings_();
+    case 'owner.listCustomers':
+      return handleOwnerListCustomers_();
+    case 'owner.listWorkers':
+      return handleOwnerListWorkers_();
+    case 'owner.changePin':
+      return ownerChangePin(actor, payload);
+    case 'owner.regenerateCustomerToken':
+      return ownerRegenerateCustomerToken(actor, payload);
+    case 'owner.deactivateWorker':
+      return ownerDeactivateWorker(actor, payload);
+    case 'customer.report':
+      return handleCustomerReport_(actor);
+    case 'uploadPhoto':
+      return handleUploadPhoto(actor, payload);
+    case 'getPhoto':
+      return handleGetPhoto(actor, payload);
+    default:
+      throw new AppError_('NOT_ALLOWED', 'Not allowed.', false);
+  }
+}
+
+function handleWorkerListVehicles_() {
+  var customers = readTable('Customers');
+  var activeCustomerNames = {};
+  for (var i = 0; i < customers.length; i++) {
+    var c = customers[i];
+    if (String(c.active) === 'Y') {
+      activeCustomerNames[String(c.customer_id)] = String(c.name || '');
+    }
+  }
+
+  var vehicles = readTable('Vehicles');
+  var list = [];
+  for (var j = 0; j < vehicles.length; j++) {
+    var v = vehicles[j];
+    var cid = String(v.customer_id);
+    if (String(v.active) === 'Y' && Object.prototype.hasOwnProperty.call(activeCustomerNames, cid)) {
+      var plate = String(v.number_plate || '');
+      list.push({
+        vehicle_id: String(v.vehicle_id),
+        type: String(v.type),
+        plate_last4: plate.slice(-4),
+        customer_display_name: activeCustomerNames[cid]
+      });
+    }
+  }
+  return { vehicles: list };
+}
+
+function stripHashFields_(row) {
+  var out = {};
+  var keys = Object.keys(row);
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (!/_hash$/i.test(k)) {
+      out[k] = row[k];
+    }
+  }
+  return out;
+}
+
+function handleOwnerGetSettings_() {
+  var rows = readTable('Settings');
+  return { settings: rows.length ? stripHashFields_(rows[0]) : null };
+}
+
+function handleOwnerListCustomers_() {
+  var rows = readTable('Customers');
+  return { customers: rows.map(stripHashFields_) };
+}
+
+function handleOwnerListWorkers_() {
+  var rows = readTable('Workers');
+  return { workers: rows.map(stripHashFields_) };
+}
+
+function handleCustomerReport_(actor) {
+  var customer = actor.customer;
+  var vehicles = readTable('Vehicles');
+  var owned = [];
+  for (var i = 0; i < vehicles.length; i++) {
+    var v = vehicles[i];
+    if (String(v.customer_id) === String(customer.customer_id) && String(v.active) === 'Y') {
+      owned.push({
+        vehicle_id: String(v.vehicle_id),
+        type: String(v.type),
+        number_plate: String(v.number_plate),
+        model: String(v.model),
+        colour: String(v.colour)
+      });
+    }
+  }
+  return {
+    customer: {
+      customer_id: String(customer.customer_id),
+      name: String(customer.name)
+    },
+    vehicles: owned
+  };
+}
+

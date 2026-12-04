@@ -1,0 +1,13 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/owner/*
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/owners.json
+  Cache-Control: no-cache
+
+/vendor/*
+  Cache-Control: public, max-age=604800

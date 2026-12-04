@@ -1,0 +1,38 @@
+/**
+ * File: apps-script/Schema.gs
+ * Purpose: Single source of truth for Sheet tab names and column headers
+ * Owning phase: Phase 1 (v0.0.2)
+ * Rule: All tab names and column headers live in Schema.gs only.
+ */
+
+var SCHEMA = {
+  Plans: ['plan_code', 'label', 'price', 'active'],
+  Customers: [
+    'customer_id', 'name', 'phone', 'flat_or_address', 'plan_code',
+    'custom_price', 'start_date', 'end_date', 'active', 'report_token_hash', 'notes'
+  ],
+  Vehicles: ['vehicle_id', 'customer_id', 'type', 'number_plate', 'model', 'colour', 'active'],
+  Workers: ['worker_id', 'name', 'phone', 'pin_hash', 'active'],
+  Washes: ['wash_id', 'vehicle_id', 'customer_id', 'worker_id', 'washed_at', 'photo_file_id', 'photo_deleted', 'source'],
+  Invoices: [
+    'invoice_ref', 'customer_id', 'month', 'line_items_json', 'amount_due',
+    'created_at', 'sent_at', 'status', 'amount_received', 'balance', 'days_overdue'
+  ],
+  Payments: [
+    'payment_id', 'customer_id', 'invoice_ref', 'amount', 'paid_on',
+    'mode', 'utr', 'screenshot_file_id', 'reason', 'marked_by', 'marked_at'
+  ],
+  Settings: [
+    'business_name', 'logo_url', 'owner_slug', 'owner_name', 'owner_vpa',
+    'whatsapp_number', 'owner_pin_hash', 'invoice_prefix', 'billing_day',
+    'reminder_days', 'reminder_template', 'worker_language', 'photo_retention_days', 'last_backup_at'
+  ],
+  Audit: ['audit_id', 'at', 'actor_role', 'actor_id', 'action', 'target', 'detail', 'device_id']
+};
+
+var WASH_SOURCES = ['app', 'manual', 'late'];
+
+var CACHEABLE_TABS = ['Customers', 'Vehicles', 'Workers', 'Plans', 'Settings'];
+
+var APPEND_ONLY_TABS = ['Washes', 'Payments', 'Audit'];
+

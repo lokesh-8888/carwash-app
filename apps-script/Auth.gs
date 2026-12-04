@@ -1,0 +1,258 @@
+/**
+ * File: apps-script/Auth.gs
+ * Purpose: Login, session verification, lockout enforcement, and credential management using AuthCore
+ * Owning phase: Phase 1 (v0.0.2)
+ * Rule: Enforce S-10, S-12, S-14, S-15, N-8; never reveal whether a username exists.
+ */
+
+var CACHE_LOCK_TTL_SEC = 900;
+
+function uuidRandomBytes_(n) {
+  var bytes = [];
+  while (bytes.length < n) {
+    var hex = Utilities.getUuid().replace(/-/g, '');
+    for (var i = 0; i < hex.length && bytes.length < n; i += 2) {
+      bytes.push(parseInt(hex.slice(i, i + 2), 16));
+    }
+  }
+  return bytes;
+}
+
+function getLockState_(key) {
+  var raw = CacheService.getScriptCache().get(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+}
+
+function putLockState_(key, state) {
+  CacheService.getScriptCache().put(key, JSON.stringify(state), CACHE_LOCK_TTL_SEC);
+}
+
+function checkLoginLockout_(deviceId, accountKey) {
+  var now = Date.now();
+  var devState = getLockState_('lock_dev_' + deviceId);
+  var acctState = getLockState_('lock_acct_' + accountKey);
+  if (isLockedOut(devState, now) || isLockedOut(acctState, now)) {
+    throw new AppError_('LOCKED', 'Too many wrong attempts. Try again after 15 minutes.', false);
+  }
+}
+
+function recordLoginFailure_(deviceId, accountKey) {
+  var now = Date.now();
+  var devKey = 'lock_dev_' + deviceId;
+  var acctKey = 'lock_acct_' + accountKey;
+  var nextDev = recordAuthFailure(getLockState_(devKey), now, DEVICE_MAX_FAILURES, LOCKOUT_WINDOW_MS);
+  var nextAcct = recordAuthFailure(getLockState_(acctKey), now, ACCOUNT_MAX_FAILURES, LOCKOUT_WINDOW_MS);
+  putLockState_(devKey, nextDev);
+  putLockState_(acctKey, nextAcct);
+}
+
+function clearDeviceLock_(deviceId) {
+  CacheService.getScriptCache().remove('lock_dev_' + deviceId);
+}
+
+function requireSecrets_() {
+  var salt = getScriptProp('SALT');
+  var signingSecret = getScriptProp('SIGNING_SECRET');
+  if (!salt || !signingSecret) {
+    throw new AppError_('SERVER_ERROR', 'Auth secrets not initialized. Run setup() first.', false);
+  }
+  return { salt: salt, signingSecret: signingSecret };
+}
+
+function loginWorker(payload) {
+  var name = String(payload.name || '').trim();
+  var pin = String(payload.pin || '').trim();
+  var deviceId = String(payload.deviceId || '').trim();
+  if (!name || !pin || !deviceId) {
+    throw new AppError_('BAD_REQUEST', 'Name, PIN, and deviceId are required.', false);
+  }
+
+  var accountKey = 'worker_' + name.toLowerCase();
+  checkLoginLockout_(deviceId, accountKey);
+
+  var secrets = requireSecrets_();
+  var workers = readTable('Workers');
+  var matched = null;
+  for (var i = 0; i < workers.length; i++) {
+    var w = workers[i];
+    if (String(w.name).trim().toLowerCase() === name.toLowerCase() && String(w.active) === 'Y') {
+      var expectedHash = hashSecret(secrets.salt, 'worker:' + w.worker_id, pin);
+      if (constantTimeEqual_(expectedHash, String(w.pin_hash))) {
+        matched = w;
+      }
+      break;
+    }
+  }
+
+  if (!matched) {
+    recordLoginFailure_(deviceId, accountKey);
+    logAudit('worker', name, 'login.worker.fail', name, 'Invalid credentials', deviceId);
+    throw new AppError_('UNAUTHENTICATED', 'Invalid credentials.', false);
+  }
+
+  clearDeviceLock_(deviceId);
+  var token = makeToken({
+    role: 'worker',
+    id: String(matched.worker_id),
+    deviceId: deviceId,
+    exp: Date.now() + TOKEN_TTL_MS
+  }, secrets.signingSecret);
+
+  logAudit('worker', matched.worker_id, 'login.worker', matched.worker_id, 'Success', deviceId);
+  return {
+    token: token,
+    worker: {
+      worker_id: matched.worker_id,
+      name: matched.name
+    }
+  };
+}
+
+function loginOwner(payload) {
+  var pin = String(payload.pin || '').trim();
+  var deviceId = String(payload.deviceId || '').trim();
+  if (!pin || !deviceId) {
+    throw new AppError_('BAD_REQUEST', 'PIN and deviceId are required.', false);
+  }
+
+  var accountKey = 'owner';
+  checkLoginLockout_(deviceId, accountKey);
+
+  var secrets = requireSecrets_();
+  var settingsRows = readTable('Settings');
+  var settings = settingsRows[0];
+  var valid = false;
+  if (settings && settings.owner_pin_hash) {
+    valid = constantTimeEqual_(hashSecret(secrets.salt, 'owner', pin), String(settings.owner_pin_hash));
+  }
+
+  if (!valid) {
+    recordLoginFailure_(deviceId, accountKey);
+    logAudit('owner', 'OWNER', 'login.owner.fail', 'OWNER', 'Invalid credentials', deviceId);
+    throw new AppError_('UNAUTHENTICATED', 'Invalid credentials.', false);
+  }
+
+  clearDeviceLock_(deviceId);
+  var token = makeToken({
+    role: 'owner',
+    id: 'OWNER',
+    deviceId: deviceId,
+    exp: Date.now() + TOKEN_TTL_MS
+  }, secrets.signingSecret);
+
+  logAudit('owner', 'OWNER', 'login.owner', 'OWNER', 'Success', deviceId);
+  return { token: token };
+}
+
+function authenticateRequest(payload, allowedRoles) {
+  if (allowedRoles.indexOf('public') !== -1) {
+    return { role: 'public', id: 'public', deviceId: String(payload.deviceId || '') };
+  }
+
+  var secrets = requireSecrets_();
+
+  if (payload.customerToken) {
+    var tokenStr = String(payload.customerToken).trim();
+    var tokenHash = hashSecret(secrets.salt, 'customer', tokenStr);
+    var customers = readTable('Customers');
+    var found = null;
+    for (var i = 0; i < customers.length; i++) {
+      var c = customers[i];
+      if (String(c.active) === 'Y' && constantTimeEqual_(String(c.report_token_hash), tokenHash)) {
+        found = c;
+        break;
+      }
+    }
+    if (!found) {
+      throw new AppError_('UNAUTHENTICATED', 'Link not valid.', false);
+    }
+    return { role: 'customer', id: String(found.customer_id), customer: found, deviceId: '' };
+  }
+
+  if (!payload.token) {
+    throw new AppError_('UNAUTHENTICATED', 'Authentication required.', false);
+  }
+
+  var verified = verifyToken(String(payload.token), secrets.signingSecret, Date.now());
+  if (!verified.ok) {
+    throw new AppError_('UNAUTHENTICATED', 'Session expired or invalid. Please sign in again.', false);
+  }
+
+  var claims = verified.payload;
+  if (claims.role === 'worker') {
+    var workers = readTable('Workers');
+    var activeWorker = false;
+    for (var j = 0; j < workers.length; j++) {
+      if (String(workers[j].worker_id) === String(claims.id) && String(workers[j].active) === 'Y') {
+        activeWorker = true;
+        break;
+      }
+    }
+    if (!activeWorker) {
+      throw new AppError_('UNAUTHENTICATED', 'Worker account is inactive.', false);
+    }
+  }
+
+  return {
+    role: String(claims.role),
+    id: String(claims.id),
+    deviceId: String(claims.deviceId || '')
+  };
+}
+
+function ownerChangePin(actor, payload) {
+  var oldPin = String(payload.oldPin || '').trim();
+  var newPin = String(payload.newPin || '').trim();
+  if (!/^\d{6}$/.test(newPin)) {
+    throw new AppError_('BAD_REQUEST', 'New PIN must be 6 digits.', false);
+  }
+  var secrets = requireSecrets_();
+  var settingsRows = readTable('Settings', { useCache: false });
+  if (!settingsRows.length) {
+    throw new AppError_('SERVER_ERROR', 'Settings row missing.', false);
+  }
+  var settings = settingsRows[0];
+  if (!constantTimeEqual_(hashSecret(secrets.salt, 'owner', oldPin), String(settings.owner_pin_hash))) {
+    logAudit(actor.role, actor.id, 'owner.changePin.fail', 'OWNER', 'Wrong current PIN', actor.deviceId);
+    throw new AppError_('UNAUTHENTICATED', 'Invalid credentials.', false);
+  }
+
+  var newHash = hashSecret(secrets.salt, 'owner', newPin);
+  updateRowByKey('Settings', 'owner_slug', settings.owner_slug, { owner_pin_hash: newHash });
+  logAudit(actor.role, actor.id, 'owner.changePin', 'OWNER', 'Owner PIN changed', actor.deviceId);
+  return { changed: true };
+}
+
+function ownerRegenerateCustomerToken(actor, payload) {
+  var customerId = String(payload.customerId || '').trim();
+  if (!customerId) {
+    throw new AppError_('BAD_REQUEST', 'customerId is required.', false);
+  }
+  var secrets = requireSecrets_();
+  var plainToken = newCustomerToken(uuidRandomBytes_);
+  var tokenHash = hashSecret(secrets.salt, 'customer', plainToken);
+  var updated = updateRowByKey('Customers', 'customer_id', customerId, { report_token_hash: tokenHash });
+  if (!updated) {
+    throw new AppError_('NOT_FOUND', 'Customer not found.', false);
+  }
+  logAudit(actor.role, actor.id, 'owner.regenerateCustomerToken', customerId, 'Token regenerated', actor.deviceId);
+  return { customerId: customerId, customerToken: plainToken };
+}
+
+function ownerDeactivateWorker(actor, payload) {
+  var workerId = String(payload.workerId || '').trim();
+  if (!workerId) {
+    throw new AppError_('BAD_REQUEST', 'workerId is required.', false);
+  }
+  var updated = updateRowByKey('Workers', 'worker_id', workerId, { active: 'N' });
+  if (!updated) {
+    throw new AppError_('NOT_FOUND', 'Worker not found.', false);
+  }
+  logAudit(actor.role, actor.id, 'owner.deactivateWorker', workerId, 'Worker deactivated', actor.deviceId);
+  return { workerId: workerId, active: 'N' };
+}

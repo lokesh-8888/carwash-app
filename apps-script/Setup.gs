@@ -1,0 +1,105 @@
+/**
+ * File: apps-script/Setup.gs
+ * Purpose: setup() to initialize tabs, headers, Drive folders, secrets, and defaults on a blank Sheet (CFG-2)
+ * Owning phase: Phase 1 (v0.0.2)
+ * Rule: Idempotent; installs NO triggers (TODO(phase-2/6)); never overwrites existing secrets or data.
+ */
+
+function setup() {
+  if (!getScriptProp('SHEET_ID')) {
+    var active = SpreadsheetApp.getActiveSpreadsheet();
+    if (active) {
+      setScriptProp('SHEET_ID', active.getId());
+    }
+  }
+
+  var ss = getSS();
+  var summary = {
+    tabsCreated: [],
+    tabsSkipped: [],
+    foldersCreated: [],
+    secretsCreated: [],
+    defaultsSeeded: []
+  };
+
+  var tabNames = Object.keys(SCHEMA);
+  for (var i = 0; i < tabNames.length; i++) {
+    var name = tabNames[i];
+    var headers = SCHEMA[name];
+    var sheet = ss.getSheetByName(name);
+    if (!sheet) {
+      sheet = ss.insertSheet(name);
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      sheet.setFrozenRows(1);
+      summary.tabsCreated.push(name);
+    } else {
+      if (sheet.getLastRow() === 0) {
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      }
+      if (sheet.getFrozenRows() < 1) {
+        sheet.setFrozenRows(1);
+      }
+      summary.tabsSkipped.push(name);
+    }
+  }
+
+  // Create /CarWash/Photos and /CarWash/Backups in Drive
+  var carWashFolder = ensureFolder_(DriveApp.getRootFolder(), 'CarWash', summary.foldersCreated);
+  ensureFolder_(carWashFolder, 'Photos', summary.foldersCreated);
+  ensureFolder_(carWashFolder, 'Backups', summary.foldersCreated);
+
+  // Generate SALT and SIGNING_SECRET if missing (never overwrite)
+  if (getOrCreateSecretProp('SALT').created) {
+    summary.secretsCreated.push('SALT');
+  }
+  if (getOrCreateSecretProp('SIGNING_SECRET').created) {
+    summary.secretsCreated.push('SIGNING_SECRET');
+  }
+
+  // Default Settings row if empty
+  if (readTable('Settings', { useCache: false }).length === 0) {
+    appendRows('Settings', [{
+      business_name: 'Your Car Wash',
+      logo_url: '',
+      owner_slug: 'test1',
+      owner_name: '',
+      owner_vpa: '',
+      whatsapp_number: '',
+      owner_pin_hash: '',
+      invoice_prefix: 'CW',
+      billing_day: 1,
+      reminder_days: '5,8,11',
+      reminder_template: '',
+      worker_language: 'te',
+      photo_retention_days: 90,
+      last_backup_at: ''
+    }]);
+    summary.defaultsSeeded.push('Settings');
+  }
+
+  // Default Plans if empty
+  if (readTable('Plans', { useCache: false }).length === 0) {
+    appendRows('Plans', [
+      { plan_code: 'CAR', label: '1 Car', price: 400, active: 'Y' },
+      { plan_code: 'CAR_BIKE', label: '1 Car + 1 Bike', price: 500, active: 'Y' },
+      { plan_code: 'BIKE', label: '1 Bike', price: '', active: 'N' }
+    ]);
+    summary.defaultsSeeded.push('Plans');
+  }
+
+  // TODO(phase-2/6): Install invoicing, backup, 90-day cleanup, and archive triggers via Triggers.gs.
+
+  Logger.log('setup() summary: ' + JSON.stringify(summary));
+  return summary;
+}
+
+function ensureFolder_(parent, name, createdList) {
+  var iter = parent.getFoldersByName(name);
+  if (iter.hasNext()) {
+    return iter.next();
+  }
+  var folder = parent.createFolder(name);
+  createdList.push(name);
+  return folder;
+}
+

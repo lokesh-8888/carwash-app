@@ -72,3 +72,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - **Apps Script API:** Always send `POST` requests with `Content-Type: text/plain` (to avoid CORS preflight). Batch Sheet reads/writes (`getValues`/`setValues`), use `LockService.getScriptLock()` on writes, and enforce role/token checks (`S-10`) on every endpoint.
 - **Immutable ledger (BR-11, S-5):** `Washes` and `Payments` are append-only. Never edit or delete payment rows; fix mistakes with a negative-amount reversing row + reason.
 - **UI scoping:** Apply `taste-skill` styling to `/owner` and `/r/<token>` only. Keep `/worker` ultra-lightweight and utilitarian for ?6,000 720p Android phones (Telugu default, 16-18px font, 1.6 line-height, >=48px tap targets, IndexedDB offline queue).
+
+## Workflow
+- One phase per branch.
+- Small commits.
+- Update `docs/phase0-report.md` after each task.

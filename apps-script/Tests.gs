@@ -1,0 +1,86 @@
+/**
+ * File: apps-script/Tests.gs
+ * Purpose: runAllTests() test runner executed inside the Apps Script editor
+ * Owning phase: Phase 1 (v0.0.2)
+ * Rule: Test-only assertions; never ship test data into production workflows.
+ */
+
+function runAllTests() {
+  var results = [];
+
+  function assert(name, cond, detail) {
+    results.push({ name: name, pass: Boolean(cond), detail: detail || '' });
+  }
+
+  // 1. setup() idempotent
+  var s1 = setup();
+  var s2 = setup();
+  assert('setup_idempotent', s2.tabsCreated.length === 0 && s2.secretsCreated.length === 0,
+    'second setup created tabs=' + s2.tabsCreated.length);
+
+  // 2. Headers match Schema.gs (all 9 tabs)
+  var ss = getSS();
+  var tabNames = Object.keys(SCHEMA);
+  var allHeadersMatch = tabNames.length === 9;
+  for (var i = 0; i < tabNames.length; i++) {
+    var sheet = ss.getSheetByName(tabNames[i]);
+    if (!sheet) {
+      allHeadersMatch = false;
+      break;
+    }
+    var expected = SCHEMA[tabNames[i]];
+    var actual = sheet.getRange(1, 1, 1, expected.length).getValues()[0];
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      allHeadersMatch = false;
+      break;
+    }
+  }
+  assert('headers_match_schema', allHeadersMatch, 'tabs=' + tabNames.length);
+
+  // 3. Hashing deterministic and salt-dependent
+  var h1 = hashSecret('salt1', 'worker:W1', '1111');
+  var h2 = hashSecret('salt1', 'worker:W1', '1111');
+  var h3 = hashSecret('salt2', 'worker:W1', '1111');
+  assert('hash_deterministic_and_salted', h1 === h2 && h1 !== h3 && h1.length === 64);
+
+  // 4. Tampered or expired token rejected
+  var now = Date.now();
+  var tok = makeToken({ role: 'worker', id: 'W1', deviceId: 'd1', exp: now + 60000 }, 'sec');
+  var okRes = verifyToken(tok, 'sec', now + 1000);
+  var badSig = verifyToken(tok + 'x', 'sec', now + 1000);
+  var expRes = verifyToken(tok, 'sec', now + 70000);
+  assert('token_verify_and_reject', okRes.ok && !badSig.ok && !expRes.ok);
+
+  // 5. Lockout logic
+  var st = null;
+  for (var j = 0; j < 5; j++) {
+    st = recordAuthFailure(st, now, 5, LOCKOUT_WINDOW_MS);
+  }
+  assert('lockout_5_attempts', isLockedOut(st, now) && !isLockedOut(st, now + LOCKOUT_WINDOW_MS));
+
+  // 6. Role matrix
+  assert('role_matrix',
+    isRoleAllowed('worker.listVehicles', 'worker') &&
+    !isRoleAllowed('owner.getSettings', 'worker') &&
+    !isRoleAllowed('getPhoto', 'worker') &&
+    !isRoleAllowed('deletePayment', 'owner'));
+
+  // 7. Cache / batching helper
+  clearTableCache('Plans');
+  var p1 = readTable('Plans');
+  var cachedRaw = CacheService.getScriptCache().get('table_v1_Plans');
+  assert('readTable_caches_plans', Array.isArray(p1) && Boolean(cachedRaw));
+
+  var failed = 0;
+  for (var r = 0; r < results.length; r++) {
+    var item = results[r];
+    if (!item.pass) failed++;
+    Logger.log((item.pass ? 'PASS' : 'FAIL') + ' | ' + item.name + (item.detail ? ' (' + item.detail + ')' : ''));
+  }
+  Logger.log('Total: ' + results.length + ', Failed: ' + failed);
+  if (failed > 0) {
+    throw new Error(failed + ' Apps Script test(s) failed.');
+  }
+  return results;
+}
+

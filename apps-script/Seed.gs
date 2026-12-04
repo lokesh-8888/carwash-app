@@ -1,0 +1,131 @@
+/**
+ * File: apps-script/Seed.gs
+ * Purpose: seedTestData() for populating Section 7 sample data in test environment only
+ * Owning phase: Phase 1 (v0.0.2)
+ * Rule: Runs ONLY when Script Property ENV === "test"; never commit generated tokens.
+ */
+
+function seedTestData() {
+  if (getScriptProp('ENV') !== 'test') {
+    throw new Error('seedTestData() aborted: Script Property ENV must equal "test".');
+  }
+
+  setup();
+  var secrets = requireSecrets_();
+
+  // 1. Set test owner PIN (123456)
+  var settings = readTable('Settings', { useCache: false });
+  if (settings.length > 0 && !settings[0].owner_pin_hash) {
+    updateRowByKey('Settings', 'owner_slug', settings[0].owner_slug, {
+      owner_pin_hash: hashSecret(secrets.salt, 'owner', '123456')
+    });
+  }
+
+  // 2. Seed Section 7 Customers (idempotent) + generate one-time plain tokens
+  var existingCustomers = readTable('Customers', { useCache: false });
+  var existingCustIds = {};
+  for (var i = 0; i < existingCustomers.length; i++) {
+    existingCustIds[String(existingCustomers[i].customer_id)] = true;
+  }
+
+  var sampleCustomers = [
+    { customer_id: 'CW001', name: 'Ravi Kumar', phone: '9000000001', flat_or_address: 'A-101 Sunrise Apts', plan_code: 'CAR', custom_price: '', start_date: '2026-11-01', end_date: '', active: 'Y', notes: 'TEST' },
+    { customer_id: 'CW002', name: 'Lakshmi Devi', phone: '9000000002', flat_or_address: 'A-204 Sunrise Apts', plan_code: 'CAR_BIKE', custom_price: '', start_date: '2026-11-01', end_date: '', active: 'Y', notes: 'TEST' },
+    { customer_id: 'CW003', name: 'Suresh Reddy', phone: '9000000003', flat_or_address: 'B-305 Sunrise Apts', plan_code: 'CAR', custom_price: 350, start_date: '2026-11-01', end_date: '', active: 'Y', notes: 'TEST' },
+    { customer_id: 'CW004', name: 'Priya Sharma', phone: '9000000004', flat_or_address: 'B-102 Sunrise Apts', plan_code: 'CAR', custom_price: '', start_date: '2026-11-16', end_date: '', active: 'Y', notes: 'TEST' },
+    { customer_id: 'CW005', name: 'Kiran Rao', phone: '9000000005', flat_or_address: 'C-401 Sunrise Apts', plan_code: 'CAR', custom_price: '', start_date: '2026-11-01', end_date: '', active: 'Y', notes: 'TEST' },
+    { customer_id: 'CW006', name: 'Anitha Naidu', phone: '9000000006', flat_or_address: 'C-210 Sunrise Apts', plan_code: 'CAR_BIKE', custom_price: '', start_date: '2026-10-01', end_date: '2026-11-30', active: 'N', notes: 'TEST' }
+  ];
+
+  var toInsertCustomers = [];
+  var plainTokens = [];
+  for (var c = 0; c < sampleCustomers.length; c++) {
+    var cust = sampleCustomers[c];
+    if (!existingCustIds[cust.customer_id]) {
+      var plain = newCustomerToken(uuidRandomBytes_);
+      cust.report_token_hash = hashSecret(secrets.salt, 'customer', plain);
+      toInsertCustomers.push(cust);
+      plainTokens.push(cust.customer_id + ': ' + plain);
+    }
+  }
+  if (toInsertCustomers.length > 0) {
+    appendRows('Customers', toInsertCustomers);
+  }
+
+  // 3. Seed Section 7 Vehicles
+  var existingVehicles = readTable('Vehicles', { useCache: false });
+  var existingVehIds = {};
+  for (var v = 0; v < existingVehicles.length; v++) {
+    existingVehIds[String(existingVehicles[v].vehicle_id)] = true;
+  }
+
+  var sampleVehicles = [
+    { vehicle_id: 'V001', customer_id: 'CW001', type: 'car', number_plate: 'TS09EA4521', model: 'Swift', colour: 'White', active: 'Y' },
+    { vehicle_id: 'V002', customer_id: 'CW002', type: 'car', number_plate: 'TS08FB1190', model: 'Creta', colour: 'Grey', active: 'Y' },
+    { vehicle_id: 'V003', customer_id: 'CW002', type: 'bike', number_plate: 'TS08GC7734', model: 'Activa', colour: 'Black', active: 'Y' },
+    { vehicle_id: 'V004', customer_id: 'CW003', type: 'car', number_plate: 'AP39CD2208', model: 'i20', colour: 'Red', active: 'Y' },
+    { vehicle_id: 'V005', customer_id: 'CW004', type: 'car', number_plate: 'TS07HJ6612', model: 'Nexon', colour: 'Blue', active: 'Y' },
+    { vehicle_id: 'V006', customer_id: 'CW005', type: 'car', number_plate: 'TS10KK3301', model: 'Innova', colour: 'Silver', active: 'Y' },
+    { vehicle_id: 'V007', customer_id: 'CW005', type: 'car', number_plate: 'TS10KL3302', model: 'Baleno', colour: 'White', active: 'Y' },
+    { vehicle_id: 'V008', customer_id: 'CW006', type: 'car', number_plate: 'TS09MN8890', model: 'City', colour: 'Black', active: 'Y' },
+    { vehicle_id: 'V009', customer_id: 'CW006', type: 'bike', number_plate: 'TS09MP8891', model: 'Pulsar', colour: 'Blue', active: 'Y' }
+  ];
+  var toInsertVehicles = sampleVehicles.filter(function (veh) {
+    return !existingVehIds[veh.vehicle_id];
+  });
+  if (toInsertVehicles.length > 0) {
+    appendRows('Vehicles', toInsertVehicles);
+  }
+
+  // 4. Seed Section 7 Workers (TEST ONLY PINs 1111/2222/3333)
+  var existingWorkers = readTable('Workers', { useCache: false });
+  var existingWorkerIds = {};
+  for (var w = 0; w < existingWorkers.length; w++) {
+    existingWorkerIds[String(existingWorkers[w].worker_id)] = true;
+  }
+  var sampleWorkers = [
+    { worker_id: 'W1', name: 'Ramesh', phone: '', pin: '1111', active: 'Y' },
+    { worker_id: 'W2', name: 'Venkat', phone: '', pin: '2222', active: 'Y' },
+    { worker_id: 'W3', name: 'Srinu', phone: '', pin: '3333', active: 'Y' }
+  ];
+  var toInsertWorkers = [];
+  for (var k = 0; k < sampleWorkers.length; k++) {
+    var wk = sampleWorkers[k];
+    if (!existingWorkerIds[wk.worker_id]) {
+      toInsertWorkers.push({
+        worker_id: wk.worker_id,
+        name: wk.name,
+        phone: wk.phone,
+        pin_hash: hashSecret(secrets.salt, 'worker:' + wk.worker_id, wk.pin),
+        active: wk.active
+      });
+    }
+  }
+  if (toInsertWorkers.length > 0) {
+    appendRows('Workers', toInsertWorkers);
+  }
+
+  // 5. Seed TEST Washes rows with fake photo_file_id values for getPhoto scoping tests
+  var existingWashes = readTable('Washes', { useCache: false });
+  var existingWashIds = {};
+  for (var x = 0; x < existingWashes.length; x++) {
+    existingWashIds[String(existingWashes[x].wash_id)] = true;
+  }
+  var sampleWashes = [
+    { wash_id: 'TEST_WASH_1', vehicle_id: 'V001', customer_id: 'CW001', worker_id: 'W1', washed_at: nowIstString(), photo_file_id: 'TEST_PHOTO_CW001', photo_deleted: 'N', source: 'app' },
+    { wash_id: 'TEST_WASH_2', vehicle_id: 'V002', customer_id: 'CW002', worker_id: 'W1', washed_at: nowIstString(), photo_file_id: 'TEST_PHOTO_CW002', photo_deleted: 'N', source: 'manual' }
+  ];
+  var toInsertWashes = sampleWashes.filter(function (ws) {
+    return !existingWashIds[ws.wash_id];
+  });
+  if (toInsertWashes.length > 0) {
+    appendRows('Washes', toInsertWashes);
+  }
+
+  if (plainTokens.length > 0) {
+    Logger.log('=== COPY PLAIN CUSTOMER TOKENS TO private/ NOW (SHOWN ONCE) ===\n' + plainTokens.join('\n'));
+  } else {
+    Logger.log('seedTestData(): all sample rows already existed.');
+  }
+}
+

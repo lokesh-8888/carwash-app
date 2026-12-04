@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spike 3: UPI QR Test</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 640px; margin: 1.5rem auto; padding: 0 1rem; line-height: 1.6; color: #111; }
+    h1 { font-size: 1.35rem; margin-bottom: 0.25rem; }
+    form { display: flex; flex-direction: column; gap: 0.75rem; margin: 1rem 0; }
+    label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 500; font-size: 0.95rem; }
+    input { padding: 0.65rem 0.75rem; font-size: 1rem; border: 1px solid #bbb; border-radius: 6px; }
+    button, a.upi-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.65rem 1.1rem; font-size: 1rem; border-radius: 6px; text-decoration: none; cursor: pointer; }
+    button { border: 1px solid #0b57d0; background: #0b57d0; color: #fff; }
+    a.upi-btn { border: 1px solid #0f5132; background: #0f5132; color: #fff; margin-top: 0.75rem; }
+    a.upi-btn[aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
+    .error-box { display: none; background: #fdecea; border: 1px solid #f5c2c0; color: #842029; padding: 0.85rem 1rem; border-radius: 6px; margin-bottom: 1rem; }
+    .error-box.visible { display: block; }
+    #qr-output { margin: 1rem 0; min-height: 200px; display: flex; align-items: center; justify-content: center; border: 1px solid #ddd; border-radius: 6px; padding: 1rem; background: #fff; }
+    #qr-output svg { width: 220px; height: 220px; }
+    pre { background: #f6f8fa; border: 1px solid #ddd; padding: 0.85rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; word-break: break-all; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="/">← Phase 0 Home</a></p>
+    <h1>Spike 3: UPI QR</h1>
+    <p>Nothing is saved or sent anywhere. Enter a UPI ID at runtime to test QR generation and two-decimal paise amounts (BR-8).</p>
+
+    <form id="qr-form">
+      <label>
+        UPI ID (VPA)
+        <input id="vpa" type="text" placeholder="YOUR_UPI_ID_HERE" required>
+      </label>
+      <label>
+        Payee Name
+        <input id="payee-name" type="text" placeholder="YOUR_PAYEE_NAME_HERE" required>
+      </label>
+      <label>
+        Amount (INR, up to 2 decimals)
+        <input id="amount" type="number" step="0.01" min="0.01" value="1.14" required>
+      </label>
+      <label>
+        Reference / Note
+        <input id="ref" type="text" value="CW001-1126" required>
+      </label>
+      <button type="submit">Generate UPI QR</button>
+    </form>
+
+    <div id="error-box" class="error-box" role="alert"></div>
+
+    <div id="qr-output">Enter details above and click Generate UPI QR.</div>
+
+    <div>
+      <strong>Raw UPI URI:</strong>
+      <pre id="raw-uri">—</pre>
+      <a id="upi-link" class="upi-btn" href="#" aria-disabled="true">Open in UPI app</a>
+    </div>
+  </main>
+
+  <script src="../vendor/qrcode.js"></script>
+  <script>
+    (function () {
+      const form = document.getElementById('qr-form');
+      const vpaInput = document.getElementById('vpa');
+      const nameInput = document.getElementById('payee-name');
+      const amountInput = document.getElementById('amount');
+      const refInput = document.getElementById('ref');
+      const errorBox = document.getElementById('error-box');
+      const qrOutput = document.getElementById('qr-output');
+      const rawUriEl = document.getElementById('raw-uri');
+      const upiLink = document.getElementById('upi-link');
+
+      function showError(msg) {
+        errorBox.textContent = msg;
+        errorBox.classList.add('visible');
+      }
+
+      function clearError() {
+        errorBox.textContent = '';
+        errorBox.classList.remove('visible');
+      }
+
+      function buildUpiUri(vpa, name, amountNum, ref) {
+        const amountStr = amountNum.toFixed(2);
+        return (
+          'upi://pay?pa=' + encodeURIComponent(vpa) +
+          '&pn=' + encodeURIComponent(name) +
+          '&am=' + encodeURIComponent(amountStr) +
+          '&tn=' + encodeURIComponent(ref) +
+          '&cu=INR'
+        );
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        clearError();
+
+        const vpa = vpaInput.value.trim();
+        const name = nameInput.value.trim();
+        const amountVal = Number(amountInput.value);
+        const ref = refInput.value.trim();
+
+        if (!vpa || !name || !ref || !Number.isFinite(amountVal) || amountVal <= 0) {
+          showError('Please enter a valid UPI ID, payee name, positive amount, and reference.');
+          return;
+        }
+
+        const uri = buildUpiUri(vpa, name, amountVal, ref);
+        rawUriEl.textContent = uri;
+        upiLink.href = uri;
+        upiLink.setAttribute('aria-disabled', 'false');
+
+        if (typeof window.qrcode !== 'function') {
+          qrOutput.textContent = 'QR library not loaded.';
+          showError('Missing web/vendor/qrcode.js. Copy qrcode-generator into web/vendor/qrcode.js (see docs/MANUAL_STEPS.md).');
+          return;
+        }
+
+        const qr = window.qrcode(0, 'M');
+        qr.addData(uri);
+        qr.make();
+        qrOutput.innerHTML = qr.createSvgTag({ scalable: true });
+      });
+    })();
+  </script>
+</body>
+</html>
