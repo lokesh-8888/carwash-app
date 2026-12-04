@@ -105,3 +105,33 @@ Run these steps in order against your **TEST** Sheet and Apps Script project:
     git tag -a v0.0.4 -m "Phase 3: worker app"
     git push origin main --tags
     ```
+
+## Phase 4a (v0.0.5-a — Owner Money Screens)
+
+1. Push Apps Script from `apps-script/` and update the **existing** Web App deployment to a new version (**Deploy > Manage deployments > Edit > Version: New version > Deploy**):
+   ```powershell
+   cd apps-script
+   npx @google/clasp push
+   ```
+2. In the Apps Script editor, run **`runAllTests()`**; expect all 16 tests to log `PASS`. *(Optional: run `seedLoadTestData()` on the TEST Sheet to benchmark 300 customers, then `cleanupLoadTestData()` when done.)*
+3. From repo root, run unit and API test suites:
+   ```powershell
+   cd ..
+   node --test tests/unit
+   node --env-file=.env scripts/api-tests.js
+   # After resetBillingTestData() (then leave golden data in place):
+   node --env-file=.env scripts/api-tests-billing.js
+   # After resetWashTestData():
+   node --env-file=.env scripts/api-tests-worker.js
+   node --env-file=.env scripts/api-tests-owner.js
+   ```
+4. In the TEST Sheet `Settings` tab, fill `owner_vpa` (your test UPI ID), `business_name`, and `owner_name`.
+5. Push branch `phase-4a` and open `<preview-url>/owner/?o=test1` on laptop and on your real Android phone; sign in with owner PIN `123456`.
+6. Complete the device checklist in `docs/phase4a-report.md` (Home numbers, card jumps, 300-row Dues <=3 s, Customer View photo & Photo removed, Invoices run/edit/mark sent, QR scan on GPay/PhonePe/Paytm with ₹1 real payment, Mark Paid ₹200 on ₹400.14 -> Partial, duplicate UTR blocked, double-tap protection, Correct payment reversal, close/reopen session without cached money data, DevTools no SW & no cache for `/owner`).
+7. Merge `phase-4a` into `main` and tag `v0.0.5-a`:
+   ```powershell
+   git checkout main
+   git merge --no-ff phase-4a -m "Merge phase-4a (v0.0.5-a)"
+   git tag -a v0.0.5-a -m "Phase 4a: owner money screens"
+   git push origin main --tags
+   ```

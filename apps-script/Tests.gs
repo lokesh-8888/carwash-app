@@ -108,6 +108,26 @@ function runAllTests() {
   var lateRes = resolveWashedAt({ day: 'yesterday', capturedAt: '', now: Date.parse('2026-12-04T10:00:00+05:30') });
   assert('wash_late_2359_ist', lateRes.washedAt === '2026-12-03T23:59:00+05:30' && lateRes.source === 'late');
 
+  // 14. Phase 4a: ownerGetHome matches independent Sheet sum
+  var homeData = ownerGetHome();
+  var invRows = readTable('Invoices', { useCache: false });
+  var indDuePaise = 0;
+  for (var m = 0; m < invRows.length; m++) {
+    var b = dashToPaise_(invRows[m].balance);
+    if (b > 0) indDuePaise += b;
+  }
+  assert('getHome_matches_sheet', homeData.total_due_paise === indDuePaise);
+
+  // 15. Phase 4a: listDues & getCustomer contain no *_hash and isolate customer
+  var duesRes = ownerListDues({ filter: 'all' });
+  assert('listDues_no_hash', !JSON.stringify(duesRes).includes('_hash'));
+  var custRes = ownerGetCustomer({ customerId: 'CW001' });
+  assert('getCustomer_isolated_no_hash', custRes.customer.customer_id === 'CW001' && !JSON.stringify(custRes).includes('_hash'));
+
+  // 16. Phase 4a: Drive usage handles zero limit safely
+  var zeroDrive = computeDriveUsageFromValues_(1024, 0);
+  assert('drive_zero_limit_safe', zeroDrive.available === false && zeroDrive.percent === null);
+
   var failed = 0;
   for (var r = 0; r < results.length; r++) {
     var item = results[r];

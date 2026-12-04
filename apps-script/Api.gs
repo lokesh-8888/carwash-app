@@ -75,6 +75,12 @@ function dispatchAction(payload) {
       return ownerReversePayment(actor, payload);
     case 'owner.listPayments':
       return ownerListPayments(payload);
+    case 'owner.getHome':
+      return ownerGetHome();
+    case 'owner.listDues':
+      return ownerListDues(payload);
+    case 'owner.getCustomer':
+      return ownerGetCustomer(payload);
     default:
       throw new AppError_('NOT_ALLOWED', 'Not allowed.', false);
   }
