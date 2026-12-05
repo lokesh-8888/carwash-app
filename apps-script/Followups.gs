@@ -193,9 +193,17 @@ function ownerBuildReminder(actor, payload) {
   var oldest = openInvs[0] || { invoice_ref: '', month: '' };
   var linkInfo = ownerGetReportLink(actor, { customerId: customerId });
   var token = linkInfo.matches ? linkInfo.token : '';
-  var clientLink = payload.reportUrlBase && token
-    ? String(payload.reportUrlBase).replace('{token}', token)
-    : (token ? ('/r/' + token) : '');
+  var slug = String(payload.slug || settings.owner_slug || '').trim();
+  var origin = String(payload.origin || '').replace(/\/+$/, '');
+  var clientLink = '';
+  if (token) {
+    if (payload.reportUrlBase) {
+      clientLink = String(payload.reportUrlBase).replace('{token}', token);
+    } else {
+      var qs = 't=' + encodeURIComponent(token) + (slug ? '&o=' + encodeURIComponent(slug) : '');
+      clientLink = (origin || '') + '/r/?' + qs;
+    }
+  }
 
   var amountFormatted = '\u20B9' + dashFromPaise_(totalDuePaise).toFixed(2);
   var message;

@@ -1,18 +1,102 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Customer Report - Phase 0 Placeholder</title>
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Car Wash Report</title>
+  <link rel="stylesheet" href="/r/app.css">
 </head>
-
 <body>
-  <main>
-    <h1>Customer Report</h1>
-    <p>Phase 0 placeholder. Implementation starts in Phase 1+.</p>
-    <p><a href="/">Back to Phase 0 home</a></p>
-  </main>
-</body>
+  <main class="page-wrap">
+    <section id="loading-screen" class="state-card" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text" class="state-title">Loading your car wash report...</p>
+    </section>
 
+    <section id="invalid-screen" class="state-card hidden" aria-live="polite">
+      <div class="state-icon state-icon-warn" aria-hidden="true">!</div>
+      <h1 id="invalid-title" class="state-heading">Link not valid</h1>
+      <p id="invalid-body" class="state-body">Link not valid. Ask the car wash for a new link.</p>
+    </section>
+
+    <section id="error-screen" class="state-card hidden" aria-live="polite">
+      <div class="state-icon state-icon-bad" aria-hidden="true">!</div>
+      <p id="error-message" class="state-body"></p>
+      <button type="button" id="btn-retry-load" class="btn btn-primary">Retry</button>
+    </section>
+
+    <div id="report-shell" class="hidden">
+      <header class="report-header">
+        <div class="header-main">
+          <div id="biz-name" class="biz-name"></div>
+          <h1 id="cust-hello" class="cust-hello"></h1>
+          <div id="updated-line" class="updated-line"></div>
+        </div>
+        <button type="button" id="btn-refresh" class="btn btn-outline btn-sm">Refresh</button>
+      </header>
+
+      <aside id="privacy-banner" class="privacy-banner hidden" aria-label="Privacy notice">
+        <h2 id="privacy-banner-title" class="privacy-banner-title"></h2>
+        <p id="privacy-banner-text" class="privacy-banner-text"></p>
+        <button type="button" id="btn-privacy-ok" class="btn btn-primary btn-sm"></button>
+      </aside>
+
+      <section id="dues-card" class="card" aria-labelledby="dues-heading">
+        <h2 id="dues-heading" class="card-heading"></h2>
+        <div id="dues-body"></div>
+        <div id="pay-container"></div>
+      </section>
+
+      <section id="calendar-card" class="card" aria-labelledby="calendar-heading">
+        <h2 id="calendar-heading" class="card-heading"></h2>
+        <div id="calendar-container"></div>
+      </section>
+
+      <section id="history-card" class="card" aria-labelledby="history-heading">
+        <h2 id="history-heading" class="card-heading"></h2>
+        <div id="history-body"></div>
+      </section>
+
+      <footer class="report-footer">
+        <div id="footer-wa-wrap"></div>
+        <div class="footer-meta">
+          <button type="button" id="btn-open-privacy" class="btn-link"></button>
+          <span class="footer-dot" aria-hidden="true">&middot;</span>
+          <span id="footer-version" class="footer-version"></span>
+        </div>
+      </footer>
+    </div>
+  </main>
+
+  <div id="day-modal-backdrop" class="modal-backdrop hidden" role="presentation">
+    <div id="day-modal" class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="day-modal-title" tabindex="-1">
+      <div class="modal-header">
+        <h2 id="day-modal-title" class="modal-title"></h2>
+        <button type="button" id="btn-close-day-modal" class="btn btn-outline btn-sm"></button>
+      </div>
+      <div id="day-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="privacy-modal-backdrop" class="modal-backdrop hidden" role="presentation">
+    <div id="privacy-modal" class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="privacy-modal-title" tabindex="-1">
+      <div class="modal-header">
+        <h2 id="privacy-modal-title" class="modal-title"></h2>
+        <button type="button" id="btn-close-privacy-modal" class="btn btn-outline btn-sm"></button>
+      </div>
+      <div id="privacy-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/vendor/qrcode.js"></script>
+  <script src="/shared/i18n.js"></script>
+  <script src="/shared/format.js"></script>
+  <script src="/shared/api.js"></script>
+  <script src="/shared/upi.js"></script>
+  <script src="/r/calendar.js"></script>
+  <script src="/r/pay.js"></script>
+  <script src="/r/app.js"></script>
+</body>
 </html>

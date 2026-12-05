@@ -330,7 +330,7 @@ function istDateFromTimestamp_(ts) {
   return ist.toISOString().slice(0, 10);
 }
 
-function recomputeCustomer(invoices, payments, todayYmd) {
+function recomputeCustomerInternal_(invoices, payments, todayYmd) {
   var sortedInvs = (invoices || []).slice().sort(function (a, b) {
     var mCmp = String(a.month).localeCompare(String(b.month));
     return mCmp !== 0 ? mCmp : String(a.invoice_ref).localeCompare(String(b.invoice_ref));
@@ -366,21 +366,33 @@ function recomputeCustomer(invoices, payments, todayYmd) {
   });
 
   var byRef = {};
+  var allocations = {};
   for (var s = 0; s < state.length; s++) {
     byRef[state[s].invoice_ref] = state[s];
+    allocations[state[s].invoice_ref] = [];
   }
 
   var creditPaise = 0;
   for (var k = 0; k < activePayments.length; k++) {
     var pay = activePayments[k];
     var rem = toPaise(pay.amount);
+    var paidOnStr = istDateFromTimestamp_(pay.paid_on);
     var targetRef = String(pay.invoice_ref || '').trim();
     if (targetRef && byRef[targetRef]) {
       var target = byRef[targetRef];
       var need = Math.max(0, target.duePaise - target.receivedPaise);
       var take = Math.min(rem, need);
-      target.receivedPaise += take;
-      rem -= take;
+      if (take > 0) {
+        target.receivedPaise += take;
+        rem -= take;
+        allocations[target.invoice_ref].push({
+          payment_id: String(pay.payment_id || ''),
+          paid_on: paidOnStr,
+          amount: fromPaise(take),
+          mode: String(pay.mode || ''),
+          utr: String(pay.utr || '')
+        });
+      }
     }
     for (var idx = 0; idx < state.length && rem > 0; idx++) {
       var st = state[idx];
@@ -389,6 +401,13 @@ function recomputeCustomer(invoices, payments, todayYmd) {
         var alloc = Math.min(rem, open);
         st.receivedPaise += alloc;
         rem -= alloc;
+        allocations[st.invoice_ref].push({
+          payment_id: String(pay.payment_id || ''),
+          paid_on: paidOnStr,
+          amount: fromPaise(alloc),
+          mode: String(pay.mode || ''),
+          utr: String(pay.utr || '')
+        });
       }
     }
     if (rem > 0) {
@@ -396,7 +415,8 @@ function recomputeCustomer(invoices, payments, todayYmd) {
     }
   }
 
-  return state.map(function (st, idx) {
+  var paidOnByRef = {};
+  var mappedInvoices = state.map(function (st, idx) {
     var isLatest = idx === state.length - 1;
     var received = st.receivedPaise;
     var balancePaise = st.duePaise - received;
@@ -414,6 +434,16 @@ function recomputeCustomer(invoices, payments, todayYmd) {
       status = 'Paid';
     }
 
+    var latestPaidOn = null;
+    var allocs = allocations[st.invoice_ref] || [];
+    for (var a = 0; a < allocs.length; a++) {
+      var d = allocs[a].paid_on;
+      if (d && (!latestPaidOn || d > latestPaidOn)) {
+        latestPaidOn = d;
+      }
+    }
+    paidOnByRef[st.invoice_ref] = latestPaidOn;
+
     var overdue = (status === 'Unpaid' || status === 'Partial') ? diffDaysYmd_(st.createdDate, todayYmd) : 0;
     return {
       invoice_ref: st.invoice_ref,
@@ -423,6 +453,21 @@ function recomputeCustomer(invoices, payments, todayYmd) {
       days_overdue: overdue
     };
   });
+
+  return {
+    invoices: mappedInvoices,
+    allocations: allocations,
+    paidOnByRef: paidOnByRef,
+    creditPaise: creditPaise
+  };
+}
+
+function recomputeCustomer(invoices, payments, todayYmd) {
+  return recomputeCustomerInternal_(invoices, payments, todayYmd).invoices;
+}
+
+function recomputeCustomerWithTrace(invoices, payments, todayYmd) {
+  return recomputeCustomerInternal_(invoices, payments, todayYmd);
 }
 
 function validatePayment(input, existingPayments, invoices, todayYmd) {

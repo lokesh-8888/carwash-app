@@ -75,27 +75,51 @@
         return formatInr(amount);
     }
 
-  function normalisePhoneClient(raw, countryCode) {
-    var cc = String(countryCode || '91').replace(/\D/g, '') || '91';
-    var digits = String(raw || '').replace(/\D/g, '');
-    if (!digits) return '';
-    if (digits.length === 10) return cc + digits;
-    if (digits.length === 11 && digits.charAt(0) === '0') return cc + digits.slice(1);
-    return digits;
+    function normalisePhoneClient(raw, countryCode) {
+        var cc = String(countryCode || '91').replace(/\D/g, '') || '91';
+        var digits = String(raw || '').replace(/\D/g, '');
+        if (!digits) return '';
+        if (digits.length === 10) return cc + digits;
+        if (digits.length === 11 && digits.charAt(0) === '0') return cc + digits.slice(1);
+        return digits;
+    }
+
+    function buildWhatsappUrl(phone, countryCode, message) {
+        var digits = normalisePhoneClient(phone, countryCode);
+        if (!digits) return '';
+        var text = message ? '?text=' + encodeURIComponent(String(message)) : '';
+        return 'https://wa.me/' + digits + text;
+    }
+
+  var MONTH_NAMES = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  var SHORT_MONTHS = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  ];
+
+  function formatMonthYear(ym) {
+    var m = /^(\d{4})-(\d{2})$/.exec(String(ym || '').trim());
+    if (!m) return String(ym || '');
+    var idx = parseInt(m[2], 10) - 1;
+    return (MONTH_NAMES[idx] || m[2]) + ' ' + m[1];
   }
 
-  function buildWhatsappUrl(phone, countryCode, message) {
-    var digits = normalisePhoneClient(phone, countryCode);
-    if (!digits) return '';
-    var text = message ? '?text=' + encodeURIComponent(String(message)) : '';
-    return 'https://wa.me/' + digits + text;
+  function formatDayMonYear(ymd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '').trim());
+    if (!m) return String(ymd || '');
+    var d = parseInt(m[3], 10);
+    var idx = parseInt(m[2], 10) - 1;
+    return d + ' ' + (SHORT_MONTHS[idx] || m[2]) + ' ' + m[1];
   }
 
   function buildReportUrl(origin, token, slug) {
     var base = String(origin || (typeof window !== 'undefined' && window.location ? window.location.origin : '')).replace(/\/+$/, '');
-    var url = base + '/r/' + encodeURIComponent(String(token || ''));
-    if (slug) url += '?o=' + encodeURIComponent(String(slug));
-    return url;
+    var qs = 't=' + encodeURIComponent(String(token || ''));
+    if (slug) qs += '&o=' + encodeURIComponent(String(slug));
+    return base + '/r/?' + qs;
   }
 
   global.CarWashFormat = {
@@ -104,6 +128,8 @@
     formatIstTime: formatIstTime,
     formatIstDate: formatIstDate,
     formatIstDateTime: formatIstDateTime,
+    formatMonthYear: formatMonthYear,
+    formatDayMonYear: formatDayMonYear,
     formatInr: formatInr,
     formatPaiseInr: formatPaiseInr,
     formatRupees: formatRupees,

@@ -17,6 +17,8 @@
     { "path": "apps-script/Manage.gs", "owner": "P4b", "version": "v0.0.5" },
     { "path": "apps-script/Followups.gs", "owner": "P4b", "version": "v0.0.5" },
     { "path": "apps-script/Export.gs", "owner": "P4b", "version": "v0.0.5" },
+    { "path": "apps-script/ReportCore.gs", "owner": "P5", "version": "v0.0.6" },
+    { "path": "apps-script/Report.gs", "owner": "P5", "version": "v0.0.6" },
     { "path": "apps-script/Util.gs", "owner": "P0", "version": "v0.0.1" },
     { "path": "apps-script/Schema.gs", "owner": "P1", "version": "v0.0.2" },
     { "path": "apps-script/Sheet.gs", "owner": "P1", "version": "v0.0.2" },
@@ -38,11 +40,13 @@
     { "path": "tests/unit/authcore.test.js", "owner": "P1", "version": "v0.0.2" },
     { "path": "tests/unit/dashboardcore.test.js", "owner": "P4a", "version": "v0.0.5-a" },
     { "path": "tests/unit/managecore.test.js", "owner": "P4b", "version": "v0.0.5" },
+    { "path": "tests/unit/reportcore.test.js", "owner": "P5", "version": "v0.0.6" },
     { "path": "tests/unit/washcore.test.js", "owner": "P3", "version": "v0.0.4" },
     { "path": "scripts/api-tests.js", "owner": "P1", "version": "v0.0.2" },
     { "path": "scripts/api-tests-billing.js", "owner": "P2", "version": "v0.0.3" },
     { "path": "scripts/api-tests-manage.js", "owner": "P4b", "version": "v0.0.5" },
     { "path": "scripts/api-tests-owner.js", "owner": "P4a", "version": "v0.0.5-a" },
+    { "path": "scripts/api-tests-report.js", "owner": "P5", "version": "v0.0.6" },
     { "path": "scripts/api-tests-worker.js", "owner": "P3", "version": "v0.0.4" },
     { "path": "scripts/check-structure.js", "owner": "P0", "version": "v0.0.1" },
     { "path": "scripts/structure-manifest.json", "owner": "P0", "version": "v0.0.1" },
@@ -51,6 +55,8 @@
     { "path": "docs/decisions.md", "owner": "P0", "version": "v0.0.1" },
     { "path": "docs/phase0-report.md", "owner": "P0", "version": "v0.0.1" },
     { "path": "docs/phase1-report.md", "owner": "P1", "version": "v0.0.2" },
-    { "path": "docs/phase4b-report.md", "owner": "P4b", "version": "v0.0.5" }
+    { "path": "docs/phase4b-report.md", "owner": "P4b", "version": "v0.0.5" },
+    { "path": "docs/phase5-report.md", "owner": "P5", "version": "v0.0.6" },
+    { "path": "docs/legal/dpdp-notice-draft.md", "owner": "P5", "version": "v0.0.6" }
   ]
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.0.6 — Phase 5: Customer report page
+- Implemented `ReportCore.gs` (pure calendar, dues/history with D-35 `paid_on`, `findWindowStartRow` windowed `Washes` scan, `canViewReport` D-34 stopped-customer access, `D-37` response shaping) + additive `recomputeCustomerWithTrace` in `BillingCore.gs` + `tests/unit/reportcore.test.js`.
+- Implemented `Report.gs` (`customer.report`, `customer.washPhoto`), `resolveCustomerForReport` + 10-minute aggregated invalid-token spike audit in `Auth.gs`, `AuthCore.gs`, `Api.gs`, and `Followups.gs` (`D-30` reminder link format), plus `Tests.gs` (tests 20–24) and `Code.gs` (`0.0.6`).
+- Implemented read-only customer report page under `web/r/` (`index.html`, `app.js`, `app.css`, `calendar.js`, `pay.js`) with query link `/r/?t=<token>&o=<slug>` (`D-30`), English `r.*` keys in `web/shared/lang/en.json`, `buildReportUrl` + date formatters in `web/shared/format.js`, strict CSP/no-cache/no-index headers in `web/_headers` (`D-36`), DPDP notice draft in `docs/legal/dpdp-notice-draft.md`, and `scripts/api-tests-report.js`.
+
 ## v0.0.5 — Phase 4b: Owner management screens
 - Implemented `ManageCore.gs` (pure validation, phone/plate normalisation, `D-22` derived report tokens, VPA validation/masking, `D-27`/`D-28` reminder template & due queue, `D-4` follow-up derivation, `D-25` worker wash counts, `D-29` BOM+CRLF CSV builder with formula-injection guard) + `tests/unit/managecore.test.js`.
 - Implemented `Manage.gs`, `Followups.gs`, and `Export.gs` (27 `owner.*` endpoints with `LockService`, `requestId` idempotency, `updateRow` whitelist, and `Audit` logging).
