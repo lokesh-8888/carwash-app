@@ -23,6 +23,7 @@ var ROLE_PERMISSIONS = {
   'uploadPhoto': ['worker', 'owner'],
   'getPhoto': ['owner', 'customer'],
   'customer.report': ['customer'],
+  'customer.washPhoto': ['customer'],
   'owner.getSettings': ['owner'],
   'owner.listCustomers': ['owner'],
   'owner.listWorkers': ['owner'],

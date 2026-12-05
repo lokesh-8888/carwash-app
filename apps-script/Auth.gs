@@ -149,9 +149,81 @@ function loginOwner(payload) {
   return { token: token };
 }
 
+var INVALID_CUST_WINDOW_MS = 10 * 60 * 1000;
+var INVALID_CUST_AUDIT_THRESHOLD = 20;
+
+function recordInvalidCustomerTokenAttempt_() {
+  var cache = CacheService.getScriptCache();
+  var key = 'cust_invalid_10m';
+  var now = Date.now();
+  var state = null;
+  try {
+    var raw = cache.get(key);
+    if (raw) state = JSON.parse(raw);
+  } catch (e) {
+    state = null;
+  }
+  if (!state || typeof state.windowStartMs !== 'number' || (now - state.windowStartMs) >= INVALID_CUST_WINDOW_MS) {
+    state = { windowStartMs: now, count: 1, audited: false };
+  } else {
+    state.count = Number(state.count || 0) + 1;
+  }
+  if (state.count > INVALID_CUST_AUDIT_THRESHOLD && !state.audited) {
+    state.audited = true;
+    try {
+      logAudit('public', 'ANON', 'customer.invalidTokenSpike', 'Customers', 'Over 20 invalid customer token attempts in 10 minutes', '');
+    } catch (auditErr) {
+      // Do not fail auth flow if audit write fails
+    }
+  }
+  try {
+    cache.put(key, JSON.stringify(state), 600);
+  } catch (putErr) {}
+}
+
+function resolveCustomerForReport(token, today) {
+  var tokenStr = String(token === null || token === undefined ? '' : token).trim();
+  if (!tokenStr || tokenStr.length > 128) {
+    recordInvalidCustomerTokenAttempt_();
+    throw new AppError_('UNAUTHENTICATED', 'Link not valid.', false);
+  }
+  var secrets = requireSecrets_();
+  var tokenHash = hashSecret(secrets.salt, 'customer', tokenStr);
+  var customers = readTable('Customers');
+  var found = null;
+  for (var i = 0; i < customers.length; i++) {
+    if (constantTimeEqual_(String(customers[i].report_token_hash), tokenHash)) {
+      found = customers[i];
+      break;
+    }
+  }
+  if (!found || !String(found.customer_id || '').trim()) {
+    recordInvalidCustomerTokenAttempt_();
+    throw new AppError_('UNAUTHENTICATED', 'Link not valid.', false);
+  }
+
+  if (String(found.active) !== 'Y') {
+    var cid = String(found.customer_id);
+    var custInvoices = readTable('Invoices', { useCache: false }).filter(function (inv) {
+      return String(inv.customer_id) === cid;
+    });
+    var normCust = Object.assign({}, found, { end_date: normalizeYmd_(found.end_date) });
+    if (!canViewReport(normCust, custInvoices, today)) {
+      recordInvalidCustomerTokenAttempt_();
+      throw new AppError_('UNAUTHENTICATED', 'Link not valid.', false);
+    }
+  }
+
+  return { role: 'customer', id: String(found.customer_id), customer: found, deviceId: '' };
+}
+
 function authenticateRequest(payload, allowedRoles) {
   if (allowedRoles.indexOf('public') !== -1) {
     return { role: 'public', id: 'public', deviceId: String(payload.deviceId || '') };
+  }
+
+  if (allowedRoles.length === 1 && allowedRoles[0] === 'customer') {
+    return resolveCustomerForReport(payload && payload.customerToken, todayIstYmd_());
   }
 
   var secrets = requireSecrets_();

@@ -187,3 +187,59 @@ Run these steps in order against your **TEST** Sheet and Apps Script project:
    git tag -a v0.0.5-a -m "Phase 4a: owner money screens"
    git push origin main --tags
    ```
+
+## Phase 5 (v0.0.6 — Customer Report Page)
+
+### Security Headers Added for `/r` (`web/_headers`, D-36)
+| Path | Header | Reason |
+| --- | --- | --- |
+| `/r/` and `/r/index.html` | `Cache-Control: no-store, no-cache, must-revalidate` | Never cache customer money/wash HTML on shared or borrowed phones. |
+| `/r/*` | `X-Robots-Tag: noindex, nofollow` | Keep private customer report links out of search engines. |
+| `/r/*` | `Referrer-Policy: no-referrer` | Prevent leaking `?t=<token>` in `Referer` headers when opening WhatsApp or external links. |
+| `/r/*` | `X-Content-Type-Options: nosniff` | Prevent MIME-type sniffing. |
+| `/r/*` | `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` | Block inline scripts/styles, external scripts/images, framing, and unexpected network destinations while allowing Apps Script `POST` + `302` redirect. |
+
+Verify headers after Cloudflare Pages deploy:
+```powershell
+curl -I "https://<preview-url>/r/"
+curl -I "https://<preview-url>/r/index.html"
+curl -I "https://<preview-url>/r/app.js"
+```
+
+### Deployment & Device Steps (in order)
+1. Push Apps Script from `apps-script/` and update the **existing** Web App deployment to a new version (**Deploy > Manage deployments > Edit > Version: New version > Deploy**):
+   ```powershell
+   cd apps-script
+   npx @google/clasp push
+   ```
+   Then run **`runAllTests()`** in the Apps Script editor (expect all 24 tests to log `PASS`).
+2. From repo root, run unit tests and all 5 API suites (do NOT run `resetBillingTestData()`):
+   ```powershell
+   cd ..
+   node --test tests/unit
+   node --env-file=.env scripts/api-tests.js
+   node --env-file=.env scripts/api-tests-worker.js
+   node --env-file=.env scripts/api-tests-owner.js
+   node --env-file=.env scripts/api-tests-manage.js
+   node --env-file=.env scripts/api-tests-report.js
+   ```
+3. Push branch `phase-5` (`git push -u origin phase-5`), open `<preview-url>/r/?t=<token>&o=test1` on laptop and on the real phone, and run the `curl -I` header checks above.
+4. Complete the device checklist:
+   - First-visit privacy panel shows once (`cw_notice_v1`), and footer **Privacy notice** link opens the full text.
+   - Calendar matches the `Washes` tab for **This month** and **Last month**; Priya's days before the 16th are greyed (`not_active`).
+   - Tap today's wash -> shows photo and time; edit one test wash row's `washed_at` to 91 days ago in the TEST Sheet -> shows `"Photo removed"`; a late log (`source = late`) shows `"Logged the next day"`.
+   - Wrong token and a token with one letter changed show `"Link not valid"` with no data; regenerate a link in the owner app and confirm the old link stops working.
+   - Desktop shows the QR directly; phone opens the UPI app and **"Show QR instead"** works.
+   - Scan QR with GPay, PhonePe, and Paytm: amount and note are prefilled and payee name matches `Settings.owner_name`.
+   - Make a real ₹1–5 payment, mark it paid in the owner app, return to the report tab (wait >60 s or tap Refresh) and confirm `"Paid on <date>"` and updated balance appear.
+   - **"I've paid"** opens WhatsApp to your own number with `"Paid ₹<amount> for <ref>"`, and `"Check the name shown is <owner name> before paying"` (`S-2`) is visible on the pay panel; status does NOT change on the report page (`S-3`).
+   - Browser console shows zero CSP errors and no external requests; DevTools > Application shows no service worker and nothing in `localStorage` except `cw_notice_v1`.
+5. Send `docs/legal/dpdp-notice-draft.md` to a lawyer for review (needed before go-live).
+6. Send yourself a Phase 4b reminder from the owner app and confirm the link in it now uses `/r/?t=<token>&o=<slug>` and opens the report.
+7. Merge `phase-5` into `main`, tag `v0.0.6`, and push:
+   ```powershell
+   git checkout main
+   git merge --no-ff phase-5 -m "Merge phase-5 (v0.0.6)"
+   git tag -a v0.0.6 -m "Phase 5: customer report"
+   git push origin main --tags
+   ```

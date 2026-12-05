@@ -54,7 +54,9 @@ function dispatchAction(payload) {
     case 'owner.deactivateWorker':
       return ownerDeactivateWorker(actor, payload);
     case 'customer.report':
-      return handleCustomerReport_(actor);
+      return customerReport(actor, payload);
+    case 'customer.washPhoto':
+      return customerWashPhoto(actor, payload);
     case 'uploadPhoto':
       return handleUploadPhoto(actor, payload);
     case 'getPhoto':
@@ -193,30 +195,5 @@ function handleOwnerListCustomers_() {
 function handleOwnerListWorkers_() {
   var rows = readTable('Workers');
   return { workers: rows.map(stripHashFields_) };
-}
-
-function handleCustomerReport_(actor) {
-  var customer = actor.customer;
-  var vehicles = readTable('Vehicles');
-  var owned = [];
-  for (var i = 0; i < vehicles.length; i++) {
-    var v = vehicles[i];
-    if (String(v.customer_id) === String(customer.customer_id) && String(v.active) === 'Y') {
-      owned.push({
-        vehicle_id: String(v.vehicle_id),
-        type: String(v.type),
-        number_plate: String(v.number_plate),
-        model: String(v.model),
-        colour: String(v.colour)
-      });
-    }
-  }
-  return {
-    customer: {
-      customer_id: String(customer.customer_id),
-      name: String(customer.name)
-    },
-    vehicles: owned
-  };
 }
 

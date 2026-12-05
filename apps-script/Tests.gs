@@ -152,6 +152,72 @@ function runAllTests() {
   var rl2 = ownerGetReportLink({ role: 'owner', id: 'OWNER', deviceId: 'test' }, { customerId: 'CW002' });
   assert('derived_token_round_trip', rl2.matches === true && rl2.token === reg2.customerToken && rl1.token !== rl2.token);
 
+  // 20. Phase 5: Report contains no forbidden fields (D-37)
+  var cw1List = readTable('Customers', { useCache: false });
+  var cw1Cust = cw1List.find(function (c) { return String(c.customer_id) === 'CW001'; });
+  var rep1 = customerReport({ role: 'customer', id: 'CW001', customer: cw1Cust, deviceId: '' }, {});
+  var rep1Json = JSON.stringify(rep1);
+  assert('report_no_forbidden_fields',
+    rep1 && rep1.customer && rep1.customer.name &&
+    !rep1Json.includes('phone') && !rep1Json.includes('flat_or_address') &&
+    !rep1Json.includes('notes') && !rep1Json.includes('worker_id') &&
+    !rep1Json.includes('photo_file_id') && !rep1Json.includes('_hash') &&
+    !rep1Json.includes('PAISE_REUSED'));
+
+  // 21. Phase 5: Washes window read matches full read for current & previous month
+  var prevMon = previousIstMonth_();
+  var winStartIso = prevMon + '-01T00:00:00+05:30';
+  var fullWashes = readWashesNormalized_().filter(function (w) {
+    return reportNormalizeYmd_(w.washed_at).slice(0, 7) >= prevMon;
+  });
+  var winWashes = readWashesWindow_(winStartIso);
+  var winIds = {};
+  for (var wi = 0; wi < winWashes.length; wi++) winIds[String(winWashes[wi].wash_id)] = true;
+  var allFoundInWindow = fullWashes.every(function (fw) { return Boolean(winIds[String(fw.wash_id)]); });
+  assert('washes_window_matches_full', allFoundInWindow, 'full=' + fullWashes.length + ', win=' + winWashes.length);
+
+  // 22. Phase 5: canViewReport branches on seed data
+  var cw6Cust = cw1List.find(function (c) { return String(c.customer_id) === 'CW006'; });
+  var cw6Invs = readTable('Invoices', { useCache: false }).filter(function (inv) { return String(inv.customer_id) === 'CW006'; });
+  assert('canViewReport_seed_branches',
+    canViewReport(cw1Cust, [], todayIstYmd_()) === true &&
+    canViewReport({ customer_id: 'OLD', active: 'N', end_date: '2026-01-01' }, [], '2026-12-05') === false &&
+    (!cw6Cust || typeof canViewReport(cw6Cust, cw6Invs, todayIstYmd_()) === 'boolean'));
+
+  // 23. Phase 5: washPhoto refuses another customer's wash with identical NOT_FOUND message
+  var allWashes = readTable('Washes', { useCache: false });
+  var cw1Wash = allWashes.find(function (w) { return String(w.customer_id) === 'CW001'; });
+  var missMsg = '';
+  var otherMsg = '';
+  try {
+    customerWashPhoto({ role: 'customer', id: 'CW002', deviceId: '' }, { washId: 'NONEXISTENT_WASH_999' });
+  } catch (eMiss) {
+    missMsg = eMiss && eMiss.code + ':' + eMiss.message;
+  }
+  if (cw1Wash) {
+    try {
+      customerWashPhoto({ role: 'customer', id: 'CW002', deviceId: '' }, { washId: String(cw1Wash.wash_id) });
+    } catch (eOther) {
+      otherMsg = eOther && eOther.code + ':' + eOther.message;
+    }
+  } else {
+    otherMsg = missMsg;
+  }
+  assert('washPhoto_refuses_other_customer', missMsg === 'NOT_FOUND:Photo not found.' && otherMsg === missMsg, otherMsg);
+
+  // 24. Phase 5: Invalid customer tokens all produce identical response
+  var invalidInputs = ['', 'short11char', 'thirteen12345', 'WrongToken12', '<script>"bad"</script>'];
+  var errSigs = invalidInputs.map(function (tok) {
+    try {
+      resolveCustomerForReport(tok, todayIstYmd_());
+      return 'OK';
+    } catch (eTok) {
+      return (eTok && eTok.code) + ':' + (eTok && eTok.message);
+    }
+  });
+  var allIdentical = errSigs.every(function (s) { return s === 'UNAUTHENTICATED:Link not valid.'; });
+  assert('invalid_tokens_identical_response', allIdentical);
+
   var failed = 0;
   for (var r = 0; r < results.length; r++) {
     var item = results[r];
