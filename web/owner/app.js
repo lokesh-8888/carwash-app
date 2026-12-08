@@ -200,20 +200,29 @@
         state.lastRefreshFn = null;
     }
 
-  function renderMoreMenu() {
-    el('app-root').innerHTML =
-      '<div class="card">' +
-      '<h2 class="section-title" style="margin:0 0 12px;">More</h2>' +
-      '<div class="more-grid">' +
-      '<a href="#reminders" class="more-tile">Reminders</a>' +
-      '<a href="#followups" class="more-tile">Follow-ups</a>' +
-      '<a href="#plans" class="more-tile">Plans</a>' +
-      '<a href="#workers" class="more-tile">Workers</a>' +
-      '<a href="#export" class="more-tile">Export CSV</a>' +
-      '<a href="#settings" class="more-tile">Settings</a>' +
-      '</div></div>';
-    state.lastRefreshFn = null;
-  }
+    function renderMoreMenu() {
+        el('app-root').innerHTML =
+            '<div class="card">' +
+            '<h2 class="section-title" style="margin:0 0 12px;">More</h2>' +
+            '<div class="more-grid">' +
+            '<a href="#reminders" class="more-tile">Reminders</a>' +
+            '<a href="#followups" class="more-tile">Follow-ups</a>' +
+            '<a href="#plans" class="more-tile">Plans</a>' +
+            '<a href="#workers" class="more-tile">Workers</a>' +
+            '<a href="#import" class="more-tile">Import customers</a>' +
+            '<a href="#welcome" class="more-tile">Welcome links</a>' +
+            '<a href="#export" class="more-tile">Export CSV</a>' +
+            '<a href="#settings" class="more-tile">Settings</a>' +
+            '</div></div>';
+        state.lastRefreshFn = null;
+    }
+
+    function renderRoute() {
+        clearError();
+        if (!state.session) {
+            renderLogin();
+            return;
+        }
 
         el('side-nav').classList.remove('hidden');
         el('top-bar').classList.remove('hidden');
@@ -228,86 +237,80 @@
             return;
         }
 
-        updateNavHighlight(hash);
+        updateNavHighlight(hash === 'welcome' ? 'import' : hash);
         if (hash === 'home' || hash === '') {
             global.OwnerHomeView.render();
         } else if (hash === 'dues') {
             global.OwnerDuesView.render();
         } else if (hash === 'invoices') {
             global.OwnerInvoicesView.render();
-        } else if (['customers', 'plans', 'reminders', 'followups', 'workers', 'settings', 'export'].indexOf(hash) !== -1) {
-            renderComingSoon(hash.charAt(0).toUpperCase() + hash.slice(1));
+        } else if (hash === 'customers') {
+            global.OwnerCustomersView.render();
+        } else if (hash === 'plans') {
+            global.OwnerPlansView.render();
+        } else if (hash === 'reminders') {
+            global.OwnerRemindersView.render();
+        } else if (hash === 'followups') {
+            global.OwnerFollowupsView.render();
+        } else if (hash === 'workers') {
+            global.OwnerWorkersView.render();
+        } else if (hash === 'settings') {
+            global.OwnerSettingsView.render();
+        } else if (hash === 'export') {
+            global.OwnerExportView.render();
+        } else if (hash === 'import') {
+            global.OwnerImportView.render('import');
+        } else if (hash === 'welcome') {
+            global.OwnerImportView.render('welcome');
+        } else if (hash === 'more') {
+            renderMoreMenu();
         } else {
             global.OwnerHomeView.render();
         }
     }
 
-    updateNavHighlight(hash);
-    if (hash === 'home' || hash === '') {
-      global.OwnerHomeView.render();
-    } else if (hash === 'dues') {
-      global.OwnerDuesView.render();
-    } else if (hash === 'invoices') {
-      global.OwnerInvoicesView.render();
-    } else if (hash === 'customers') {
-      global.OwnerCustomersView.render();
-    } else if (hash === 'plans') {
-      global.OwnerPlansView.render();
-    } else if (hash === 'reminders') {
-      global.OwnerRemindersView.render();
-    } else if (hash === 'followups') {
-      global.OwnerFollowupsView.render();
-    } else if (hash === 'workers') {
-      global.OwnerWorkersView.render();
-    } else if (hash === 'settings') {
-      global.OwnerSettingsView.render();
-    } else if (hash === 'export') {
-      global.OwnerExportView.render();
-    } else if (hash === 'more') {
-      renderMoreMenu();
-    } else {
-      global.OwnerHomeView.render();
-    }
-  }
+    function init() {
+        global.CarWashConfig.resolveOwnerSlug();
+        state.session = loadSession();
 
         el('btn-refresh').addEventListener('click', function () {
             if (state.lastRefreshFn) state.lastRefreshFn();
         });
-        function doLogout() {
-            clearSession();
-            state.settings = null;
-            clearError();
-            renderRoute();
-        }
-        el('btn-logout-side').addEventListener('click', doLogout);
-        el('btn-logout-top').addEventListener('click', doLogout);
+function doLogout() {
+    clearSession();
+    state.settings = null;
+    clearError();
+    renderRoute();
+}
+el('btn-logout-side').addEventListener('click', doLogout);
+el('btn-logout-top').addEventListener('click', doLogout);
 
-        el('modal-backdrop').addEventListener('click', function (e) {
-            if (e.target === el('modal-backdrop')) closeModal();
-        });
+el('modal-backdrop').addEventListener('click', function (e) {
+    if (e.target === el('modal-backdrop')) closeModal();
+});
 
-        global.addEventListener('hashchange', renderRoute);
-        renderRoute();
+global.addEventListener('hashchange', renderRoute);
+renderRoute();
     }
 
-    global.OwnerApp = {
-        state: state,
-        el: el,
-        esc: esc,
-        newId: newId,
-        api: api,
-        plainError: plainError,
-        showError: showError,
-        clearError: clearError,
-        setLastUpdated: setLastUpdated,
-        openModal: openModal,
-        closeModal: closeModal,
-        requestWakeLock: requestWakeLock,
-        ensureSettings: ensureSettings,
-        setRefreshFn: function (fn) { state.lastRefreshFn = fn; },
-        navigate: function (h) { window.location.hash = h; }
-    };
+global.OwnerApp = {
+    state: state,
+    el: el,
+    esc: esc,
+    newId: newId,
+    api: api,
+    plainError: plainError,
+    showError: showError,
+    clearError: clearError,
+    setLastUpdated: setLastUpdated,
+    openModal: openModal,
+    closeModal: closeModal,
+    requestWakeLock: requestWakeLock,
+    ensureSettings: ensureSettings,
+    setRefreshFn: function (fn) { state.lastRefreshFn = fn; },
+    navigate: function (h) { window.location.hash = h; }
+};
 
-    init();
-})(window);
+init();
+}) (window);
 

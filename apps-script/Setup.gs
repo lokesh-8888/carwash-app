@@ -2,7 +2,7 @@
  * File: apps-script/Setup.gs
  * Purpose: setup() to initialize tabs, headers, Drive folders, secrets, and defaults on a blank Sheet (CFG-2)
  * Owning phase: Phase 1 (v0.0.2)
- * Rule: Idempotent; installs NO triggers (TODO(phase-2/6)); never overwrites existing secrets or data.
+ * Rule: Idempotent; installs managed time triggers via installAllTriggers(); never overwrites existing secrets or data.
  */
 
 function setup() {
@@ -90,7 +90,9 @@ function setup() {
       worker_language: 'te',
       photo_retention_days: 90,
       last_backup_at: '',
-      default_country_code: '91'
+      default_country_code: '91',
+      welcome_template: DEFAULT_WELCOME_TEMPLATE,
+      first_billing_month: ''
     }]);
     summary.defaultsSeeded.push('Settings');
   } else {
@@ -99,6 +101,7 @@ function setup() {
     if (!String(curSet.default_country_code || '').trim()) patchSet.default_country_code = '91';
     if (!String(curSet.reminder_days || '').trim()) patchSet.reminder_days = '5,10,20';
     if (!String(curSet.reminder_template || '').trim()) patchSet.reminder_template = DEFAULT_REMINDER_TEMPLATE;
+    if (!String(curSet.welcome_template || '').trim()) patchSet.welcome_template = DEFAULT_WELCOME_TEMPLATE;
     if (Object.keys(patchSet).length > 0) {
       updateRow('Settings', 'owner_slug', curSet.owner_slug, patchSet);
     }
@@ -114,9 +117,7 @@ function setup() {
     summary.defaultsSeeded.push('Plans');
   }
 
-  installBillingTrigger();
-  summary.triggersInstalled.push('runMonthlyInvoicesJob');
-  // TODO(phase-6): Install backup, 90-day cleanup, and archive triggers via Triggers.gs.
+  summary.triggersInstalled = installAllTriggers();
 
   Logger.log('setup() summary: ' + JSON.stringify(summary));
   return summary;

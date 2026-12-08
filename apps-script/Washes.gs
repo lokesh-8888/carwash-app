@@ -34,7 +34,7 @@ function workerListToday(actor, payload) {
   var dayIstStr = (payload && payload.day === 'yesterday') ? yesterdayIst(nowMs) : istDay(nowMs);
   var vehicles = readTable('Vehicles');
   var customers = readTable('Customers');
-  var washes = readWashesNormalized_();
+  var washes = readWashesSince(dayIstStr + 'T00:00:00+05:30', DEFAULT_WINDOW_MARGIN_MS);
 
   var built = buildTodayList({
     vehicles: vehicles,
@@ -54,7 +54,7 @@ function workerListToday(actor, payload) {
 
 function workerMyCount(actor) {
   var dayIstStr = istDay(Date.now());
-  var washes = readWashesNormalized_();
+  var washes = readWashesSince(dayIstStr + 'T00:00:00+05:30', DEFAULT_WINDOW_MARGIN_MS);
   return {
     day: dayIstStr,
     my_count: countWorkerWashesForDay_(washes, actor.id, dayIstStr)
@@ -97,8 +97,9 @@ function workerLogWash(actor, payload) {
     now: nowMs
   });
 
-  // Pre-upload duplicate check (outside lock)
-  var preWashes = readWashesNormalized_();
+  // Pre-upload duplicate check (outside lock; 14-day window per D-41)
+  var dedupSinceIso = addDaysYmd_(istDay(nowMs), -14) + 'T00:00:00+05:30';
+  var preWashes = readWashesSince(dedupSinceIso, DEFAULT_WINDOW_MARGIN_MS);
   var preDup = decideDuplicate({
     existingWashes: preWashes,
     washId: valid.washId,
@@ -126,7 +127,7 @@ function workerLogWash(actor, payload) {
   var finalResult;
   try {
     finalResult = withScriptLock_(function () {
-      var lockedWashes = readWashesNormalized_();
+      var lockedWashes = readWashesSince(dedupSinceIso, DEFAULT_WINDOW_MARGIN_MS);
       var dup2 = decideDuplicate({
         existingWashes: lockedWashes,
         washId: valid.washId,
@@ -167,6 +168,7 @@ function workerLogWash(actor, payload) {
       });
       var startRow = Math.max(sheet.getLastRow() + 1, 2);
       sheet.getRange(startRow, 1, 1, headers.length).setValues([matrixRow]);
+      SpreadsheetApp.flush();
 
       return {
         wash_id: row.wash_id,

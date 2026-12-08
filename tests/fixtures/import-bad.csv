@@ -1,0 +1,13 @@
+customer_ref,name,phone,flat_or_address,plan_code,custom_price,start_date,end_date,notes,vehicle_type,number_plate,model,colour
+B01,,9876543201,A-1,CAR,,01/12/2026,,Missing name,car,TS09BD0001,Swift,White
+B02,ZZIMPORT-BadPlan,9876543202,A-2,NOPLAN,,01/12/2026,,Bad plan,car,TS09BD0002,Swift,White
+B03,ZZIMPORT-BadPrice,9876543203,A-3,CAR,0,01/12/2026,,Zero custom price,car,TS09BD0003,Swift,White
+B04,ZZIMPORT-BadDate,9876543204,A-4,CAR,,31/02/2026,,Impossible date,car,TS09BD0004,Swift,White
+B05,ZZIMPORT-EndBefore,9876543205,A-5,CAR,,10/12/2026,05/12/2026,End before start,car,TS09BD0005,Swift,White
+B06,ZZIMPORT-BadVeh,9876543206,A-6,CAR,,01/12/2026,,Bad vehicle type,truck,TS09BD0006,Tata,White
+B07,ZZIMPORT-BadPlate,9876543207,A-7,CAR,,01/12/2026,,Short plate,car,AB12,Swift,White
+B08,ZZIMPORT-DupPlate,9876543208,A-8,CAR,,01/12/2026,,First plate,car,TS09BD0008,Swift,White
+B08,,,,,,,,,car,TS09BD0008,Creta,Grey
+B09,ZZIMPORT-Conflict,9876543209,A-9,CAR,,01/12/2026,,First row,car,TS09BD0009,Swift,White
+B09,ZZIMPORT-ConflictDiff,9876543209,A-9,CAR,,01/12/2026,,Conflicting name,car,TS09BD0010,Alto,Red
+B10,ZZIMPORT-BadPhone,12345,A-10,CAR,,01/12/2026,,Bad phone,car,TS09BD0011,Swift,White

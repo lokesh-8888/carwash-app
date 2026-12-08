@@ -1,0 +1,13 @@
+customer_ref,name,phone,flat_or_address,plan_code,custom_price,start_date,end_date,notes,vehicle_type,number_plate,model,colour
+C01,ZZIMPORT-Aarav Sharma,9876543101,A-101,CAR,,01/12/2026,,Morning wash,car,TS09IM1001,Swift,White
+C01,,,,,,,,,car,TS09IM1002,Creta,Grey
+C01,,,,,,,,,bike,TS09IM1003,Activa,Black
+C02,ZZIMPORT-Bhavna Rao,+91 98765 43102,A-102,CAR_BIKE,,2026-12-01,,Two vehicles,car,TS09IM2001,i20,Red
+C02,,,,,,,,,bike,TS09IM2002,Pulsar,Blue
+C03,ZZIMPORT-Charan Nair,,B-201,CAR,350,05-12-2026,,No phone warning,car,TS09IM3001,Baleno,Silver
+,ZZIMPORT-Divya Patel,9876543104,B-202,CAR,,03/04/2026,,Blank ref 1,car,TS09IM4001,Nexon,Blue
+,ZZIMPORT-Eshan Verma,09876543105,C-301,CAR,,2026-12-02,,Blank ref 2,car,TS09IM5001,City,Black
+C06,ZZIMPORT-Farah Khan,9876543106,C-302,CAR,,,,Uses default start,car,TS09IM6001,Verna,White
+C06,ZZIMPORT-Farah Khan,,,,,,,,bike,TS09IM6002,Jupiter,Grey
+C07,ZZIMPORT-Gopal Iyer,9876543107,D-401,CAR,,10/12/2026,,Single car,car,TS09IM7001,Dzire,Silver
+C07,,,,,,,,,car,TS09IM7002,Alto,Red

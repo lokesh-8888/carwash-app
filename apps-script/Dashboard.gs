@@ -43,14 +43,10 @@ function getDriveUsage_() {
 }
 
 function countWashesTodayIst_(todayYmd) {
-  var sheet = getSS().getSheetByName('Washes');
-  if (!sheet || sheet.getLastRow() < 2) return 0;
-  var colIdx = SCHEMA.Washes.indexOf('washed_at') + 1;
-  var values = sheet.getRange(2, colIdx, sheet.getLastRow() - 1, 1).getValues();
+  var recent = readWashesSince(todayYmd + 'T00:00:00+05:30', DEFAULT_WINDOW_MARGIN_MS);
   var count = 0;
-  for (var i = 0; i < values.length; i++) {
-    var ts = normalizeWashTimestamp_(values[i][0]);
-    if (washRowIstDay_(ts) === todayYmd) {
+  for (var i = 0; i < recent.length; i++) {
+    if (washRowIstDay_(recent[i].washed_at) === todayYmd) {
       count++;
     }
   }
@@ -67,6 +63,8 @@ function ownerGetHome() {
   var payments = readTable('Payments', { useCache: false }).map(function (p) {
     return Object.assign({}, p, { paid_on: normalizeYmd_(p.paid_on) });
   });
+  var settingsRows = readTable('Settings', { useCache: false });
+  var settings = settingsRows[0] || {};
   var washesToday = countWashesTodayIst_(todayYmd);
 
   var home = computeHome({
@@ -77,9 +75,21 @@ function ownerGetHome() {
     now: nowMs
   });
 
+  var lastBackupAt = settings.last_backup_at ? normalizeIso_(settings.last_backup_at) : '';
+  var lastCleanupAt = getScriptProp('LAST_CLEANUP_AT') || '';
+  var firstBillingMonth = settings.first_billing_month ? normalizeMonth_(settings.first_billing_month) : '';
+
   return Object.assign(home, {
     as_of: nowIstString(),
-    drive: getDriveUsage_()
+    drive: getDriveUsage_(),
+    ops: {
+      last_backup_at: lastBackupAt,
+      backup_stale: backupStale(lastBackupAt, nowMs),
+      last_cleanup_at: lastCleanupAt,
+      cleanup_stale: cleanupStale(lastCleanupAt, nowMs),
+      first_billing_month: firstBillingMonth,
+      first_billing_month_missing: !firstBillingMonth
+    }
   });
 }
 
@@ -144,7 +154,19 @@ function ownerGetCustomer(payload) {
     });
   });
 
-  var washes = readWashesNormalized_();
+  var todayYmd = todayIstYmd_();
+  var windowDays = widenWindowPlan();
+  var washes = [];
+  for (var w = 0; w < windowDays.length; w++) {
+    var sinceIso = addDaysYmd_(todayYmd, -windowDays[w]) + 'T00:00:00+05:30';
+    washes = readWashesSince(sinceIso, DEFAULT_WINDOW_MARGIN_MS);
+    var custWashCount = 0;
+    for (var cw = 0; cw < washes.length; cw++) {
+      if (String(washes[cw].customer_id) === customerId) custWashCount++;
+    }
+    if (custWashCount >= 30) break;
+  }
+
   var summary = summariseCustomer({
     customer: cust,
     vehicles: vehicles,
@@ -153,7 +175,7 @@ function ownerGetCustomer(payload) {
     payments: payments,
     plans: plans,
     retentionDays: retentionDays,
-    today: todayIstYmd_()
+    today: todayYmd
   });
 
   var planLabel = String(cust.plan_code || '');

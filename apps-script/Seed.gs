@@ -105,11 +105,14 @@ function seedTestData() {
     appendRows('Workers', toInsertWorkers);
   }
 
-  // 5. Seed TEST Washes rows with fake photo_file_id values for getPhoto scoping tests
-  var existingWashes = readTable('Washes', { useCache: false });
+  // 5. Seed TEST Washes rows with fake photo_file_id values for getPhoto scoping tests (column-only scan, no full-tab read)
+  var washSheet = getSS().getSheetByName('Washes');
   var existingWashIds = {};
-  for (var x = 0; x < existingWashes.length; x++) {
-    existingWashIds[String(existingWashes[x].wash_id)] = true;
+  if (washSheet && washSheet.getLastRow() >= 2) {
+    var idCol = washSheet.getRange(2, 1, washSheet.getLastRow() - 1, 1).getValues();
+    for (var x = 0; x < idCol.length; x++) {
+      existingWashIds[String(idCol[x][0])] = true;
+    }
   }
   var sampleWashes = [
     { wash_id: 'TEST_WASH_1', vehicle_id: 'V001', customer_id: 'CW001', worker_id: 'W1', washed_at: '2026-10-01T08:00:00+05:30', photo_file_id: 'TEST_PHOTO_CW001', photo_deleted: 'N', source: 'app' },
@@ -174,5 +177,147 @@ function resetWashTestData() {
   ]);
   logAudit('system', 'EDITOR', 'resetWashTestData', 'Washes', 'Reset test wash rows', '');
   Logger.log('resetWashTestData(): reset Washes to 2 older TEST_WASH rows.');
+}
+
+var SEED_TINY_JPEG_B64 = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
+
+/**
+ * WARNING: Editor-only test helper. NEVER run against a real owner's Sheet!
+ * Appends 150,000 VOLTEST- rows spread across the last 330 days in 10,000-row chunks (resumable).
+ */
+function seedWashVolumeTestData() {
+  if (getScriptProp('ENV') !== 'test') {
+    throw new Error('seedWashVolumeTestData() aborted: Script Property ENV must equal "test".');
+  }
+  var totalTarget = 150000;
+  var chunkSize = 10000;
+  var t0 = Date.now();
+  var offset = parseInt(getScriptProp('VOLTEST_SEED_OFFSET') || '0', 10);
+  if (!isFinite(offset) || offset < 0) offset = 0;
+
+  var todayYmd = todayIstYmd_();
+  var headers = SCHEMA.Washes;
+  var vehIds = ['V001', 'V002', 'V003', 'V004', 'V005'];
+  var custIds = ['CW001', 'CW002', 'CW002', 'CW003', 'CW004'];
+  var workerIds = ['W1', 'W2', 'W3'];
+
+  while (offset < totalTarget && (Date.now() - t0) < 240000) {
+    var count = Math.min(chunkSize, totalTarget - offset);
+    var matrix = new Array(count);
+    for (var i = 0; i < count; i++) {
+      var idx = offset + i;
+      var daysAgo = 330 - Math.floor((idx * 330) / totalTarget);
+      var dayYmd = addDaysYmd_(todayYmd, -daysAgo);
+      var vIdx = idx % vehIds.length;
+      var isOld = daysAgo > 90;
+      matrix[i] = [
+        'VOLTEST-' + idx,
+        vehIds[vIdx],
+        custIds[vIdx],
+        workerIds[idx % workerIds.length],
+        dayYmd + 'T07:30:00+05:30',
+        isOld ? 'FAKE_VOL_OLD' : 'FAKE_VOL_NEW',
+        isOld ? 'Y' : 'N',
+        'app'
+      ];
+    }
+    withScriptLock_(function () {
+      var sheet = getSS().getSheetByName('Washes');
+      var startRow = Math.max(sheet.getLastRow() + 1, 2);
+      sheet.getRange(startRow, 1, matrix.length, headers.length).setValues(matrix);
+      SpreadsheetApp.flush();
+    });
+    offset += count;
+    setScriptProp('VOLTEST_SEED_OFFSET', String(offset));
+  }
+
+  if (offset >= totalTarget) {
+    PropertiesService.getScriptProperties().deleteProperty('VOLTEST_SEED_OFFSET');
+    Logger.log('seedWashVolumeTestData(): done (150,000 rows).');
+    return { done: true, seeded: offset };
+  }
+  Logger.log('seedWashVolumeTestData(): progress ' + offset + '/' + totalTarget + '. Re-run to continue.');
+  return { done: false, seeded: offset };
+}
+
+/**
+ * WARNING: Editor-only test helper. NEVER run against a real owner's Sheet!
+ * Removes VOLTEST- rows in chunks (resumable).
+ */
+function removeWashVolumeTestData() {
+  if (getScriptProp('ENV') !== 'test') {
+    throw new Error('removeWashVolumeTestData() aborted: Script Property ENV must equal "test".');
+  }
+  var res = removeTestWashRows('VOLTEST-');
+  Logger.log('removeWashVolumeTestData(): deleted=' + res.deletedCount + ', status=' + (res.remaining ? 'run again to continue' : 'done'));
+  return res;
+}
+
+/**
+ * WARNING: Editor-only test helper. NEVER run against a real owner's Sheet!
+ * Creates 10 tiny valid JPEGs in /CarWash/Photos/TEST and 10 PHOTOTEST- rows (5 old 91-100d, 5 new 1-5d).
+ */
+function seedBackdatedPhotoTestData() {
+  if (getScriptProp('ENV') !== 'test') {
+    throw new Error('seedBackdatedPhotoTestData() aborted: Script Property ENV must equal "test".');
+  }
+  setup();
+  var root = DriveApp.getRootFolder();
+  var cwFolder = getOrCreateChildFolder_(root, 'CarWash');
+  var photosFolder = getOrCreateChildFolder_(cwFolder, 'Photos');
+  var testFolder = getOrCreateChildFolder_(photosFolder, 'TEST');
+  var bytes = Utilities.base64Decode(SEED_TINY_JPEG_B64);
+
+  var todayYmd = todayIstYmd_();
+  var oldIds = [];
+  var newIds = [];
+  var rows = [];
+
+  for (var i = 1; i <= 5; i++) {
+    var oldFile = testFolder.createFile(Utilities.newBlob(bytes, 'image/jpeg', 'PHOTOTEST-OLD-' + i + '.jpg'));
+    oldFile.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+    oldIds.push(oldFile.getId());
+    rows.push({
+      wash_id: 'PHOTOTEST-OLD-' + i,
+      vehicle_id: 'V001',
+      customer_id: 'CW001',
+      worker_id: 'W1',
+      washed_at: addDaysYmd_(todayYmd, -(90 + i * 2)) + 'T08:00:00+05:30',
+      photo_file_id: oldFile.getId(),
+      photo_deleted: 'N',
+      source: 'manual'
+    });
+  }
+
+  for (var j = 1; j <= 5; j++) {
+    var newFile = testFolder.createFile(Utilities.newBlob(bytes, 'image/jpeg', 'PHOTOTEST-NEW-' + j + '.jpg'));
+    newFile.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+    newIds.push(newFile.getId());
+    rows.push({
+      wash_id: 'PHOTOTEST-NEW-' + j,
+      vehicle_id: 'V001',
+      customer_id: 'CW001',
+      worker_id: 'W1',
+      washed_at: addDaysYmd_(todayYmd, -j) + 'T08:00:00+05:30',
+      photo_file_id: newFile.getId(),
+      photo_deleted: 'N',
+      source: 'manual'
+    });
+  }
+
+  appendRows('Washes', rows);
+  Logger.log('PHOTOTEST_OLD_IDS=' + oldIds.join(','));
+  Logger.log('PHOTOTEST_NEW_IDS=' + newIds.join(','));
+  return { oldIds: oldIds, newIds: newIds };
+}
+
+/**
+ * WARNING: Editor-only test helper. NEVER run against a real owner's Sheet!
+ */
+function removePhotoTestRows() {
+  if (getScriptProp('ENV') !== 'test') {
+    throw new Error('removePhotoTestRows() aborted: Script Property ENV must equal "test".');
+  }
+  return removeTestWashRows('PHOTOTEST-');
 }
 

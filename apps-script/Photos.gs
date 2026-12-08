@@ -57,21 +57,37 @@ function trashDriveFile_(fileId) {
   }
 }
 
+function findWashByPhotoFileId_(fileId) {
+  var sheet = getSS().getSheetByName('Washes');
+  if (!sheet) return null;
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return null;
+
+  var headers = SCHEMA.Washes;
+  var fidIdx = headers.indexOf('photo_file_id');
+  var colMatrix = sheet.getRange(2, fidIdx + 1, lastRow - 1, 1).getValues();
+  for (var r = colMatrix.length - 1; r >= 0; r--) {
+    if (String(colMatrix[r][0]) === fileId) {
+      var rowArr = sheet.getRange(r + 2, 1, 1, headers.length).getValues()[0];
+      var obj = {};
+      for (var c = 0; c < headers.length; c++) {
+        obj[headers[c]] = rowArr[c];
+      }
+      obj.washed_at = normalizeWashTimestamp_(obj.washed_at);
+      return obj;
+    }
+  }
+  return null;
+}
+
 function handleGetPhoto(actor, payload) {
   var fileId = String(payload.fileId || '').trim();
   if (!fileId) {
     throw new AppError_('BAD_REQUEST', 'Missing fileId.', false);
   }
 
-  // Verify fileId is referenced in Washes and enforce customer ownership (S-10, S-11, S-17)
-  var washes = readTable('Washes', { useCache: false });
-  var matchedWash = null;
-  for (var i = 0; i < washes.length; i++) {
-    if (String(washes[i].photo_file_id) === fileId) {
-      matchedWash = washes[i];
-      break;
-    }
-  }
+  // Verify fileId is referenced in Washes (column-scanned, no full-tab read) and enforce customer ownership (S-10, S-11, S-17)
+  var matchedWash = findWashByPhotoFileId_(fileId);
   if (!matchedWash) {
     throw new AppError_('NOT_FOUND', 'Photo not found.', false);
   }
@@ -79,10 +95,32 @@ function handleGetPhoto(actor, payload) {
     throw new AppError_('NOT_ALLOWED', 'Not allowed to access this photo.', false);
   }
 
+  var settingsRows = readTable('Settings');
+  var retentionDays = settingsRows.length && settingsRows[0].photo_retention_days
+    ? Number(settingsRows[0].photo_retention_days) : 90;
+  var todayYmd = todayIstYmd_();
+  var washedYmd = reportNormalizeYmd_(matchedWash.washed_at);
+  var pState = photoState({
+    wash: {
+      photo_deleted: matchedWash.photo_deleted,
+      photo_file_id: matchedWash.photo_file_id,
+      washed_at: washedYmd
+    },
+    retentionDays: retentionDays,
+    today: todayYmd
+  });
+  if (String(matchedWash.photo_deleted) === 'Y' || pState === 'removed') {
+    throw new AppError_('NOT_FOUND', 'Photo removed.', false);
+  }
+
   var file;
   try {
     file = DriveApp.getFileById(fileId);
+    if (file.isTrashed()) {
+      throw new AppError_('NOT_FOUND', 'Photo removed.', false);
+    }
   } catch (e) {
+    if (e && e.code) throw e;
     throw new AppError_('NOT_FOUND', 'Photo file not found in Drive.', false);
   }
 

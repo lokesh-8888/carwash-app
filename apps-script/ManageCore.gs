@@ -8,6 +8,8 @@
 var BASE62_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 var ALLOWED_REMINDER_PLACEHOLDERS = ['name', 'amount', 'ref', 'link', 'business', 'month'];
 var DEFAULT_REMINDER_TEMPLATE = 'Hello {name}, your car wash bill of {amount} is due (ref {ref}). Pay by UPI or see your washes here: {link}';
+var ALLOWED_WELCOME_PLACEHOLDERS = ['name', 'business', 'owner_name', 'link'];
+var DEFAULT_WELCOME_TEMPLATE = 'Hello {name}, {business} now sends your daily wash record and monthly bill on this page: {link}. Your name, phone, address, vehicle number and wash photos are used only for the wash service and billing. Reply here if you want your data deleted.';
 
 function normalisePhone(raw, countryCode) {
   var s = String(raw === null || raw === undefined ? '' : raw).trim();
@@ -191,12 +193,46 @@ function validateReminderTemplate(tpl) {
   return s;
 }
 
-function validateSettingsPatch(patch, hasInvoices) {
+function validateWelcomeTemplate(tpl) {
+  var s = String(tpl || '');
+  if (s.length > 600) {
+    throw new Error('BAD_REQUEST: Welcome template max 600 characters.');
+  }
+  var matches = s.match(/\{([^}]*)\}/g) || [];
+  for (var i = 0; i < matches.length; i++) {
+    var key = matches[i].slice(1, -1);
+    if (ALLOWED_WELCOME_PLACEHOLDERS.indexOf(key) === -1) {
+      throw new Error('BAD_REQUEST: Unknown placeholder {' + key + '} in welcome template.');
+    }
+  }
+  return s;
+}
+
+function validateFirstBillingMonth(val, todayYmd) {
+  var s = String(val === null || val === undefined ? '' : val).trim();
+  if (!s) return '';
+  if (!/^\d{4}-\d{2}$/.test(s)) {
+    throw new Error('BAD_REQUEST: first_billing_month must be YYYY-MM or blank.');
+  }
+  var m = parseInt(s.slice(5, 7), 10);
+  if (m < 1 || m > 12) {
+    throw new Error('BAD_REQUEST: Invalid month in first_billing_month.');
+  }
+  if (todayYmd && /^\d{4}-\d{2}/.test(String(todayYmd))) {
+    var curMonth = String(todayYmd).slice(0, 7);
+    if (s > curMonth) {
+      throw new Error('BAD_REQUEST: first_billing_month cannot be in the future.');
+    }
+  }
+  return s;
+}
+
+function validateSettingsPatch(patch, hasInvoices, todayYmd) {
   var allowed = {
     business_name: true, owner_name: true, whatsapp_number: true, logo_url: true,
     billing_day: true, reminder_days: true, reminder_template: true,
     worker_language: true, photo_retention_days: true, default_country_code: true,
-    invoice_prefix: true
+    invoice_prefix: true, welcome_template: true, first_billing_month: true
   };
   var keys = Object.keys(patch || {});
   if (keys.length === 0) throw new Error('BAD_REQUEST: Empty settings patch.');
@@ -241,6 +277,10 @@ function validateSettingsPatch(patch, hasInvoices) {
       out[k] = parts.join(',');
     } else if (k === 'reminder_template') {
       out[k] = validateReminderTemplate(val);
+    } else if (k === 'welcome_template') {
+      out[k] = validateWelcomeTemplate(val);
+    } else if (k === 'first_billing_month') {
+      out[k] = validateFirstBillingMonth(val, todayYmd);
     } else if (k === 'whatsapp_number') {
       out[k] = normalisePhone(val, patch.default_country_code || '91');
     } else {

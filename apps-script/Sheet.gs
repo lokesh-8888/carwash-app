@@ -76,6 +76,34 @@ function readTable(name, options) {
   return rows;
 }
 
+function readWashesSince(sinceIso, marginMs) {
+  var sheet = getSS().getSheetByName('Washes');
+  if (!sheet) return [];
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+
+  var headers = SCHEMA.Washes;
+  var washedAtColIdx = headers.indexOf('washed_at') + 1;
+  var colMatrix = sheet.getRange(2, washedAtColIdx, lastRow - 1, 1).getValues();
+  var washedAtCol = colMatrix.map(function (r) { return r[0]; });
+
+  var margin = typeof marginMs === 'number' ? marginMs : DEFAULT_WINDOW_MARGIN_MS;
+  var win = findWindowStartRow(washedAtCol, sinceIso, margin);
+  if (win.rowCount <= 0) return [];
+
+  var matrix = sheet.getRange(win.sheetRow, 1, win.rowCount, headers.length).getValues();
+  var rows = [];
+  for (var r = 0; r < matrix.length; r++) {
+    var obj = {};
+    for (var c = 0; c < headers.length; c++) {
+      obj[headers[c]] = matrix[r][c];
+    }
+    obj.washed_at = normalizeWashTimestamp_(obj.washed_at);
+    rows.push(obj);
+  }
+  return rows;
+}
+
 function withScriptLock_(fn) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(LOCK_WAIT_MS)) {

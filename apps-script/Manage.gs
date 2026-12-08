@@ -71,6 +71,20 @@ function ownerListCustomerDirectory() {
   return { customers: list, as_of: nowIstString() };
 }
 
+function buildNewCustomerRecord_(validCust, custId, secrets) {
+  var tokenVer = 1;
+  var plainTok = deriveReportToken(function (msg) {
+    return hmacBytesForReport_(secrets.signingSecret, msg);
+  }, custId, tokenVer);
+  var tokenHash = hashSecret(secrets.salt, 'customer', plainTok);
+
+  return Object.assign({}, validCust, {
+    customer_id: custId,
+    report_token_hash: tokenHash,
+    token_version: tokenVer
+  });
+}
+
 function ownerCreateCustomer(actor, payload) {
   var rid = checkRequestIdFormat_(payload.requestId);
   var secrets = requireSecrets_();
@@ -112,17 +126,7 @@ function ownerCreateCustomer(actor, payload) {
     }
 
     var custId = nextId(prefix, customers.map(function (c) { return c.customer_id; }), 3);
-    var tokenVer = 1;
-    var plainTok = deriveReportToken(function (msg) {
-      return hmacBytesForReport_(secrets.signingSecret, msg);
-    }, custId, tokenVer);
-    var tokenHash = hashSecret(secrets.salt, 'customer', plainTok);
-
-    var custRow = Object.assign({}, validCust, {
-      customer_id: custId,
-      report_token_hash: tokenHash,
-      token_version: tokenVer
-    });
+    var custRow = buildNewCustomerRecord_(validCust, custId, secrets);
     appendRowsUnlocked_('Customers', [custRow]);
 
     var vehRows = [];
@@ -481,7 +485,7 @@ function ownerWorkerWashCounts(payload) {
     throw new AppError_('BAD_REQUEST', 'Date range cannot exceed 62 days.', false);
   }
 
-  var washes = readWashesNormalized_();
+  var washes = readWashesSince(fromDay + 'T00:00:00+05:30', DEFAULT_WINDOW_MARGIN_MS);
   var workers = readTable('Workers', { useCache: false });
   return {
     from: fromDay,
@@ -498,7 +502,7 @@ function ownerUpdateSettings(actor, payload) {
 
   var validPatch;
   try {
-    validPatch = validateSettingsPatch(payload.patch || {}, invoices.length > 0);
+    validPatch = validateSettingsPatch(payload.patch || {}, invoices.length > 0, todayIstYmd_());
   } catch (err) {
     rethrowCoreError_(err);
   }

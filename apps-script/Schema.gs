@@ -28,11 +28,13 @@ var SCHEMA = {
     'business_name', 'logo_url', 'owner_slug', 'owner_name', 'owner_vpa',
     'whatsapp_number', 'owner_pin_hash', 'invoice_prefix', 'billing_day',
     'reminder_days', 'reminder_template', 'worker_language', 'photo_retention_days', 'last_backup_at',
-    'default_country_code'
+    'default_country_code', 'welcome_template', 'first_billing_month'
   ],
   Audit: ['audit_id', 'at', 'actor_role', 'actor_id', 'action', 'target', 'detail', 'device_id'],
   Followups: ['followup_id', 'customer_id', 'kind', 'note', 'invoice_ref', 'next_followup_date', 'created_at', 'created_by']
 };
+
+var FOLLOWUP_KINDS = ['note', 'followup_done', 'reminder', 'welcome'];
 
 var WASH_SOURCES = ['app', 'manual', 'late'];
 

@@ -67,7 +67,12 @@ var ROLE_PERMISSIONS = {
   'owner.buildReminder': ['owner'],
   'owner.logReminder': ['owner'],
   'owner.customerNotes': ['owner'],
-  'owner.exportMonth': ['owner']
+  'owner.exportMonth': ['owner'],
+  'owner.importDryRun': ['owner'],
+  'owner.importCommit': ['owner'],
+  'owner.getWelcomeQueue': ['owner'],
+  'owner.buildWelcome': ['owner'],
+  'owner.logWelcome': ['owner']
 };
 
 function isRoleAllowed(action, role) {

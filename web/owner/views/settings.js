@@ -5,80 +5,80 @@
  */
 
 (function (global) {
-  'use strict';
+    'use strict';
 
-  function openChangeVpaModal(currentVpa, onDone) {
-    var app = global.OwnerApp;
-    var fmt = global.CarWashFormat;
-    app.openModal(
-      '<h3 style="margin:0 0 8px;">Change UPI ID (VPA)</h3>' +
-      '<div class="alert alert-warn" style="font-size:13px;">Changing your UPI ID requires your owner PIN and records an audit entry. After saving, send the security alert to your WhatsApp.</div>' +
-      '<form id="form-vpa">' +
-      '<label class="field-label">Current UPI ID<input readonly value="' + app.esc(currentVpa || '(not set)') + '" style="background:#f8fafc;"></label>' +
-      '<label class="field-label">New UPI ID *<input name="newVpa" required placeholder="name@upi"></label>' +
-      '<label class="field-label">Owner PIN *<input name="pin" type="password" inputmode="numeric" required placeholder="Enter your owner PIN"></label>' +
-      '<div id="vpa-err" style="color:var(--bad-ink);font-size:13px;margin:8px 0;"></div>' +
-      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">' +
-      '<button type="button" class="btn btn-ghost" id="btn-cancel-vpa">Cancel</button>' +
-      '<button type="submit" class="btn" id="btn-save-vpa">Update UPI ID</button>' +
-      '</div></form>'
-    );
+    function openChangeVpaModal(currentVpa, onDone) {
+        var app = global.OwnerApp;
+        var fmt = global.CarWashFormat;
+        app.openModal(
+            '<h3 style="margin:0 0 8px;">Change UPI ID (VPA)</h3>' +
+            '<div class="alert alert-warn" style="font-size:13px;">Changing your UPI ID requires your owner PIN and records an audit entry. After saving, send the security alert to your WhatsApp.</div>' +
+            '<form id="form-vpa">' +
+            '<label class="field-label">Current UPI ID<input readonly value="' + app.esc(currentVpa || '(not set)') + '" style="background:#f8fafc;"></label>' +
+            '<label class="field-label">New UPI ID *<input name="newVpa" required placeholder="name@upi"></label>' +
+            '<label class="field-label">Owner PIN *<input name="pin" type="password" inputmode="numeric" required placeholder="Enter your owner PIN"></label>' +
+            '<div id="vpa-err" style="color:var(--bad-ink);font-size:13px;margin:8px 0;"></div>' +
+            '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">' +
+            '<button type="button" class="btn btn-ghost" id="btn-cancel-vpa">Cancel</button>' +
+            '<button type="submit" class="btn" id="btn-save-vpa">Update UPI ID</button>' +
+            '</div></form>'
+        );
 
-    app.el('btn-cancel-vpa').onclick = app.closeModal;
-    app.el('form-vpa').onsubmit = async function (e) {
-      e.preventDefault();
-      var f = e.target;
-      var btn = app.el('btn-save-vpa');
-      var errEl = app.el('vpa-err');
-      errEl.textContent = '';
-      btn.disabled = true;
-      btn.textContent = 'Updating...';
+        app.el('btn-cancel-vpa').onclick = app.closeModal;
+        app.el('form-vpa').onsubmit = async function (e) {
+            e.preventDefault();
+            var f = e.target;
+            var btn = app.el('btn-save-vpa');
+            var errEl = app.el('vpa-err');
+            errEl.textContent = '';
+            btn.disabled = true;
+            btn.textContent = 'Updating...';
 
-      var res = await app.api('owner.changeVpa', {
-        newVpa: f.newVpa.value.trim(),
-        pin: f.pin.value.trim(),
-        deviceId: app.state.session ? app.state.session.deviceId : ''
-      });
-      if (!res.ok) {
-        btn.disabled = false;
-        btn.textContent = 'Update UPI ID';
-        errEl.textContent = app.plainError(res.error);
-        return;
-      }
+            var res = await app.api('owner.changeVpa', {
+                newVpa: f.newVpa.value.trim(),
+                pin: f.pin.value.trim(),
+                deviceId: app.state.session ? app.state.session.deviceId : ''
+            });
+            if (!res.ok) {
+                btn.disabled = false;
+                btn.textContent = 'Update UPI ID';
+                errEl.textContent = app.plainError(res.error);
+                return;
+            }
 
-      var d = res.data;
-      var waUrl = fmt.buildWhatsappUrl(d.whatsapp_number, d.default_country_code || '91', d.alertMessage);
-      app.openModal(
-        '<h3 style="margin:0 0 8px;">UPI ID Updated</h3>' +
-        '<p>Changed from <strong>' + app.esc(d.oldMasked) + '</strong> to <strong>' + app.esc(d.newMasked) + '</strong>.</p>' +
-        '<p style="font-size:13px;color:var(--muted);">Tap below to send the S-1 security alert to your WhatsApp (' + app.esc(d.whatsapp_number) + '):</p>' +
-        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">' +
-        '<button type="button" class="btn btn-ghost" id="btn-vpa-done">Close</button>' +
-        (waUrl ? '<a class="btn" href="' + app.esc(waUrl) + '" target="_blank" rel="noopener" id="btn-vpa-wa">Send WhatsApp Alert</a>' : '') +
-        '</div>'
-      );
-      app.el('btn-vpa-done').onclick = function () { app.closeModal(); onDone(); };
-      if (app.el('btn-vpa-wa')) {
-        app.el('btn-vpa-wa').onclick = function () { setTimeout(function () { app.closeModal(); onDone(); }, 300); };
-      }
-    };
-  }
-
-  async function render() {
-    var app = global.OwnerApp;
-    var root = app.el('app-root');
-    app.setRefreshFn(render);
-    root.innerHTML = '<div class="card">Loading settings...</div>';
-
-    var res = await app.api('owner.getSettings', {});
-    if (!res.ok) {
-      root.innerHTML = '<div class="card">Could not load settings.</div>';
-      app.showError(app.plainError(res.error), render);
-      return;
+            var d = res.data;
+            var waUrl = fmt.buildWhatsappUrl(d.whatsapp_number, d.default_country_code || '91', d.alertMessage);
+            app.openModal(
+                '<h3 style="margin:0 0 8px;">UPI ID Updated</h3>' +
+                '<p>Changed from <strong>' + app.esc(d.oldMasked) + '</strong> to <strong>' + app.esc(d.newMasked) + '</strong>.</p>' +
+                '<p style="font-size:13px;color:var(--muted);">Tap below to send the S-1 security alert to your WhatsApp (' + app.esc(d.whatsapp_number) + '):</p>' +
+                '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">' +
+                '<button type="button" class="btn btn-ghost" id="btn-vpa-done">Close</button>' +
+                (waUrl ? '<a class="btn" href="' + app.esc(waUrl) + '" target="_blank" rel="noopener" id="btn-vpa-wa">Send WhatsApp Alert</a>' : '') +
+                '</div>'
+            );
+            app.el('btn-vpa-done').onclick = function () { app.closeModal(); onDone(); };
+            if (app.el('btn-vpa-wa')) {
+                app.el('btn-vpa-wa').onclick = function () { setTimeout(function () { app.closeModal(); onDone(); }, 300); };
+            }
+        };
     }
 
-    var s = res.data.settings || {};
-    app.state.settings = s;
+    async function render() {
+        var app = global.OwnerApp;
+        var root = app.el('app-root');
+        app.setRefreshFn(render);
+        root.innerHTML = '<div class="card">Loading settings...</div>';
+
+        var res = await app.api('owner.getSettings', {});
+        if (!res.ok) {
+            root.innerHTML = '<div class="card">Could not load settings.</div>';
+            app.showError(app.plainError(res.error), render);
+            return;
+        }
+
+        var s = res.data.settings || {};
+        app.state.settings = s;
 
     root.innerHTML =
       '<div class="card">' +
@@ -91,27 +91,29 @@
       '<label class="field-label">Invoice Prefix (locked once invoices exist)<input name="invoice_prefix" value="' + app.esc(s.invoice_prefix || 'CW') + '"></label>' +
       '<label class="field-label">Billing Day (1-28)<input name="billing_day" type="number" min="1" max="28" value="' + app.esc(s.billing_day || 1) + '"></label>' +
       '<label class="field-label">Reminder Days Overdue (comma-separated, e.g. 5,10,20)<input name="reminder_days" value="' + app.esc(s.reminder_days || '5,10,20') + '"></label>' +
-      '<label class="field-label">Reminder Template (placeholders: {customer_name}, {amount}, {month}, {invoice_ref}, {report_link}, {business_name})<textarea name="reminder_template">' + app.esc(s.reminder_template || '') + '</textarea></label>' +
-      '<label class="field-label">Photo Retention Days (30-365)<input name="photo_retention_days" type="number" min="30" max="365" value="' + app.esc(s.photo_retention_days || 90) + '"></label>' +
+      '<label class="field-label">Reminder Template (placeholders: {name}, {amount}, {ref}, {link}, {business}, {month})<textarea name="reminder_template">' + app.esc(s.reminder_template || '') + '</textarea></label>' +
+      '<label class="field-label">Welcome Template (placeholders: {name}, {business}, {owner_name}, {link})<textarea name="welcome_template">' + app.esc(s.welcome_template || '') + '</textarea></label>' +
+      '<label class="field-label">First Billing Month (YYYY-MM, blank = no restriction)<input name="first_billing_month" type="month" value="' + app.esc(s.first_billing_month ? String(s.first_billing_month).slice(0, 7) : '') + '"></label>' +
+      '<label class="field-label">Photo Retention Days (7-365)<input name="photo_retention_days" type="number" min="7" max="365" value="' + app.esc(s.photo_retention_days || 90) + '"></label>' +
       '<div id="set-msg" style="font-size:13px;margin:8px 0;"></div>' +
       '<button type="submit" class="btn" id="btn-save-settings">Save Settings</button>' +
       '</form></div>' +
 
-      '<div class="card">' +
-      '<h2 style="margin:0 0 8px;font-size:16px;">UPI Payment ID (S-1 Protected)</h2>' +
-      '<p style="margin:0 0 10px;">Current UPI ID: <strong>' + app.esc(s.owner_vpa || '(not set)') + '</strong></p>' +
-      '<button type="button" class="btn btn-ghost" id="btn-open-vpa">Change UPI ID</button>' +
-      '</div>';
+            '<div class="card">' +
+            '<h2 style="margin:0 0 8px;font-size:16px;">UPI Payment ID (S-1 Protected)</h2>' +
+            '<p style="margin:0 0 10px;">Current UPI ID: <strong>' + app.esc(s.owner_vpa || '(not set)') + '</strong></p>' +
+            '<button type="button" class="btn btn-ghost" id="btn-open-vpa">Change UPI ID</button>' +
+            '</div>';
 
-    app.el('btn-open-vpa').onclick = function () { openChangeVpaModal(s.owner_vpa, render); };
-    app.el('form-settings').onsubmit = async function (e) {
-      e.preventDefault();
-      var f = e.target;
-      var btn = app.el('btn-save-settings');
-      var msgEl = app.el('set-msg');
-      msgEl.textContent = '';
-      btn.disabled = true;
-      btn.textContent = 'Saving...';
+        app.el('btn-open-vpa').onclick = function () { openChangeVpaModal(s.owner_vpa, render); };
+        app.el('form-settings').onsubmit = async function (e) {
+            e.preventDefault();
+            var f = e.target;
+            var btn = app.el('btn-save-settings');
+            var msgEl = app.el('set-msg');
+            msgEl.textContent = '';
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
 
       var r = await app.api('owner.updateSettings', {
         patch: {
@@ -123,6 +125,8 @@
           billing_day: Number(f.billing_day.value),
           reminder_days: f.reminder_days.value.trim(),
           reminder_template: f.reminder_template.value.trim(),
+          welcome_template: f.welcome_template.value.trim(),
+          first_billing_month: f.first_billing_month.value.trim(),
           photo_retention_days: Number(f.photo_retention_days.value)
         }
       });
@@ -141,6 +145,6 @@
     };
   }
 
-  global.OwnerSettingsView = { render: render };
+    global.OwnerSettingsView = { render: render };
 })(window);
 

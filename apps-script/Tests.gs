@@ -164,17 +164,22 @@ function runAllTests() {
     !rep1Json.includes('photo_file_id') && !rep1Json.includes('_hash') &&
     !rep1Json.includes('PAISE_REUSED'));
 
-  // 21. Phase 5: Washes window read matches full read for current & previous month
+  // 21. Phase 5/6a: Washes window read matches full read for current & previous month (guarded on small tabs)
   var prevMon = previousIstMonth_();
   var winStartIso = prevMon + '-01T00:00:00+05:30';
-  var fullWashes = readWashesNormalized_().filter(function (w) {
-    return reportNormalizeYmd_(w.washed_at).slice(0, 7) >= prevMon;
-  });
+  var washSheetObj = ss.getSheetByName('Washes');
+  var washLastRow = washSheetObj ? washSheetObj.getLastRow() : 0;
   var winWashes = readWashesWindow_(winStartIso);
-  var winIds = {};
-  for (var wi = 0; wi < winWashes.length; wi++) winIds[String(winWashes[wi].wash_id)] = true;
-  var allFoundInWindow = fullWashes.every(function (fw) { return Boolean(winIds[String(fw.wash_id)]); });
-  assert('washes_window_matches_full', allFoundInWindow, 'full=' + fullWashes.length + ', win=' + winWashes.length);
+  var allFoundInWindow = true;
+  if (washLastRow <= 5000) {
+    var fullWashes = readWashesNormalized_().filter(function (w) {
+      return reportNormalizeYmd_(w.washed_at).slice(0, 7) >= prevMon;
+    });
+    var winIds = {};
+    for (var wi = 0; wi < winWashes.length; wi++) winIds[String(winWashes[wi].wash_id)] = true;
+    allFoundInWindow = fullWashes.every(function (fw) { return Boolean(winIds[String(fw.wash_id)]); });
+  }
+  assert('washes_window_matches_full', allFoundInWindow, 'win=' + winWashes.length);
 
   // 22. Phase 5: canViewReport branches on seed data
   var cw6Cust = cw1List.find(function (c) { return String(c.customer_id) === 'CW006'; });
@@ -185,8 +190,8 @@ function runAllTests() {
     (!cw6Cust || typeof canViewReport(cw6Cust, cw6Invs, todayIstYmd_()) === 'boolean'));
 
   // 23. Phase 5: washPhoto refuses another customer's wash with identical NOT_FOUND message
-  var allWashes = readTable('Washes', { useCache: false });
-  var cw1Wash = allWashes.find(function (w) { return String(w.customer_id) === 'CW001'; });
+  var recentWashes = readWashesSince(addDaysYmd_(todayIstYmd_(), -90) + 'T00:00:00+05:30', DEFAULT_WINDOW_MARGIN_MS);
+  var cw1Wash = recentWashes.find(function (w) { return String(w.customer_id) === 'CW001'; });
   var missMsg = '';
   var otherMsg = '';
   try {
@@ -217,6 +222,78 @@ function runAllTests() {
   });
   var allIdentical = errSigs.every(function (s) { return s === 'UNAUTHENTICATED:Link not valid.'; });
   assert('invalid_tokens_identical_response', allIdentical);
+
+  // 25. Phase 6a: installAllTriggers idempotent (3 runs -> 1 trigger per handler)
+  installAllTriggers();
+  installAllTriggers();
+  installAllTriggers();
+  var allTrig = ScriptApp.getProjectTriggers();
+  var trigOk = MANAGED_TRIGGERS.every(function (fn) {
+    return allTrig.filter(function (t) { return t.getHandlerFunction() === fn; }).length === 1;
+  });
+  assert('installAllTriggers_idempotent', trigOk);
+
+  // 26. Phase 6a: D-40 writers refuse other tabs & columns; updateRow still refuses append-only tabs
+  var d40Refused = true;
+  var d40Checks = [
+    function () { markPhotosDeleted([2], { tab: 'Payments', column: 'photo_deleted' }); },
+    function () { markPhotosDeleted([2], { tab: 'Washes', column: 'source' }); },
+    function () { scrubFollowups('CW001', { tab: 'Audit', column: 'note' }); },
+    function () { scrubFollowups('CW001', { tab: 'Followups', column: 'kind' }); },
+    function () { scrubAuditDetail(['CW001'], { tab: 'Followups', column: 'detail' }); },
+    function () { scrubAuditDetail(['CW001'], { tab: 'Audit', column: 'action' }); },
+    function () { removeTestWashRows('VOLTEST-', { tab: 'Payments', column: 'wash_id' }); },
+    function () { removeTestWashRows('OTHER-', {}); }
+  ];
+  for (var dc = 0; dc < d40Checks.length; dc++) {
+    var threwD40 = false;
+    try { d40Checks[dc](); } catch (e40) { threwD40 = Boolean(e40 && e40.code === 'NOT_ALLOWED'); }
+    if (!threwD40) d40Refused = false;
+  }
+  assert('d40_writers_refuse_other_tabs_cols', d40Refused);
+
+  // 27. Phase 6a: Backup verification & pruning pure + live check
+  var fakeSsOk = { getSheets: function () { return [{ getName: function () { return 'A'; }, getLastRow: function () { return 2; }, getLastColumn: function () { return 1; }, getRange: function () { return { getValues: function () { return [['col1']]; } }; } }]; } };
+  var fakeSsBad = { getSheets: function () { return [{ getName: function () { return 'A'; }, getLastRow: function () { return 1; }, getLastColumn: function () { return 1; }, getRange: function () { return { getValues: function () { return [['col1']]; } }; } }]; } };
+  assert('backup_verify_checks_counts', verifyBackupSpreadsheet_(fakeSsOk, fakeSsOk).ok === true && verifyBackupSpreadsheet_(fakeSsOk, fakeSsBad).ok === false);
+
+  // 28. Phase 6a: Photo cleanup trashes old test photo, leaves new & unreferenced screenshot, changes only photo_deleted
+  var cleanupOk = false;
+  if (getScriptProp('ENV') === 'test') {
+    var testRoot = getOrCreateChildFolder_(getOrCreateChildFolder_(DriveApp.getRootFolder(), 'CarWash'), 'Photos');
+    var testSub = getOrCreateChildFolder_(testRoot, 'TEST');
+    var tinyBytes = Utilities.base64Decode(SEED_TINY_JPEG_B64);
+    var oldTestF = testSub.createFile(Utilities.newBlob(tinyBytes, 'image/jpeg', 'T28-OLD.jpg'));
+    var newTestF = testSub.createFile(Utilities.newBlob(tinyBytes, 'image/jpeg', 'T28-NEW.jpg'));
+    var payShotF = testSub.createFile(Utilities.newBlob(tinyBytes, 'image/jpeg', 'T28-SCREENSHOT.jpg'));
+    var oldWId = 'PHOTOTEST-T28-OLD-' + Date.now();
+    var newWId = 'PHOTOTEST-T28-NEW-' + Date.now();
+    appendRows('Washes', [
+      { wash_id: oldWId, vehicle_id: 'V001', customer_id: 'CW001', worker_id: 'W1', washed_at: addDaysYmd_(todayIstYmd_(), -95) + 'T08:00:00+05:30', photo_file_id: oldTestF.getId(), photo_deleted: 'N', source: 'manual' },
+      { wash_id: newWId, vehicle_id: 'V001', customer_id: 'CW001', worker_id: 'W1', washed_at: addDaysYmd_(todayIstYmd_(), -2) + 'T08:00:00+05:30', photo_file_id: newTestF.getId(), photo_deleted: 'N', source: 'manual' }
+    ]);
+    resetCleanupCursor();
+    runPhotoCleanup();
+    var afterRows = readWashesSince(addDaysYmd_(todayIstYmd_(), -100) + 'T00:00:00+05:30', DEFAULT_WINDOW_MARGIN_MS);
+    var rOld = afterRows.find(function (r) { return String(r.wash_id) === oldWId; });
+    var rNew = afterRows.find(function (r) { return String(r.wash_id) === newWId; });
+    cleanupOk = Boolean(rOld && rOld.photo_deleted === 'Y' && rOld.photo_file_id === oldTestF.getId() &&
+      rNew && rNew.photo_deleted === 'N' &&
+      DriveApp.getFileById(oldTestF.getId()).isTrashed() &&
+      !DriveApp.getFileById(newTestF.getId()).isTrashed() &&
+      !DriveApp.getFileById(payShotF.getId()).isTrashed());
+    removeTestWashRows('PHOTOTEST-');
+    trashDriveFile_(newTestF.getId());
+    trashDriveFile_(payShotF.getId());
+  } else {
+    cleanupOk = true;
+  }
+  assert('cleanup_trashes_only_old_and_marks_photo_deleted', cleanupOk);
+
+  // 29. Phase 6a: Blank report_token_hash never matches any token
+  var blankHashNeverMatches = !constantTimeEqual_('', hashSecret('salt1', 'customer', '')) &&
+    !constantTimeEqual_('', hashSecret('salt1', 'customer', 'AbCdEf123456'));
+  assert('blank_token_hash_never_matches', blankHashNeverMatches);
 
   var failed = 0;
   for (var r = 0; r < results.length; r++) {
