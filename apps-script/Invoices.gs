@@ -323,6 +323,7 @@ function ownerUpdateInvoiceAmount(actor, payload) {
         var rowCopy = values[r].slice();
         rowCopy[amtIdx] = newAmount;
         rowCopy[snapIdx] = JSON.stringify(snap);
+        applyTextFormatToRange_(sheet, 'Invoices', r + 1, 1);
         sheet.getRange(r + 1, 1, 1, headers.length).setValues([rowCopy]);
         break;
       }

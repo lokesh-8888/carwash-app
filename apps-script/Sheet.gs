@@ -16,12 +16,74 @@ function getSS() {
   return SpreadsheetApp.openById(sheetId);
 }
 
-function tableCacheKey_(name) {
-  return 'table_v1_' + name;
+function getSheetIdHash_(sheetIdOpt) {
+  var sid = String(sheetIdOpt || getScriptProp('SHEET_ID') || '');
+  if (!sid) return 'nosheet';
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, sid, Utilities.Charset.UTF_8);
+  var hex = '';
+  for (var i = 0; i < 4 && i < bytes.length; i++) {
+    var b = bytes[i] < 0 ? bytes[i] + 256 : bytes[i];
+    hex += (b < 16 ? '0' : '') + b.toString(16);
+  }
+  return hex;
+}
+
+function tableCacheKey_(name, sheetIdOpt) {
+  return 'table_v2_' + getSheetIdHash_(sheetIdOpt) + '_' + name;
 }
 
 function clearTableCache(name) {
-  CacheService.getScriptCache().remove(tableCacheKey_(name));
+  var cache = CacheService.getScriptCache();
+  cache.remove(tableCacheKey_(name));
+  cache.remove('table_v1_' + name);
+}
+
+function clearAllTableCaches(extraSheetId) {
+  var cache = CacheService.getScriptCache();
+  var keys = [];
+  for (var i = 0; i < CACHEABLE_TABS.length; i++) {
+    var tab = CACHEABLE_TABS[i];
+    keys.push(tableCacheKey_(tab));
+    keys.push('table_v1_' + tab);
+    if (extraSheetId) {
+      keys.push(tableCacheKey_(tab, extraSheetId));
+    }
+  }
+  if (keys.length > 0) {
+    cache.removeAll(keys);
+  }
+}
+
+/**
+ * Formats free-text columns as plain text ('@') to prevent formula evaluation (D-49).
+ */
+function applyTextFormatToRange_(sheet, tabName, startRow, numRows) {
+  if (!sheet || !FREE_TEXT_COLUMNS || !FREE_TEXT_COLUMNS[tabName]) return;
+  if (startRow < 1 || numRows < 1) return;
+  var headers = SCHEMA[tabName];
+  if (!headers) return;
+  var textCols = FREE_TEXT_COLUMNS[tabName];
+  var colNums = [];
+  for (var i = 0; i < textCols.length; i++) {
+    var idx = headers.indexOf(textCols[i]);
+    if (idx !== -1) colNums.push(idx + 1);
+  }
+  colNums.sort(function (a, b) { return a - b; });
+  var r = 0;
+  while (r < colNums.length) {
+    var startCol = colNums[r];
+    var span = 1;
+    while (r + span < colNums.length && colNums[r + span] === startCol + span) {
+      span++;
+    }
+    sheet.getRange(startRow, startCol, numRows, span).setNumberFormat('@');
+    r += span;
+  }
+}
+
+function applyTextFormatToSheetColumns_(sheet, tabName) {
+  if (!sheet) return;
+  applyTextFormatToRange_(sheet, tabName, 1, sheet.getMaxRows());
 }
 
 function readTable(name, options) {
@@ -136,6 +198,7 @@ function appendRows(name, rowObjects) {
       });
     });
     var startRow = Math.max(sheet.getLastRow() + 1, 2);
+    applyTextFormatToRange_(sheet, name, startRow, matrix.length);
     sheet.getRange(startRow, 1, matrix.length, headers.length).setValues(matrix);
     clearTableCache(name);
     return matrix.length;
@@ -170,6 +233,7 @@ function updateRowByKey(name, keyCol, keyVal, patchObj) {
             updated[c] = patchObj[colName];
           }
         }
+        applyTextFormatToRange_(sheet, name, r + 1, 1);
         sheet.getRange(r + 1, 1, 1, headers.length).setValues([updated]);
         clearTableCache(name);
         return true;
@@ -216,6 +280,7 @@ function updateRow(tabName, keyColumn, keyValue, patchObject) {
             updated[c] = newVal;
           }
         }
+        applyTextFormatToRange_(sheet, tabName, r + 1, 1);
         sheet.getRange(r + 1, 1, 1, headers.length).setValues([updated]);
         clearTableCache(tabName);
         var rowObj = {};

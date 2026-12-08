@@ -38,6 +38,7 @@ function appendRowsUnlocked_(tabName, rowObjects) {
     });
   });
   var startRow = Math.max(sheet.getLastRow() + 1, 2);
+  applyTextFormatToRange_(sheet, tabName, startRow, matrix.length);
   sheet.getRange(startRow, 1, matrix.length, headers.length).setValues(matrix);
   clearTableCache(tabName);
 }
@@ -416,7 +417,11 @@ function ownerCreateWorker(actor, payload) {
     } catch (err) {
       rethrowCoreError_(err);
     }
-    var plainPin = valid.pin || random4DigitPin_();
+    if (valid.pin && isWeakPin(valid.pin)) {
+      throw new AppError_('BAD_REQUEST', 'Choose a stronger 4-digit PIN (avoid repeated or sequential digits).', false);
+    }
+    var plainPin = valid.pin || pickStrongWorkerPin(random4DigitPin_);
+    var weakFlag = false;
     var wid = nextId('W', workers.map(function (w) { return w.worker_id; }), 1);
     var row = {
       worker_id: wid,
@@ -427,8 +432,8 @@ function ownerCreateWorker(actor, payload) {
       pin_changed_at: nowIsoString()
     };
     appendRowsUnlocked_('Workers', [row]);
-    var out = { duplicate: false, worker: stripHashFields_(row), pin: plainPin };
-    putIdempCached_('createWorker', rid, { duplicate: false, worker: stripHashFields_(row) });
+    var out = { duplicate: false, worker: stripHashFields_(row), pin: plainPin, weak_pin: weakFlag };
+    putIdempCached_('createWorker', rid, { duplicate: false, worker: stripHashFields_(row), weak_pin: weakFlag });
     return out;
   });
 
@@ -446,7 +451,11 @@ function ownerResetWorkerPin(actor, payload) {
   if (customPin && !/^\d{4}$/.test(customPin)) {
     throw new AppError_('BAD_REQUEST', 'PIN must be 4 digits.', false);
   }
-  var plainPin = customPin || random4DigitPin_();
+  if (customPin && isWeakPin(customPin)) {
+    throw new AppError_('BAD_REQUEST', 'Choose a stronger 4-digit PIN (avoid repeated or sequential digits).', false);
+  }
+  var plainPin = customPin || pickStrongWorkerPin(random4DigitPin_);
+  var weakFlag = false;
   var secrets = requireSecrets_();
   var newHash = hashSecret(secrets.salt, 'worker:' + workerId, plainPin);
   var changedAt = nowIsoString();
@@ -459,7 +468,7 @@ function ownerResetWorkerPin(actor, payload) {
 
   clearWorkerLockouts_(upd.row.name);
   logAudit(actor.role, actor.id, 'owner.resetWorkerPin', workerId, JSON.stringify(upd.changes), actor.deviceId);
-  return { worker_id: workerId, pin: plainPin, pin_changed_at: changedAt };
+  return { worker_id: workerId, pin: plainPin, pin_changed_at: changedAt, weak_pin: weakFlag };
 }
 
 function ownerReactivateWorker(actor, payload) {
@@ -546,7 +555,7 @@ function ownerChangeVpa(actor, payload) {
   updateRow('Settings', 'owner_slug', cur.owner_slug, { owner_vpa: newVpa });
   logAudit(actor.role, actor.id, 'owner.changeVpa', cur.owner_slug, 'old=' + oldVpa + ', new=' + newVpa, deviceId);
 
-  var oldMasked = oldVpa ? maskVpa(oldVpa) : '(none)';
+  var oldMasked = oldVpa ? maskVpa(oldVpa) : '(not set)';
   var newMasked = maskVpa(newVpa);
   var alertMessage = 'Security alert (' + (cur.business_name || 'Car Wash') + '): UPI ID changed from ' + oldMasked + ' to ' + newMasked + ' at ' + nowIstString() + '.';
 

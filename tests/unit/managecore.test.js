@@ -164,3 +164,8 @@ test('buildCsv outputs UTF-8 BOM, CRLF, proper quoting, 2-decimal numbers, Telug
   assert.equal(csv.includes('-50.00'), true);
   assert.equal(csv.includes('"a, ""b""\nc"'), true);
 });
+
+test('validateSettingsPatch rejects inherited Object.prototype keys like toString', () => {
+  assert.throws(() => M.validateSettingsPatch({ toString: 'x' }, false, '2026-12-01'), /BAD_REQUEST/);
+  assert.throws(() => M.validateSettingsPatch({ valueOf: 'x' }, false, '2026-12-01'), /BAD_REQUEST/);
+});

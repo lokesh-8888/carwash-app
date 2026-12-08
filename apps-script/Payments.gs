@@ -52,6 +52,7 @@ function ownerRecordPayment(actor, payload) {
       return Object.prototype.hasOwnProperty.call(row, h) && row[h] !== undefined ? row[h] : '';
     });
     var startRow = Math.max(sheet.getLastRow() + 1, 2);
+    applyTextFormatToRange_(sheet, 'Payments', startRow, 1);
     sheet.getRange(startRow, 1, 1, headers.length).setValues([matrixRow]);
 
     return { duplicate: false, payment: row, customerId: row.customer_id };
@@ -117,6 +118,7 @@ function ownerReversePayment(actor, payload) {
       return Object.prototype.hasOwnProperty.call(revRow, h) && revRow[h] !== undefined ? revRow[h] : '';
     });
     var startRow = Math.max(sheet.getLastRow() + 1, 2);
+    applyTextFormatToRange_(sheet, 'Payments', startRow, 1);
     sheet.getRange(startRow, 1, 1, headers.length).setValues([matrixRow]);
 
     return revRow;

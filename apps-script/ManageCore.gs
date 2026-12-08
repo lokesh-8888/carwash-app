@@ -240,7 +240,7 @@ function validateSettingsPatch(patch, hasInvoices, todayYmd) {
   var out = {};
   for (var i = 0; i < keys.length; i++) {
     var k = keys[i];
-    if (/_hash$/i.test(k) || !allowed[k]) {
+    if (/_hash$/i.test(k) || !Object.prototype.hasOwnProperty.call(allowed, k)) {
       throw new Error('BAD_REQUEST: Field "' + k + '" cannot be edited in settings.');
     }
     var val = patch[k];

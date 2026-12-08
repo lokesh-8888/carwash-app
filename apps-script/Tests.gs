@@ -6,6 +6,9 @@
  */
 
 function runAllTests() {
+  if (getScriptProp('ENV') !== 'test') {
+    throw new Error('runAllTests() aborted: Script Property ENV must equal "test".');
+  }
   var results = [];
 
   function assert(name, cond, detail) {
@@ -68,7 +71,7 @@ function runAllTests() {
   // 7. Cache / batching helper
   clearTableCache('Plans');
   var p1 = readTable('Plans');
-  var cachedRaw = CacheService.getScriptCache().get('table_v1_Plans');
+  var cachedRaw = CacheService.getScriptCache().get(tableCacheKey_('Plans'));
   assert('readTable_caches_plans', Array.isArray(p1) && Boolean(cachedRaw));
 
   // 8. Phase 2: Payments tab has reverses_payment_id and setup() stays idempotent
@@ -294,6 +297,176 @@ function runAllTests() {
   var blankHashNeverMatches = !constantTimeEqual_('', hashSecret('salt1', 'customer', '')) &&
     !constantTimeEqual_('', hashSecret('salt1', 'customer', 'AbCdEf123456'));
   assert('blank_token_hash_never_matches', blankHashNeverMatches);
+
+  // 30. Phase 6b (D-49): Formula-safe Sheet writes on free-text columns
+  var formulaOk = false;
+  var tmpFormulaSs = SpreadsheetApp.create('CW-T30-Formula-' + Date.now());
+  try {
+    var fSheet = tmpFormulaSs.getSheets()[0];
+    fSheet.setName('Customers');
+    var cHdr = SCHEMA.Customers;
+    fSheet.getRange(1, 1, 1, cHdr.length).setValues([cHdr]);
+    applyTextFormatToSheetColumns_(fSheet, 'Customers');
+    var dangerous = [
+      '=IMPORTXML("http://x","//a")',
+      '+1',
+      '-1',
+      '@SUM(1)',
+      '=1+1'
+    ];
+    for (var fi = 0; fi < dangerous.length; fi++) {
+      var rIdx = fi + 2;
+      applyTextFormatToRange_(fSheet, 'Customers', rIdx, 1);
+      fSheet.getRange(rIdx, 1, 1, cHdr.length).setValues([[
+        'T' + fi, dangerous[fi], '9000000000', dangerous[fi], 'CAR', 350, '2026-12-01', '', 'Y', '', dangerous[fi], 1
+      ]]);
+    }
+    SpreadsheetApp.flush();
+    formulaOk = true;
+    var nameCol = cHdr.indexOf('name') + 1;
+    var noteCol = cHdr.indexOf('notes') + 1;
+    var priceCol = cHdr.indexOf('custom_price') + 1;
+    for (var fc = 0; fc < dangerous.length; fc++) {
+      var rn = fc + 2;
+      var nameCell = fSheet.getRange(rn, nameCol);
+      var noteCell = fSheet.getRange(rn, noteCol);
+      var priceCell = fSheet.getRange(rn, priceCol);
+      if (nameCell.getFormula() !== '' || String(nameCell.getValue()) !== dangerous[fc]) formulaOk = false;
+      if (noteCell.getFormula() !== '' || String(noteCell.getValue()) !== dangerous[fc]) formulaOk = false;
+      if (typeof priceCell.getValue() !== 'number' || priceCell.getValue() !== 350) formulaOk = false;
+    }
+  } finally {
+    try { DriveApp.getFileById(tmpFormulaSs.getId()).setTrashed(true); } catch (eTmp) {}
+  }
+  assert('formula_safe_sheet_writes_d49', formulaOk);
+
+  // 31. Phase 6b (D-50): Router hardening, prototype names, oversize body, minimal doGet
+  var gResp = JSON.parse(doGet().getContent());
+  var pBadJson = JSON.parse(doPost({ postData: { contents: '{invalid' } }).getContent());
+  var pBig = JSON.parse(doPost({ postData: { contents: 'a'.repeat(700005) } }).getContent());
+  var pCtor = JSON.parse(doPost({ postData: { contents: JSON.stringify({ action: 'constructor' }) } }).getContent());
+  var pProto = JSON.parse(doPost({ postData: { contents: JSON.stringify({ action: '__proto__' }) } }).getContent());
+  var pToStr = JSON.parse(doPost({ postData: { contents: JSON.stringify({ action: 'toString' }) } }).getContent());
+  var pOdd = JSON.parse(doPost({ postData: { contents: JSON.stringify({ action: '123bad' }) } }).getContent());
+  var pPayloadText = JSON.stringify([pBadJson, pBig, pCtor, pProto, pToStr, pOdd]);
+  assert('router_hardening_d50',
+    gResp.ok === true && gResp.data && gResp.data.service === 'carwash' && !gResp.data.version &&
+    pBadJson.error && pBadJson.error.code === 'BAD_REQUEST' &&
+    pBig.error && pBig.error.code === 'BAD_REQUEST' &&
+    pCtor.error && pCtor.error.code === 'NOT_ALLOWED' &&
+    pProto.error && pProto.error.code === 'NOT_ALLOWED' &&
+    pToStr.error && pToStr.error.code === 'NOT_ALLOWED' &&
+    pOdd.error && pOdd.error.code === 'BAD_REQUEST' &&
+    !/\.gs\b|TypeError|ReferenceError/.test(pPayloadText));
+
+  // 32. Phase 6b (D-48): ownerChangeVpa works from empty VPA (oldMasked === '(not set)')
+  var emptyVpaOk = false;
+  var origSet = readTable('Settings', { useCache: false })[0];
+  if (origSet) {
+    var origVpa = String(origSet.owner_vpa || '');
+    var origWa = String(origSet.whatsapp_number || '');
+    var testActor = { role: 'owner', id: 'OWNER', deviceId: 't32-vpa' };
+    try {
+      updateRowByKey('Settings', 'owner_slug', origSet.owner_slug, {
+        owner_vpa: '',
+        whatsapp_number: origWa || '9999999999'
+      });
+      var vpaRes = ownerChangeVpa(testActor, { pin: '123456', deviceId: 't32-vpa', newVpa: 'test2@example' });
+      emptyVpaOk = Boolean(vpaRes && vpaRes.oldMasked === '(not set)' && vpaRes.newMasked);
+    } finally {
+      updateRowByKey('Settings', 'owner_slug', origSet.owner_slug, {
+        owner_vpa: origVpa,
+        whatsapp_number: origWa
+      });
+    }
+  }
+  assert('change_vpa_from_empty_d48', emptyVpaOk);
+
+  // 33. Phase 6b (D-51): runIntegrityCheck passes cleanly on seeded test Sheet
+  var integRes = runIntegrityCheck();
+  assert('integrity_check_clean', Boolean(integRes && integRes.errors && integRes.errors.length === 0),
+    integRes && integRes.errors ? JSON.stringify(integRes.errors.slice(0, 3)) : '');
+
+  // 34. Phase 6b (D-51): verifyBackup, applyRestore, undoRestore on temporary throwaway copies
+  var restoreOk = false;
+  var origSheetId = getScriptProp('SHEET_ID');
+  var tmpLiveSs = SpreadsheetApp.create('CW-T34-Live-' + Date.now());
+  var tmpBakFile = DriveApp.getFileById(tmpLiveSs.getId()).makeCopy('CW-T34-Bak-' + Date.now());
+  var tmpBadFile = DriveApp.getFileById(tmpLiveSs.getId()).makeCopy('CW-T34-Bad-' + Date.now());
+  try {
+    // Minimal 10-tab setup on tmpLiveSs
+    var tabsList = Object.keys(SCHEMA);
+    tmpLiveSs.getSheets()[0].setName(tabsList[0]);
+    for (var ti = 0; ti < tabsList.length; ti++) {
+      var sh = tmpLiveSs.getSheetByName(tabsList[ti]) || tmpLiveSs.insertSheet(tabsList[ti]);
+      var hdr = SCHEMA[tabsList[ti]];
+      sh.getRange(1, 1, 1, hdr.length).setValues([hdr]);
+      if (tabsList[ti] === 'Settings') {
+        sh.getRange(2, 1, 1, hdr.length).setValues([hdr.map(function (c) { return c === 'owner_slug' ? 't34' : ''; })]);
+      }
+    }
+    SpreadsheetApp.flush();
+
+    var bakSs = SpreadsheetApp.openById(tmpBakFile.getId());
+    bakSs.getSheets()[0].setName(tabsList[0]);
+    for (var bi = 0; bi < tabsList.length; bi++) {
+      var bSh = bakSs.getSheetByName(tabsList[bi]) || bakSs.insertSheet(tabsList[bi]);
+      var bHdr = SCHEMA[tabsList[bi]];
+      bSh.getRange(1, 1, 1, bHdr.length).setValues([bHdr]);
+      if (tabsList[bi] === 'Settings') {
+        bSh.getRange(2, 1, 1, bHdr.length).setValues([bHdr.map(function (c) { return c === 'owner_slug' ? 't34' : ''; })]);
+      }
+    }
+    var badSs = SpreadsheetApp.openById(tmpBadFile.getId());
+    badSs.getSheets()[0].setName('BrokenOnly');
+    SpreadsheetApp.flush();
+
+    setScriptProp('SHEET_ID', tmpLiveSs.getId());
+    setScriptProp('RESTORE_SHEET_ID', tmpBakFile.getId());
+    var vbOk = verifyBackup();
+    setScriptProp('RESTORE_SHEET_ID', tmpBadFile.getId());
+    var vbBad = verifyBackup();
+
+    var wrongConfirmBlocked = false;
+    setScriptProp('RESTORE_SHEET_ID', tmpBakFile.getId());
+    setScriptProp('RESTORE_CONFIRM', 'WRONG');
+    try { applyRestore(); } catch (eConf) { wrongConfirmBlocked = true; }
+
+    var badBlocked = false;
+    setScriptProp('RESTORE_SHEET_ID', tmpBadFile.getId());
+    setScriptProp('RESTORE_CONFIRM', 'RESTORE ' + tmpBadFile.getId().slice(-6));
+    try { applyRestore(); } catch (eBad) { badBlocked = true; }
+
+    setScriptProp('RESTORE_SHEET_ID', tmpBakFile.getId());
+    setScriptProp('RESTORE_CONFIRM', 'RESTORE ' + tmpBakFile.getId().slice(-6));
+    var applied = applyRestore();
+    var switchedOk = getScriptProp('SHEET_ID') === tmpBakFile.getId();
+
+    setScriptProp('RESTORE_CONFIRM', 'RESTORE ' + tmpLiveSs.getId().slice(-6));
+    var undone = undoRestore();
+    var backOk = getScriptProp('SHEET_ID') === tmpLiveSs.getId();
+
+    restoreOk = Boolean(vbOk.ok && !vbBad.ok && wrongConfirmBlocked && badBlocked && applied.ok && switchedOk && undone.ok && backOk);
+  } finally {
+    if (origSheetId) setScriptProp('SHEET_ID', origSheetId);
+    var sp = PropertiesService.getScriptProperties();
+    sp.deleteProperty('RESTORE_SHEET_ID');
+    sp.deleteProperty('RESTORE_CONFIRM');
+    sp.deleteProperty('RESTORE_FORCE');
+    sp.deleteProperty('PREVIOUS_SHEET_ID');
+    clearAllTableCaches(tmpBakFile.getId());
+    try { DriveApp.getFileById(tmpLiveSs.getId()).setTrashed(true); } catch (e1) {}
+    try { tmpBakFile.setTrashed(true); } catch (e2) {}
+    try { tmpBadFile.setTrashed(true); } catch (e3) {}
+  }
+  assert('restore_verify_apply_undo_d51', restoreOk);
+
+  // 35. Phase 6b (D-55): goLiveCheck on TEST Sheet never throws & returns NOT READY
+  var glRes = goLiveCheck();
+  assert('goLiveCheck_not_ready_on_test',
+    Boolean(glRes && glRes.ready === false && /^NOT READY: \d+ failures$/.test(glRes.verdict) &&
+      glRes.failures.indexOf('env_is_test') !== -1 &&
+      glRes.failures.indexOf('sample_customers_present') !== -1));
 
   var failed = 0;
   for (var r = 0; r < results.length; r++) {

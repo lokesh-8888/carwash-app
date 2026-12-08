@@ -130,6 +130,7 @@ function seedTestData() {
   } else {
     Logger.log('seedTestData(): all sample rows already existed.');
   }
+  logAudit('system', 'SEED', 'seed', 'TEST', 'seedTestData executed', '');
 }
 
 /**
@@ -319,5 +320,105 @@ function removePhotoTestRows() {
     throw new Error('removePhotoTestRows() aborted: Script Property ENV must equal "test".');
   }
   return removeTestWashRows('PHOTOTEST-');
+}
+
+/**
+ * WARNING: Editor-only second test owner seed (CFG-5, D-54). ENV must equal "test".
+ * Seeds SW prefix, Test Wash Two, test2@example, PIN 654321, CAR=450 / CAR_BIKE=600,
+ * worker Mahesh PIN 4444, and 3 Second-* customers with distinct plates.
+ */
+function seedSecondOwnerTestData() {
+  if (getScriptProp('ENV') !== 'test') {
+    throw new Error('seedSecondOwnerTestData() aborted: Script Property ENV must equal "test".');
+  }
+
+  var force = String(getScriptProp('SEED2_FORCE') || '').trim() === 'yes';
+  setup();
+  var existingCustomers = readTable('Customers', { useCache: false });
+  if (existingCustomers.length > 0 && !force) {
+    throw new Error('seedSecondOwnerTestData() aborted: Customers tab is non-empty. Set SEED2_FORCE=yes to override.');
+  }
+
+  var secrets = requireSecrets_();
+  var settings = readTable('Settings', { useCache: false });
+  if (settings.length > 0) {
+    updateRowByKey('Settings', 'owner_slug', settings[0].owner_slug, {
+      business_name: 'Test Wash Two',
+      owner_slug: 'test2',
+      owner_name: 'Owner Two',
+      owner_vpa: 'test2@example',
+      whatsapp_number: '9888000002',
+      owner_pin_hash: hashSecret(secrets.salt, 'owner', '654321'),
+      invoice_prefix: 'SW',
+      first_billing_month: '2026-11'
+    });
+  }
+
+  // Update default Plans prices for Test Owner 2 (CAR=450, CAR_BIKE=600, BIKE=N)
+  var plans = readTable('Plans', { useCache: false });
+  var planCodes = {};
+  for (var p = 0; p < plans.length; p++) planCodes[String(plans[p].plan_code)] = true;
+  if (planCodes.CAR) updateRowByKey('Plans', 'plan_code', 'CAR', { price: 450, active: 'Y' });
+  else appendRows('Plans', [{ plan_code: 'CAR', label: '1 Car', price: 450, active: 'Y' }]);
+  if (planCodes.CAR_BIKE) updateRowByKey('Plans', 'plan_code', 'CAR_BIKE', { price: 600, active: 'Y' });
+  else appendRows('Plans', [{ plan_code: 'CAR_BIKE', label: '1 Car + 1 Bike', price: 600, active: 'Y' }]);
+  if (planCodes.BIKE) updateRowByKey('Plans', 'plan_code', 'BIKE', { price: '', active: 'N' });
+
+  // Seed worker W1 Mahesh PIN 4444
+  var workers = readTable('Workers', { useCache: false });
+  if (!workers.some(function (w) { return String(w.worker_id) === 'W1'; })) {
+    appendRows('Workers', [{
+      worker_id: 'W1',
+      name: 'Mahesh',
+      phone: '',
+      pin_hash: hashSecret(secrets.salt, 'worker:W1', '4444'),
+      active: 'Y',
+      pin_changed_at: ''
+    }]);
+  }
+
+  var existingCustIds = {};
+  for (var c = 0; c < existingCustomers.length; c++) existingCustIds[String(existingCustomers[c].customer_id)] = true;
+  var secondCustomers = [
+    { customer_id: 'SW001', name: 'Second-Arjun Mehta', phone: '9888000101', flat_or_address: 'Lotus-101', plan_code: 'CAR', custom_price: '', start_date: '2026-11-01', end_date: '', active: 'Y', notes: 'TEST2' },
+    { customer_id: 'SW002', name: 'Second-Kavya Reddy', phone: '9888000102', flat_or_address: 'Lotus-202', plan_code: 'CAR_BIKE', custom_price: '', start_date: '2026-11-01', end_date: '', active: 'Y', notes: 'TEST2' },
+    { customer_id: 'SW003', name: 'Second-Nikhil Nair', phone: '9888000103', flat_or_address: 'Lotus-303', plan_code: 'CAR', custom_price: '', start_date: '2026-11-16', end_date: '', active: 'Y', notes: 'TEST2' }
+  ];
+
+  var insCust = [];
+  var plainTokens = [];
+  for (var sc = 0; sc < secondCustomers.length; sc++) {
+    var row = secondCustomers[sc];
+    if (!existingCustIds[row.customer_id]) {
+      var tok = deriveReportToken(function (msg) {
+        return hmacBytesForReport_(secrets.signingSecret, msg);
+      }, row.customer_id, 1);
+      row.token_version = 1;
+      row.report_token_hash = hashSecret(secrets.salt, 'customer', tok);
+      insCust.push(row);
+      plainTokens.push(row.customer_id + ': ' + tok);
+    }
+  }
+  if (insCust.length > 0) appendRows('Customers', insCust);
+
+  var existingVehs = readTable('Vehicles', { useCache: false });
+  var existingVehIds = {};
+  for (var v = 0; v < existingVehs.length; v++) existingVehIds[String(existingVehs[v].vehicle_id)] = true;
+  var secondVehs = [
+    { vehicle_id: 'SV001', customer_id: 'SW001', type: 'car', number_plate: 'AP28AA1001', model: 'Verna', colour: 'Silver', active: 'Y' },
+    { vehicle_id: 'SV002', customer_id: 'SW002', type: 'car', number_plate: 'AP28AA1002', model: 'Creta', colour: 'White', active: 'Y' },
+    { vehicle_id: 'SV003', customer_id: 'SW002', type: 'bike', number_plate: 'AP28BB2001', model: 'Jupiter', colour: 'Blue', active: 'Y' },
+    { vehicle_id: 'SV004', customer_id: 'SW003', type: 'car', number_plate: 'AP28CC3001', model: 'Jazz', colour: 'Grey', active: 'Y' }
+  ].filter(function (veh) { return !existingVehIds[veh.vehicle_id]; });
+  if (secondVehs.length > 0) appendRows('Vehicles', secondVehs);
+
+  if (force) {
+    PropertiesService.getScriptProperties().deleteProperty('SEED2_FORCE');
+  }
+  logAudit('system', 'SEED', 'seed', 'TEST2', 'seedSecondOwnerTestData executed', '');
+  if (plainTokens.length > 0) {
+    Logger.log('=== SECOND OWNER TOKENS (SHOWN ONCE) ===\n' + plainTokens.join('\n'));
+  }
+  return { customers: insCust.length, vehicles: secondVehs.length };
 }
 

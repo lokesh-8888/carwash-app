@@ -123,3 +123,50 @@ Use this editor-only procedure when a customer exercises their right to erasure 
      - Automatically deletes `ERASE_CUSTOMER_ID` and `ERASE_CONFIRM` Script Properties when done, and writes a count-only `eraseCustomer` entry in `Audit`.
    - *(Cleanup tip)* If you temporarily set `ERASE_ALLOW_OPEN_BALANCE = yes`, delete that Script Property manually afterward.
 6. **Confirm to customer:** Reply to the customer confirming personal details and photos have been removed (noting trashed Drive copies clear permanently within ~30 days), while anonymised invoice/payment ledger records keyed only by opaque ID (`<customer_id>`) are retained for tax/accounting compliance (`BR-11` / `S-5`).
+
+---
+
+## 8. Restore Tooling, Integrity Check & Go-Live Gate (`D-51`, `D-55`)
+
+### Integrity Check (`runIntegrityCheck`)
+1. Open the Apps Script editor and run **`runIntegrityCheck()`** (chunks `Washes` into 10,000-row blocks over the last 400 days).
+2. Review the Execution log (`PASS`/`FAIL`, counts, zero PII) and confirm `LAST_INTEGRITY_AT` and `LAST_INTEGRITY_ERRORS` updated in Script Properties.
+
+### Guarded Restore (`verifyBackup`, `applyRestore`, `undoRestore`)
+- **Critical warning:** Any washes, payments, customers, or edits recorded **after** the backup copy was created are **NOT** in the backup and must be recovered/re-entered using the live Sheet's Google Sheets Version History and Drive Trash first.
+- `SALT` and `SIGNING_SECRET` stay in Apps Script `ScriptProperties` (never inside backups), so existing worker/owner PINs and customer `/r/` links keep working after restore.
+1. Set Script Property `RESTORE_SHEET_ID` to the backup Spreadsheet ID and run **`verifyBackup()`** (`Restore.gs`).
+2. Compare logged `rowDiffs` and confirm zero errors (`PASS`).
+3. Set `RESTORE_CONFIRM` = `RESTORE <last-6-chars-of-RESTORE_SHEET_ID>` (or `RESTORE_FORCE=yes` only if overriding a broken check) and run **`applyRestore()`**.
+   - `applyRestore()` saves the previous ID into `PREVIOUS_SHEET_ID`, switches `SHEET_ID`, clears all `SHEET_ID`-hashed caches (`clearAllTableCaches`), writes a `restore` Audit row into the restored Sheet, sets `LAST_RESTORE_AT`, and removes `RESTORE_*` properties.
+4. To revert back to the original live Sheet, set `RESTORE_CONFIRM` = `RESTORE <last-6-of-PREVIOUS_SHEET_ID>` and run **`undoRestore()`**.
+
+### Going-Live Gate (`auditSharing`, `goLiveCheck`)
+1. Set `ADMIN_EMAIL` in Script Properties and run **`auditSharing()`** — must pass for Sheet, `/CarWash` tree, and 300 newest photo samples (`AppsScriptProject` reports `NOT VERIFIED` if Drive blocks inspecting the script file).
+2. Run **`goLiveCheck()`** — must log `READY` (all 14 production checks passing; verify `owner_slug` reminder matches `web/owners.json`).
+
+---
+
+## 9. Multi-Owner Release Updates (`D-56` OPEN) & `owners.json` Limitation
+
+- **`web/owners.json` public visibility (`D-47`):** Lists `{ slug, apiUrl }` publicly for browser lookup. Before onboarding competing owners, split into per-owner files (`/owners/<slug>.json`) so one owner cannot enumerate another owner's slug list.
+- **`D-56` Update distribution across owner copies (mark real outcome after second-owner rehearsal):**
+  - **Outcome A (`[ ] Confirmed`):** Data Strive Labs admin (editor on owner's script) can run `clasp push` and deploy a **New version** of the owner's existing Web App deployment while keeping **"Execute as: Me (Owner)"**.
+  - **Outcome B (`[ ] Confirmed`):** Platform resets or blocks publishing under the owner's identity for an editor, so the owner (or a supervised screen-share) clicks **Deploy > Manage deployments > New version** on each release.
+
+---
+
+## 10. Incident Response Playbooks
+
+### A. Worker phone stolen / lost (`S-14`, `D-24`)
+1. In `/owner/#workers`, tap **Deactivate** on the lost phone's worker immediately (blocks existing session token on the next API call).
+2. Once the worker gets a replacement phone, tap **Reactivate** and **Reset PIN** (`pin_changed_at` permanently invalidates all older tokens for that worker).
+
+### B. Customer `/r/` link leaked (`S-12`, `D-22`)
+1. In `/owner`, open that customer's page (`#customer-<id>`) and tap **Regenerate report link**.
+2. `token_version` increments immediately, invalidating the leaked token (`"Link not valid"`), and sends the new `/r/?t=...&o=<slug>` link on WhatsApp.
+
+### C. Suspected wrong / unauthorized UPI ID (`S-1`)
+1. Open the Google Sheet **`Settings`** tab immediately and check `owner_vpa`, plus **`Audit`** for any recent `owner.changeVpa` or `owner.updateSettings` rows.
+2. In `/owner/#settings`, change `owner_pin` (via Change PIN) **and** restore the correct `owner_vpa` (verifies owner PIN and logs the change), then inspect `Audit` and `device_id` to revoke/investigate any unknown sessions.
+

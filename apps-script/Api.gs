@@ -6,9 +6,11 @@
  */
 
 function dispatchAction(payload) {
-  var action = payload && payload.action ? String(payload.action).trim() : '';
-  if (!action) {
-    throw new AppError_('BAD_REQUEST', 'Missing action.', false);
+  var action;
+  try {
+    action = validateApiAction(payload && payload.action);
+  } catch (err) {
+    rethrowCoreError_(err);
   }
 
   if (!Object.prototype.hasOwnProperty.call(ROLE_PERMISSIONS, action)) {

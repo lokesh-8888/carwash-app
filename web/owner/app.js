@@ -8,10 +8,9 @@
 (function (global) {
     'use strict';
 
-    var SESSION_KEY = 'cw_owner_session';
-    var DEVICE_KEY = 'cw_device_id';
-
     var state = {
+        slug: null,
+        apiUrl: null,
         session: null,
         settings: null,
         duesFilter: 'all',
@@ -41,18 +40,16 @@
     }
 
     function getDeviceId() {
-        var existing = localStorage.getItem(DEVICE_KEY);
+        var existing = global.CarWashStorage.get(state.slug, 'device_id');
         if (existing) return existing;
         var created = newId('dev');
-        localStorage.setItem(DEVICE_KEY, created);
+        global.CarWashStorage.set(state.slug, 'device_id', created);
         return created;
     }
 
     function loadSession() {
         try {
-            var raw = localStorage.getItem(SESSION_KEY);
-            if (!raw) return null;
-            var s = JSON.parse(raw);
+            var s = global.CarWashStorage.getJson(state.slug, 'owner_session');
             return s && s.token ? s : null;
         } catch (e) {
             return null;
@@ -61,12 +58,12 @@
 
     function saveSession(token, deviceId) {
         var obj = { token: token, deviceId: deviceId };
-        localStorage.setItem(SESSION_KEY, JSON.stringify(obj));
+        global.CarWashStorage.setJson(state.slug, 'owner_session', obj);
         state.session = obj;
     }
 
     function clearSession() {
-        localStorage.removeItem(SESSION_KEY);
+        global.CarWashStorage.remove(state.slug, 'owner_session');
         state.session = null;
     }
 
@@ -98,7 +95,7 @@
         if (state.session && state.session.token) {
             body.token = state.session.token;
         }
-        var res = await global.CarWashApi.call(action, body);
+        var res = await global.CarWashApi.call(action, body, state.apiUrl ? { apiUrl: state.apiUrl } : undefined);
         if (!res.ok && res.error && res.error.code === 'UNAUTHENTICATED' && action !== 'login.owner') {
             clearSession();
             showError(plainError(res.error));
@@ -269,8 +266,28 @@
         }
     }
 
-    function init() {
-        global.CarWashConfig.resolveOwnerSlug();
+    async function init() {
+        state.slug = global.CarWashConfig.resolveOwnerSlug();
+        try {
+            state.apiUrl = await global.CarWashConfig.getApiUrl();
+            if (!state.slug) {
+                state.slug = global.CarWashConfig.resolveOwnerSlug();
+            }
+        } catch (cfgErr) {
+            el('side-nav').classList.add('hidden');
+            el('top-bar').classList.add('hidden');
+            el('bottom-nav').classList.add('hidden');
+            el('app-root').innerHTML =
+                '<div class="card" style="max-width:420px;margin:40px auto;">' +
+                '<h1 style="margin:0 0 8px;font-size:20px;">Owner Not Ready</h1>' +
+                '<p style="margin:0;color:var(--muted);">' + esc(cfgErr && cfgErr.message ? cfgErr.message : 'This owner is not set up yet.') + '</p></div>';
+            return;
+        }
+        if (!state.slug) {
+            showError('This owner is not set up yet.');
+            return;
+        }
+        global.CarWashStorage.migrateLegacyKeys(state.slug);
         state.session = loadSession();
 
         el('btn-refresh').addEventListener('click', function () {

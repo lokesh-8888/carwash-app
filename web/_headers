@@ -1,16 +1,25 @@
 /*
+  Strict-Transport-Security: max-age=15552000
   X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
   X-Frame-Options: DENY
-  Referrer-Policy: strict-origin-when-cross-origin
-  Strict-Transport-Security: max-age=31536000; includeSubDomains
 
-/owner/*
-  Cache-Control: no-store, no-cache, must-revalidate
+/worker/*
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy-Report-Only: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'
 
 /worker/sw.js
   Cache-Control: no-cache, must-revalidate
 
 /worker/manifest.webmanifest
+  Cache-Control: no-cache
+
+/owner/*
+  Cache-Control: no-store, no-cache, must-revalidate
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy-Report-Only: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'
+
+/owner/manifest.webmanifest
   Cache-Control: no-cache
 
 /vendor/*
@@ -29,4 +38,5 @@
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'

@@ -294,3 +294,33 @@ curl -I "https://<preview-url>/r/app.js"
    ```
 11. Proceed to Phase 6b (full `S-1..S-17` security audit, live backup-restore drill, and second-owner setup test).
 
+---
+
+## Phase 6b — Security verification, restore rehearsal & multi-owner readiness (`v0.0.7`)
+
+1. Make copies of the TEST Sheets. From `apps-script/` run `npx @google/clasp push`, then update the **existing** Web App deployment to a **New version** (**Deploy > Manage deployments > Edit > Version: New version > Deploy**). In the Apps Script editor, run `setup()` and `runAllTests()` (`ENV` must equal `"test"`; expect Tests 1–35 to pass).
+2. From repo root, run unit tests and all static security checks (fix or justify any baseline hit):
+   ```powershell
+   node --test tests/unit
+   node scripts/check-security-static.js
+   node scripts/check-config.js
+   node scripts/scan-secrets.js
+   node scripts/check-structure.js
+   ```
+3. Run all earlier API suites (`worker`, `owner`, `manage`, `report`, `ops`, `api-tests.js`), then run `node --env-file=.env scripts/api-tests-security.js` (note: allow ~15 min if rotating lockout names repeat).
+4. Push branch `phase-6b` (`git push -u origin phase-6b`); set `PAGES_URL` in `.env` to the preview URL and run `node --env-file=.env scripts/check-headers.js`. In Cloudflare dashboard turn on **Always Use HTTPS**, then run `curl.exe -I "http://<domain>"` and confirm an HTTPS redirect.
+5. **Restore rehearsal (`S-6`):** In TEST Apps Script editor run `runIntegrityCheck()`; set `RESTORE_SHEET_ID` to a backup copy's ID; run `verifyBackup()`; note a working `/r/` customer token and owner login; set `RESTORE_CONFIRM = "RESTORE <last6>"` and run `applyRestore()`; verify the customer link and owner PIN still work and Home totals match the backup; run `undoRestore()` to restore live data. Record time taken.
+6. **Second-owner rehearsal (`CFG-5`, timed, target <= 30 min):** With the second test Google account, follow [`docs/handover/new-owner-setup.md`](handover/new-owner-setup.md) step by step; run `seedSecondOwnerTestData()` (`ENV=test`); put the second `/exec` URL in `web/owners.json`; push; fill `API_URL_2`, `OWNER_PIN_2`, `WORKER_NAME_2`, `WORKER_PIN_2`, `CUSTOMER_TOKEN_2A` in `.env`; run `node --env-file=.env scripts/api-tests-isolation.js`. Record minutes per step, total time, and which script-copy method worked.
+7. **`D-56` test:** From the test admin account (editor on owner 2's script), try `clasp push` and publishing a new Web App version of the existing deployment; record whether **Execute as** remains the owner's, and mark the outcome in `docs/handover/admin-runbook.md`.
+8. Set `ADMIN_EMAIL` in Script Properties with sharing set to exactly owner + admin, run `auditSharing()`; temporarily add a third account and confirm `auditSharing()` logs `FAIL`, then remove it and log both events in `docs/handover/access-log.md`. Run `goLiveCheck()` on the TEST project and confirm `NOT READY` with the expected test failures.
+9. **Device checks on real phone:** open `<preview>/owner/?o=test1` and sign in; open `<preview>/owner/?o=test2` and confirm login screen appears with zero owner 1 data; repeat with `/worker/?o=test1` and `/worker/?o=test2` and confirm offline queue does not cross owners; inspect DevTools console for CSP report-only warnings and compare with [`docs/phase6b-report.md`](phase6b-report.md).
+10. Hand [`docs/legal/dpdp-notice-draft.md`](legal/dpdp-notice-draft.md) and [`docs/handover/day0-checklist.md`](handover/day0-checklist.md) to the person running go-live.
+11. Merge `phase-6b` into `main`, tag **`v0.0.7`**, and push:
+    ```powershell
+    git checkout main
+    git merge --no-ff phase-6b -m "Merge phase-6b (v0.0.7)"
+    git tag -a v0.0.7 -m "Phase 6b: security, restore, multi-owner"
+    git push origin main --tags
+    ```
+
+
