@@ -316,10 +316,14 @@ function runAllTests() {
     ];
     for (var fi = 0; fi < dangerous.length; fi++) {
       var rIdx = fi + 2;
-      applyTextFormatToRange_(fSheet, 'Customers', rIdx, 1);
-      fSheet.getRange(rIdx, 1, 1, cHdr.length).setValues([[
+      var rawRow = [
         'T' + fi, dangerous[fi], '9000000000', dangerous[fi], 'CAR', 350, '2026-12-01', '', 'Y', '', dangerous[fi], 1
-      ]]);
+      ];
+      var safeRow = rawRow.map(function (val, colIdx) {
+        return sanitizeCellForSheet_('Customers', cHdr[colIdx], val);
+      });
+      applyTextFormatToRange_(fSheet, 'Customers', rIdx, 1);
+      fSheet.getRange(rIdx, 1, 1, cHdr.length).setValues([safeRow]);
     }
     SpreadsheetApp.flush();
     formulaOk = true;

@@ -34,7 +34,8 @@ function appendRowsUnlocked_(tabName, rowObjects) {
   var sheet = getSS().getSheetByName(tabName);
   var matrix = rowObjects.map(function (obj) {
     return headers.map(function (h) {
-      return Object.prototype.hasOwnProperty.call(obj, h) && obj[h] !== undefined ? obj[h] : '';
+      var raw = Object.prototype.hasOwnProperty.call(obj, h) && obj[h] !== undefined ? obj[h] : '';
+      return sanitizeCellForSheet_(tabName, h, raw);
     });
   });
   var startRow = Math.max(sheet.getLastRow() + 1, 2);

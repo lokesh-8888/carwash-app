@@ -18,10 +18,17 @@ function readTableFromSpreadsheet_(ss, tabName) {
   var rows = [];
   for (var r = 1; r < values.length; r++) {
     var obj = {};
+    var hasAny = false;
     for (var c = 0; c < sheetHeaders.length; c++) {
-      obj[String(sheetHeaders[c])] = values[r][c];
+      var cellVal = values[r][c];
+      if (cellVal !== '' && cellVal !== null && cellVal !== undefined) {
+        hasAny = true;
+      }
+      obj[String(sheetHeaders[c])] = cellVal;
     }
-    rows.push(obj);
+    if (hasAny) {
+      rows.push(obj);
+    }
   }
   return rows;
 }

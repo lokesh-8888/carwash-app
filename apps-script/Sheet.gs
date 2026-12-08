@@ -86,6 +86,16 @@ function applyTextFormatToSheetColumns_(sheet, tabName) {
   applyTextFormatToRange_(sheet, tabName, 1, sheet.getMaxRows());
 }
 
+/**
+ * Prefix leading formula triggers with "'" for free-text columns so Sheets never evaluates formulas on setValues() (D-49).
+ */
+function sanitizeCellForSheet_(tabName, colName, val) {
+  if (typeof val !== 'string') return val;
+  var cols = FREE_TEXT_COLUMNS[tabName];
+  if (!cols || cols.indexOf(colName) === -1) return val;
+  return isSheetFormulaLike(val) ? "'" + val : val;
+}
+
 function readTable(name, options) {
   var headers = SCHEMA[name];
   if (!headers) {
@@ -194,7 +204,8 @@ function appendRows(name, rowObjects) {
     }
     var matrix = rowObjects.map(function (obj) {
       return headers.map(function (h) {
-        return Object.prototype.hasOwnProperty.call(obj, h) && obj[h] !== undefined ? obj[h] : '';
+        var raw = Object.prototype.hasOwnProperty.call(obj, h) && obj[h] !== undefined ? obj[h] : '';
+        return sanitizeCellForSheet_(name, h, raw);
       });
     });
     var startRow = Math.max(sheet.getLastRow() + 1, 2);
@@ -230,7 +241,7 @@ function updateRowByKey(name, keyCol, keyVal, patchObj) {
         for (var c = 0; c < headers.length; c++) {
           var colName = headers[c];
           if (Object.prototype.hasOwnProperty.call(patchObj, colName)) {
-            updated[c] = patchObj[colName];
+            updated[c] = sanitizeCellForSheet_(name, colName, patchObj[colName]);
           }
         }
         applyTextFormatToRange_(sheet, name, r + 1, 1);
@@ -277,7 +288,7 @@ function updateRow(tabName, keyColumn, keyValue, patchObject) {
               var isSecret = /_hash$/i.test(colName);
               changes[colName] = isSecret ? 'changed' : { old: oldVal, new: newVal };
             }
-            updated[c] = newVal;
+            updated[c] = sanitizeCellForSheet_(tabName, colName, newVal);
           }
         }
         applyTextFormatToRange_(sheet, tabName, r + 1, 1);

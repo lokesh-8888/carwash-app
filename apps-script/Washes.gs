@@ -190,7 +190,8 @@ function workerLogWash(actor, payload) {
       var headers = SCHEMA.Washes;
       var sheet = getSS().getSheetByName('Washes');
       var matrixRow = headers.map(function (h) {
-        return Object.prototype.hasOwnProperty.call(row, h) && row[h] !== undefined ? row[h] : '';
+        var raw = Object.prototype.hasOwnProperty.call(row, h) && row[h] !== undefined ? row[h] : '';
+        return sanitizeCellForSheet_('Washes', h, raw);
       });
       var startRow = Math.max(sheet.getLastRow() + 1, 2);
       applyTextFormatToRange_(sheet, 'Washes', startRow, 1);

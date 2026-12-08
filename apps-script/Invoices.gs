@@ -322,7 +322,7 @@ function ownerUpdateInvoiceAmount(actor, payload) {
       if (String(values[r][refIdx]) === ref) {
         var rowCopy = values[r].slice();
         rowCopy[amtIdx] = newAmount;
-        rowCopy[snapIdx] = JSON.stringify(snap);
+        rowCopy[snapIdx] = sanitizeCellForSheet_('Invoices', 'line_items_json', JSON.stringify(snap));
         applyTextFormatToRange_(sheet, 'Invoices', r + 1, 1);
         sheet.getRange(r + 1, 1, 1, headers.length).setValues([rowCopy]);
         break;
