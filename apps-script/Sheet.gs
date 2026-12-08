@@ -16,12 +16,84 @@ function getSS() {
   return SpreadsheetApp.openById(sheetId);
 }
 
-function tableCacheKey_(name) {
-  return 'table_v1_' + name;
+function getSheetIdHash_(sheetIdOpt) {
+  var sid = String(sheetIdOpt || getScriptProp('SHEET_ID') || '');
+  if (!sid) return 'nosheet';
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, sid, Utilities.Charset.UTF_8);
+  var hex = '';
+  for (var i = 0; i < 4 && i < bytes.length; i++) {
+    var b = bytes[i] < 0 ? bytes[i] + 256 : bytes[i];
+    hex += (b < 16 ? '0' : '') + b.toString(16);
+  }
+  return hex;
+}
+
+function tableCacheKey_(name, sheetIdOpt) {
+  return 'table_v2_' + getSheetIdHash_(sheetIdOpt) + '_' + name;
 }
 
 function clearTableCache(name) {
-  CacheService.getScriptCache().remove(tableCacheKey_(name));
+  var cache = CacheService.getScriptCache();
+  cache.remove(tableCacheKey_(name));
+  cache.remove('table_v1_' + name);
+}
+
+function clearAllTableCaches(extraSheetId) {
+  var cache = CacheService.getScriptCache();
+  var keys = [];
+  for (var i = 0; i < CACHEABLE_TABS.length; i++) {
+    var tab = CACHEABLE_TABS[i];
+    keys.push(tableCacheKey_(tab));
+    keys.push('table_v1_' + tab);
+    if (extraSheetId) {
+      keys.push(tableCacheKey_(tab, extraSheetId));
+    }
+  }
+  if (keys.length > 0) {
+    cache.removeAll(keys);
+  }
+}
+
+/**
+ * Formats free-text columns as plain text ('@') to prevent formula evaluation (D-49).
+ */
+function applyTextFormatToRange_(sheet, tabName, startRow, numRows) {
+  if (!sheet || !FREE_TEXT_COLUMNS || !FREE_TEXT_COLUMNS[tabName]) return;
+  if (startRow < 1 || numRows < 1) return;
+  var headers = SCHEMA[tabName];
+  if (!headers) return;
+  var textCols = FREE_TEXT_COLUMNS[tabName];
+  var colNums = [];
+  for (var i = 0; i < textCols.length; i++) {
+    var idx = headers.indexOf(textCols[i]);
+    if (idx !== -1) colNums.push(idx + 1);
+  }
+  colNums.sort(function (a, b) { return a - b; });
+  var r = 0;
+  while (r < colNums.length) {
+    var startCol = colNums[r];
+    var span = 1;
+    while (r + span < colNums.length && colNums[r + span] === startCol + span) {
+      span++;
+    }
+    sheet.getRange(startRow, startCol, numRows, span).setNumberFormat('@');
+    r += span;
+  }
+}
+
+function applyTextFormatToSheetColumns_(sheet, tabName) {
+  if (!sheet) return;
+  applyTextFormatToRange_(sheet, tabName, 1, sheet.getMaxRows());
+}
+
+/**
+ * Prefix leading formula triggers with "'" for free-text columns so Sheets never evaluates formulas on setValues() (D-49).
+ */
+function sanitizeCellForSheet_(tabName, colName, val) {
+  if (typeof val !== 'string') return val;
+  var cols = FREE_TEXT_COLUMNS[tabName];
+  if (!cols || cols.indexOf(colName) === -1) return val;
+  return isSheetFormulaLike(val) ? "'" + val : val;
 }
 
 function readTable(name, options) {
@@ -76,6 +148,34 @@ function readTable(name, options) {
   return rows;
 }
 
+function readWashesSince(sinceIso, marginMs) {
+  var sheet = getSS().getSheetByName('Washes');
+  if (!sheet) return [];
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+
+  var headers = SCHEMA.Washes;
+  var washedAtColIdx = headers.indexOf('washed_at') + 1;
+  var colMatrix = sheet.getRange(2, washedAtColIdx, lastRow - 1, 1).getValues();
+  var washedAtCol = colMatrix.map(function (r) { return r[0]; });
+
+  var margin = typeof marginMs === 'number' ? marginMs : DEFAULT_WINDOW_MARGIN_MS;
+  var win = findWindowStartRow(washedAtCol, sinceIso, margin);
+  if (win.rowCount <= 0) return [];
+
+  var matrix = sheet.getRange(win.sheetRow, 1, win.rowCount, headers.length).getValues();
+  var rows = [];
+  for (var r = 0; r < matrix.length; r++) {
+    var obj = {};
+    for (var c = 0; c < headers.length; c++) {
+      obj[headers[c]] = matrix[r][c];
+    }
+    obj.washed_at = normalizeWashTimestamp_(obj.washed_at);
+    rows.push(obj);
+  }
+  return rows;
+}
+
 function withScriptLock_(fn) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(LOCK_WAIT_MS)) {
@@ -104,10 +204,12 @@ function appendRows(name, rowObjects) {
     }
     var matrix = rowObjects.map(function (obj) {
       return headers.map(function (h) {
-        return Object.prototype.hasOwnProperty.call(obj, h) && obj[h] !== undefined ? obj[h] : '';
+        var raw = Object.prototype.hasOwnProperty.call(obj, h) && obj[h] !== undefined ? obj[h] : '';
+        return sanitizeCellForSheet_(name, h, raw);
       });
     });
     var startRow = Math.max(sheet.getLastRow() + 1, 2);
+    applyTextFormatToRange_(sheet, name, startRow, matrix.length);
     sheet.getRange(startRow, 1, matrix.length, headers.length).setValues(matrix);
     clearTableCache(name);
     return matrix.length;
@@ -139,9 +241,10 @@ function updateRowByKey(name, keyCol, keyVal, patchObj) {
         for (var c = 0; c < headers.length; c++) {
           var colName = headers[c];
           if (Object.prototype.hasOwnProperty.call(patchObj, colName)) {
-            updated[c] = patchObj[colName];
+            updated[c] = sanitizeCellForSheet_(name, colName, patchObj[colName]);
           }
         }
+        applyTextFormatToRange_(sheet, name, r + 1, 1);
         sheet.getRange(r + 1, 1, 1, headers.length).setValues([updated]);
         clearTableCache(name);
         return true;
@@ -185,9 +288,10 @@ function updateRow(tabName, keyColumn, keyValue, patchObject) {
               var isSecret = /_hash$/i.test(colName);
               changes[colName] = isSecret ? 'changed' : { old: oldVal, new: newVal };
             }
-            updated[c] = newVal;
+            updated[c] = sanitizeCellForSheet_(tabName, colName, newVal);
           }
         }
+        applyTextFormatToRange_(sheet, tabName, r + 1, 1);
         sheet.getRange(r + 1, 1, 1, headers.length).setValues([updated]);
         clearTableCache(tabName);
         var rowObj = {};

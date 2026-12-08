@@ -277,6 +277,15 @@ function authenticateRequest(payload, allowedRoles) {
         throw new AppError_('UNAUTHENTICATED', 'Worker PIN was reset. Please sign in again.', false);
       }
     }
+  } else if (claims.role === 'owner') {
+    var ownerPinChangedAt = String(getScriptProp('OWNER_PIN_CHANGED_AT') || '').trim();
+    if (ownerPinChangedAt) {
+      var ownerChangedMs = Date.parse(ownerPinChangedAt);
+      var ownerIssuedMs = Number(claims.exp) - TOKEN_TTL_MS;
+      if (isFinite(ownerChangedMs) && ownerIssuedMs < ownerChangedMs) {
+        throw new AppError_('UNAUTHENTICATED', 'Owner PIN was changed. Please sign in again.', false);
+      }
+    }
   }
 
   return {
@@ -292,6 +301,9 @@ function ownerChangePin(actor, payload) {
   if (!/^\d{6}$/.test(newPin)) {
     throw new AppError_('BAD_REQUEST', 'New PIN must be 6 digits.', false);
   }
+  if (isWeakPin(newPin)) {
+    throw new AppError_('BAD_REQUEST', 'New PIN is too weak. Choose a less predictable 6-digit PIN.', false);
+  }
   var secrets = requireSecrets_();
   var settingsRows = readTable('Settings', { useCache: false });
   if (!settingsRows.length) {
@@ -305,6 +317,7 @@ function ownerChangePin(actor, payload) {
 
   var newHash = hashSecret(secrets.salt, 'owner', newPin);
   updateRowByKey('Settings', 'owner_slug', settings.owner_slug, { owner_pin_hash: newHash });
+  setScriptProp('OWNER_PIN_CHANGED_AT', nowIsoString());
   logAudit(actor.role, actor.id, 'owner.changePin', 'OWNER', 'Owner PIN changed', actor.deviceId);
   return { changed: true };
 }

@@ -34,7 +34,7 @@ function workerListToday(actor, payload) {
   var dayIstStr = (payload && payload.day === 'yesterday') ? yesterdayIst(nowMs) : istDay(nowMs);
   var vehicles = readTable('Vehicles');
   var customers = readTable('Customers');
-  var washes = readWashesNormalized_();
+  var washes = readWashesSince(dayIstStr + 'T00:00:00+05:30', DEFAULT_WINDOW_MARGIN_MS);
 
   var built = buildTodayList({
     vehicles: vehicles,
@@ -54,7 +54,7 @@ function workerListToday(actor, payload) {
 
 function workerMyCount(actor) {
   var dayIstStr = istDay(Date.now());
-  var washes = readWashesNormalized_();
+  var washes = readWashesSince(dayIstStr + 'T00:00:00+05:30', DEFAULT_WINDOW_MARGIN_MS);
   return {
     day: dayIstStr,
     my_count: countWorkerWashesForDay_(washes, actor.id, dayIstStr)
@@ -97,8 +97,18 @@ function workerLogWash(actor, payload) {
     now: nowMs
   });
 
-  // Pre-upload duplicate check (outside lock)
-  var preWashes = readWashesNormalized_();
+  // Pre-upload duplicate check (outside lock; CacheService + 14-day window per D-41)
+  var cachedPre = getIdempCached_('logWash', valid.washId);
+  if (cachedPre) {
+    return {
+      wash_id: String(cachedPre.wash_id),
+      washed_at: cachedPre.washed_at,
+      duplicate: true,
+      my_count: Number(cachedPre.my_count || 0)
+    };
+  }
+  var dedupSinceIso = addDaysYmd_(istDay(nowMs), -14) + 'T00:00:00+05:30';
+  var preWashes = readWashesSince(dedupSinceIso, DEFAULT_WINDOW_MARGIN_MS);
   var preDup = decideDuplicate({
     existingWashes: preWashes,
     washId: valid.washId,
@@ -123,10 +133,22 @@ function workerLogWash(actor, payload) {
   var folderMonth = resolved.dayIst.slice(0, 7);
   var uploaded = uploadPrivateJpegPhoto(valid.photoBase64, valid.washId + '.jpg', folderMonth);
 
+  var trashUploadedAfter = false;
   var finalResult;
   try {
     finalResult = withScriptLock_(function () {
-      var lockedWashes = readWashesNormalized_();
+      var cachedLocked = getIdempCached_('logWash', valid.washId);
+      if (cachedLocked) {
+        trashUploadedAfter = true;
+        return {
+          wash_id: String(cachedLocked.wash_id),
+          washed_at: cachedLocked.washed_at,
+          duplicate: true,
+          my_count: Number(cachedLocked.my_count || 0)
+        };
+      }
+
+      var lockedWashes = readWashesSince(dedupSinceIso, DEFAULT_WINDOW_MARGIN_MS);
       var dup2 = decideDuplicate({
         existingWashes: lockedWashes,
         washId: valid.washId,
@@ -136,16 +158,21 @@ function workerLogWash(actor, payload) {
       });
 
       if (dup2.decision === 'DUPLICATE_ID') {
-        trashDriveFile_(uploaded.fileId);
+        trashUploadedAfter = true;
+        var dupCount = countWorkerWashesForDay_(lockedWashes, actor.id, resolved.dayIst);
+        putIdempCached_('logWash', valid.washId, {
+          wash_id: String(dup2.existing.wash_id),
+          washed_at: dup2.existing.washed_at,
+          my_count: dupCount
+        });
         return {
           wash_id: String(dup2.existing.wash_id),
           washed_at: dup2.existing.washed_at,
           duplicate: true,
-          my_count: countWorkerWashesForDay_(lockedWashes, actor.id, resolved.dayIst)
+          my_count: dupCount
         };
       }
       if (dup2.decision === 'ALREADY_WASHED') {
-        trashDriveFile_(uploaded.fileId);
         throw new AppError_('ALREADY_WASHED', 'Already washed at ' + dup2.existingWashedAt, false);
       }
 
@@ -163,18 +190,31 @@ function workerLogWash(actor, payload) {
       var headers = SCHEMA.Washes;
       var sheet = getSS().getSheetByName('Washes');
       var matrixRow = headers.map(function (h) {
-        return Object.prototype.hasOwnProperty.call(row, h) && row[h] !== undefined ? row[h] : '';
+        var raw = Object.prototype.hasOwnProperty.call(row, h) && row[h] !== undefined ? row[h] : '';
+        return sanitizeCellForSheet_('Washes', h, raw);
       });
       var startRow = Math.max(sheet.getLastRow() + 1, 2);
+      applyTextFormatToRange_(sheet, 'Washes', startRow, 1);
       sheet.getRange(startRow, 1, 1, headers.length).setValues([matrixRow]);
+      SpreadsheetApp.flush();
+
+      var newCount = countWorkerWashesForDay_(lockedWashes, actor.id, resolved.dayIst) + 1;
+      putIdempCached_('logWash', valid.washId, {
+        wash_id: row.wash_id,
+        washed_at: row.washed_at,
+        my_count: newCount
+      });
 
       return {
         wash_id: row.wash_id,
         washed_at: row.washed_at,
         duplicate: false,
-        my_count: countWorkerWashesForDay_(lockedWashes, actor.id, resolved.dayIst) + 1
+        my_count: newCount
       };
     });
+    if (trashUploadedAfter) {
+      trashDriveFile_(uploaded.fileId);
+    }
   } catch (err) {
     trashDriveFile_(uploaded.fileId);
     if (err && err.code) {

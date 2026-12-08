@@ -68,6 +68,10 @@ function runInvoicesForMonth(actor, monthOpt) {
   var plans = readTable('Plans', { useCache: false });
   var settingsRows = readTable('Settings', { useCache: false });
   var settings = settingsRows[0] || { invoice_prefix: 'CW' };
+  var firstBilling = settings.first_billing_month ? normalizeMonth_(settings.first_billing_month) : '';
+  if (isMonthBeforeFirstBilling(month, firstBilling)) {
+    throw new AppError_('BAD_REQUEST', 'Billing starts from ' + firstBilling + '.', false);
+  }
   var existingInvoices = readTable('Invoices', { useCache: false }).map(function (inv) {
     return Object.assign({}, inv, {
       month: normalizeMonth_(inv.month),
@@ -318,7 +322,8 @@ function ownerUpdateInvoiceAmount(actor, payload) {
       if (String(values[r][refIdx]) === ref) {
         var rowCopy = values[r].slice();
         rowCopy[amtIdx] = newAmount;
-        rowCopy[snapIdx] = JSON.stringify(snap);
+        rowCopy[snapIdx] = sanitizeCellForSheet_('Invoices', 'line_items_json', JSON.stringify(snap));
+        applyTextFormatToRange_(sheet, 'Invoices', r + 1, 1);
         sheet.getRange(r + 1, 1, 1, headers.length).setValues([rowCopy]);
         break;
       }

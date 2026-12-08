@@ -1,24 +1,41 @@
 /**
  * File: web/worker/queue.js
- * Purpose: IndexedDB offline wash queue (W-5, N-5)
- * Owning phase: Phase 3 (v0.0.4)
- * Rule: Never delete a queue item until the server confirms it. Warn if IndexedDB is unavailable.
+ * Purpose: Slug-namespaced IndexedDB offline wash queue (W-5, N-5, D-47)
+ * Owning phase: Phase 3 / Phase 6b (v0.0.7)
+ * Rule: Never delete a queue item until the server confirms it; database name always includes owner slug.
  */
 
 (function (global) {
-  'use strict';
+    'use strict';
 
-  var DB_NAME = 'cw_worker_db';
   var DB_VERSION = 1;
   var STORE_NAME = 'wash_queue';
 
-  function openDb() {
+  function resolveDbName(slugOpt) {
+    var slug = slugOpt;
+    if (!slug && global.CarWashConfig && typeof global.CarWashConfig.resolveOwnerSlug === 'function') {
+      slug = global.CarWashConfig.resolveOwnerSlug();
+    }
+    if (!global.CarWashStorage || !global.CarWashStorage.isValidSlug(slug)) {
+      throw new Error('Valid owner slug is required for WorkerQueue.');
+    }
+    return global.CarWashStorage.workerDbName(slug);
+  }
+
+  function openDb(slugOpt) {
     return new Promise(function (resolve, reject) {
       if (!global.indexedDB) {
         reject(new Error('INDEXEDDB_UNAVAILABLE'));
         return;
       }
-      var req = global.indexedDB.open(DB_NAME, DB_VERSION);
+      var dbName;
+      try {
+        dbName = resolveDbName(slugOpt);
+      } catch (err) {
+        reject(err);
+        return;
+      }
+      var req = global.indexedDB.open(dbName, DB_VERSION);
       req.onupgradeneeded = function (e) {
         var db = e.target.result;
         if (!db.objectStoreNames.contains(STORE_NAME)) {
@@ -34,8 +51,8 @@
     });
   }
 
-  async function withStore(mode, fn) {
-    var db = await openDb();
+  async function withStore(mode, fn, slugOpt) {
+    var db = await openDb(slugOpt);
     return new Promise(function (resolve, reject) {
       var tx = db.transaction(STORE_NAME, mode);
       var store = tx.objectStore(STORE_NAME);
@@ -51,39 +68,38 @@
     });
   }
 
-  async function add(item) {
+  async function add(item, slugOpt) {
     return withStore('readwrite', function (store) {
       return store.put(item);
-    });
+    }, slugOpt);
   }
 
-  async function update(item) {
+  async function update(item, slugOpt) {
     return withStore('readwrite', function (store) {
       return store.put(item);
-    });
+    }, slugOpt);
   }
 
-  async function remove(washId) {
+  async function remove(washId, slugOpt) {
     return withStore('readwrite', function (store) {
       return store.delete(washId);
-    });
+    }, slugOpt);
   }
 
-  async function getAll() {
+  async function getAll(slugOpt) {
     var items = await withStore('readonly', function (store) {
       return store.getAll();
-    });
+    }, slugOpt);
     return (items || []).slice().sort(function (a, b) {
       return String(a.capturedAt || '').localeCompare(String(b.capturedAt || ''));
     });
   }
 
-  global.WorkerQueue = {
-    openDb: openDb,
-    add: add,
-    update: update,
-    remove: remove,
-    getAll: getAll
-  };
+    global.WorkerQueue = {
+        openDb: openDb,
+        add: add,
+        update: update,
+        remove: remove,
+        getAll: getAll
+    };
 })(typeof window !== 'undefined' ? window : globalThis);
-

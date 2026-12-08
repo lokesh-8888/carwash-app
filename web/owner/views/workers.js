@@ -32,20 +32,20 @@
             btn.disabled = true;
             btn.textContent = 'Creating...';
 
-      var res = await app.api('owner.createWorker', {
-        requestId: app.newId('wrk'),
-        fields: {
-          name: f.name.value.trim(),
-          phone: f.phone.value.trim(),
-          pin: f.pin.value.trim()
-        }
-      });
-      if (!res.ok) {
-        btn.disabled = false;
-        btn.textContent = 'Create Worker';
-        errEl.textContent = app.plainError(res.error);
-        return;
-      }
+            var res = await app.api('owner.createWorker', {
+                requestId: app.newId('wrk'),
+                fields: {
+                    name: f.name.value.trim(),
+                    phone: f.phone.value.trim(),
+                    pin: f.pin.value.trim()
+                }
+            });
+            if (!res.ok) {
+                btn.disabled = false;
+                btn.textContent = 'Create Worker';
+                errEl.textContent = app.plainError(res.error);
+                return;
+            }
 
             if (res.data.pin) {
                 app.openModal(
@@ -131,7 +131,14 @@
         var workers = wRes.data.workers || [];
         var counts = (cRes.ok && cRes.data) ? cRes.data : { from: '', to: '', rows: [] };
         var countByWorker = {};
-        (counts.rows || []).forEach(function (r) { countByWorker[r.worker_id] = r; });
+        (counts.rows || []).forEach(function (r) {
+            if (!countByWorker[r.worker_id]) {
+                countByWorker[r.worker_id] = { total: 0, by_day: {} };
+            }
+            var dayTotal = Number(r.app_count || 0) + Number(r.late_count || 0);
+            countByWorker[r.worker_id].total += dayTotal;
+            countByWorker[r.worker_id].by_day[r.day] = (countByWorker[r.worker_id].by_day[r.day] || 0) + dayTotal;
+        });
 
         var rowsHtml = workers.map(function (w) {
             var stat = countByWorker[w.worker_id] || { total: 0, by_day: {} };

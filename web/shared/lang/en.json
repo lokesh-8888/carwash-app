@@ -106,7 +106,7 @@
   "r.paid_on": "Paid on {date}",
   "r.pending_amt": "{amount} pending",
   "r.privacy_banner_title": "Your privacy",
-  "r.privacy_short": "{business} collects your name, phone number, address, vehicle number, and daily wash photos only to provide your car wash service and monthly billing. Wash photos are automatically deleted after {days} days. {business} ({owner}) is responsible for your data, and Data Strive Labs handles it on their behalf.",
+  "r.privacy_short": "{business} collects your name, phone number, address, vehicle number, and daily wash photos only to provide your car wash service and monthly billing. Wash photos are removed from the app within {days} days and fully deleted from storage within 30 days after that. {business} ({owner}) is responsible for your data, and Data Strive Labs handles it on their behalf.",
   "r.privacy_ok": "OK, understood",
   "r.privacy_link": "Privacy notice",
   "r.privacy_modal_title": "Privacy Notice",

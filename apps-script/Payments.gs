@@ -49,9 +49,11 @@ function ownerRecordPayment(actor, payload) {
     var headers = SCHEMA.Payments;
     var sheet = getSS().getSheetByName('Payments');
     var matrixRow = headers.map(function (h) {
-      return Object.prototype.hasOwnProperty.call(row, h) && row[h] !== undefined ? row[h] : '';
+      var raw = Object.prototype.hasOwnProperty.call(row, h) && row[h] !== undefined ? row[h] : '';
+      return sanitizeCellForSheet_('Payments', h, raw);
     });
     var startRow = Math.max(sheet.getLastRow() + 1, 2);
+    applyTextFormatToRange_(sheet, 'Payments', startRow, 1);
     sheet.getRange(startRow, 1, 1, headers.length).setValues([matrixRow]);
 
     return { duplicate: false, payment: row, customerId: row.customer_id };
@@ -114,9 +116,11 @@ function ownerReversePayment(actor, payload) {
     var headers = SCHEMA.Payments;
     var sheet = getSS().getSheetByName('Payments');
     var matrixRow = headers.map(function (h) {
-      return Object.prototype.hasOwnProperty.call(revRow, h) && revRow[h] !== undefined ? revRow[h] : '';
+      var raw = Object.prototype.hasOwnProperty.call(revRow, h) && revRow[h] !== undefined ? revRow[h] : '';
+      return sanitizeCellForSheet_('Payments', h, raw);
     });
     var startRow = Math.max(sheet.getLastRow() + 1, 2);
+    applyTextFormatToRange_(sheet, 'Payments', startRow, 1);
     sheet.getRange(startRow, 1, 1, headers.length).setValues([matrixRow]);
 
     return revRow;

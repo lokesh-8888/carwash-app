@@ -6,9 +6,11 @@
  */
 
 function dispatchAction(payload) {
-  var action = payload && payload.action ? String(payload.action).trim() : '';
-  if (!action) {
-    throw new AppError_('BAD_REQUEST', 'Missing action.', false);
+  var action;
+  try {
+    action = validateApiAction(payload && payload.action);
+  } catch (err) {
+    rethrowCoreError_(err);
   }
 
   if (!Object.prototype.hasOwnProperty.call(ROLE_PERMISSIONS, action)) {
@@ -137,6 +139,16 @@ function dispatchAction(payload) {
       return ownerCustomerNotes(payload);
     case 'owner.exportMonth':
       return ownerExportMonth(payload);
+    case 'owner.importDryRun':
+      return ownerImportDryRun(actor, payload);
+    case 'owner.importCommit':
+      return ownerImportCommit(actor, payload);
+    case 'owner.getWelcomeQueue':
+      return ownerGetWelcomeQueue();
+    case 'owner.buildWelcome':
+      return ownerBuildWelcome(actor, payload);
+    case 'owner.logWelcome':
+      return ownerLogWelcome(actor, payload);
     default:
       throw new AppError_('NOT_ALLOWED', 'Not allowed.', false);
   }

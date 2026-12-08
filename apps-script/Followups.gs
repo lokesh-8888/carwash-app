@@ -267,3 +267,129 @@ function ownerLogReminder(actor, payload) {
     return { duplicate: false, followup: row };
   });
 }
+
+function ownerGetWelcomeQueue() {
+  var customers = readTable('Customers', { useCache: false });
+  var settings = readTable('Settings', { useCache: false })[0] || {};
+  var cc = String(settings.default_country_code || '91');
+  var followups = readFollowupsNormalized_();
+
+  var welcomeByCust = {};
+  for (var i = 0; i < followups.length; i++) {
+    if (followups[i].kind === 'welcome') {
+      welcomeByCust[String(followups[i].customer_id)] = followups[i];
+    }
+  }
+
+  var toSend = [];
+  var sent = [];
+  var noPhone = [];
+  for (var c = 0; c < customers.length; c++) {
+    var cust = customers[c];
+    if (String(cust.active) !== 'Y') continue;
+    var cid = String(cust.customer_id);
+    var phone = String(cust.phone || '').trim();
+    var hasPhone = Boolean(phone);
+    var wel = welcomeByCust[cid] || null;
+    var item = {
+      customer_id: cid,
+      name: String(cust.name || ''),
+      flat_or_address: String(cust.flat_or_address || ''),
+      phone: phone,
+      has_phone: hasPhone,
+      welcomed_at: wel ? wel.created_at : ''
+    };
+    if (wel) {
+      sent.push(item);
+    } else if (hasPhone) {
+      toSend.push(item);
+    } else {
+      noPhone.push(item);
+    }
+  }
+
+  return {
+    to_send: toSend,
+    sent: sent,
+    no_phone: noPhone,
+    default_country_code: cc,
+    as_of: nowIstString()
+  };
+}
+
+function ownerBuildWelcome(actor, payload) {
+  var customerId = String((payload && payload.customerId) || '').trim();
+  if (!customerId) throw new AppError_('BAD_REQUEST', 'customerId is required.', false);
+
+  var customers = readTable('Customers', { useCache: false });
+  var cust = customers.find(function (c) { return String(c.customer_id) === customerId; });
+  if (!cust) throw new AppError_('NOT_FOUND', 'Customer not found.', false);
+
+  var settings = readTable('Settings', { useCache: false })[0] || {};
+  var linkInfo = ownerGetReportLink(actor, { customerId: customerId });
+  var token = linkInfo.matches ? linkInfo.token : '';
+  var slug = String((payload && payload.slug) || settings.owner_slug || '').trim();
+  var origin = String((payload && payload.origin) || '').replace(/\/+$/, '');
+  var clientLink = '';
+  if (token) {
+    if (payload && payload.reportUrlBase) {
+      clientLink = String(payload.reportUrlBase).replace('{token}', token);
+    } else {
+      var qs = 't=' + encodeURIComponent(token) + (slug ? '&o=' + encodeURIComponent(slug) : '');
+      clientLink = (origin || '') + '/r/?' + qs;
+    }
+  }
+
+  var message;
+  try {
+    message = buildWelcomeMessage({
+      template: settings.welcome_template || DEFAULT_WELCOME_TEMPLATE,
+      fields: {
+        name: cust.name || '',
+        business: settings.business_name || '',
+        owner_name: settings.owner_name || settings.business_name || 'the owner',
+        link: clientLink
+      }
+    });
+  } catch (err) {
+    rethrowCoreError_(err);
+  }
+
+  return {
+    customerId: customerId,
+    name: String(cust.name || ''),
+    phone: String(cust.phone || ''),
+    default_country_code: String(settings.default_country_code || '91'),
+    hasReportLink: Boolean(token),
+    token: token,
+    needs_regenerate: Boolean(linkInfo.needs_regenerate),
+    message: message
+  };
+}
+
+function ownerLogWelcome(actor, payload) {
+  var customerId = String((payload && payload.customerId) || '').trim();
+  if (!customerId) throw new AppError_('BAD_REQUEST', 'customerId is required.', false);
+
+  return withScriptLock_(function () {
+    var existing = readFollowupsNormalized_();
+    for (var i = 0; i < existing.length; i++) {
+      if (String(existing[i].customer_id) === customerId && existing[i].kind === 'welcome') {
+        return { duplicate: true, followup: existing[i] };
+      }
+    }
+
+    var row = {
+      followup_id: generateId('WEL'),
+      customer_id: customerId,
+      kind: 'welcome',
+      note: 'Welcome link tapped',
+      invoice_ref: '',
+      next_followup_date: '',
+      created_at: nowIsoString(),
+      created_by: actor.id
+    };
+    appendRowsUnlocked_('Followups', [row]);
+    return { duplicate: false, followup: row };
+  });
+}

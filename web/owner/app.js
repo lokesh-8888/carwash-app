@@ -8,10 +8,9 @@
 (function (global) {
     'use strict';
 
-    var SESSION_KEY = 'cw_owner_session';
-    var DEVICE_KEY = 'cw_device_id';
-
     var state = {
+        slug: null,
+        apiUrl: null,
         session: null,
         settings: null,
         duesFilter: 'all',
@@ -41,18 +40,16 @@
     }
 
     function getDeviceId() {
-        var existing = localStorage.getItem(DEVICE_KEY);
+        var existing = global.CarWashStorage.get(state.slug, 'device_id');
         if (existing) return existing;
         var created = newId('dev');
-        localStorage.setItem(DEVICE_KEY, created);
+        global.CarWashStorage.set(state.slug, 'device_id', created);
         return created;
     }
 
     function loadSession() {
         try {
-            var raw = localStorage.getItem(SESSION_KEY);
-            if (!raw) return null;
-            var s = JSON.parse(raw);
+            var s = global.CarWashStorage.getJson(state.slug, 'owner_session');
             return s && s.token ? s : null;
         } catch (e) {
             return null;
@@ -61,12 +58,12 @@
 
     function saveSession(token, deviceId) {
         var obj = { token: token, deviceId: deviceId };
-        localStorage.setItem(SESSION_KEY, JSON.stringify(obj));
+        global.CarWashStorage.setJson(state.slug, 'owner_session', obj);
         state.session = obj;
     }
 
     function clearSession() {
-        localStorage.removeItem(SESSION_KEY);
+        global.CarWashStorage.remove(state.slug, 'owner_session');
         state.session = null;
     }
 
@@ -98,7 +95,7 @@
         if (state.session && state.session.token) {
             body.token = state.session.token;
         }
-        var res = await global.CarWashApi.call(action, body);
+        var res = await global.CarWashApi.call(action, body, state.apiUrl ? { apiUrl: state.apiUrl } : undefined);
         if (!res.ok && res.error && res.error.code === 'UNAUTHENTICATED' && action !== 'login.owner') {
             clearSession();
             showError(plainError(res.error));
@@ -200,20 +197,29 @@
         state.lastRefreshFn = null;
     }
 
-  function renderMoreMenu() {
-    el('app-root').innerHTML =
-      '<div class="card">' +
-      '<h2 class="section-title" style="margin:0 0 12px;">More</h2>' +
-      '<div class="more-grid">' +
-      '<a href="#reminders" class="more-tile">Reminders</a>' +
-      '<a href="#followups" class="more-tile">Follow-ups</a>' +
-      '<a href="#plans" class="more-tile">Plans</a>' +
-      '<a href="#workers" class="more-tile">Workers</a>' +
-      '<a href="#export" class="more-tile">Export CSV</a>' +
-      '<a href="#settings" class="more-tile">Settings</a>' +
-      '</div></div>';
-    state.lastRefreshFn = null;
-  }
+    function renderMoreMenu() {
+        el('app-root').innerHTML =
+            '<div class="card">' +
+            '<h2 class="section-title" style="margin:0 0 12px;">More</h2>' +
+            '<div class="more-grid">' +
+            '<a href="#reminders" class="more-tile">Reminders</a>' +
+            '<a href="#followups" class="more-tile">Follow-ups</a>' +
+            '<a href="#plans" class="more-tile">Plans</a>' +
+            '<a href="#workers" class="more-tile">Workers</a>' +
+            '<a href="#import" class="more-tile">Import customers</a>' +
+            '<a href="#welcome" class="more-tile">Welcome links</a>' +
+            '<a href="#export" class="more-tile">Export CSV</a>' +
+            '<a href="#settings" class="more-tile">Settings</a>' +
+            '</div></div>';
+        state.lastRefreshFn = null;
+    }
+
+    function renderRoute() {
+        clearError();
+        if (!state.session) {
+            renderLogin();
+            return;
+        }
 
         el('side-nav').classList.remove('hidden');
         el('top-bar').classList.remove('hidden');
@@ -228,86 +234,100 @@
             return;
         }
 
-        updateNavHighlight(hash);
+        updateNavHighlight(hash === 'welcome' ? 'import' : hash);
         if (hash === 'home' || hash === '') {
             global.OwnerHomeView.render();
         } else if (hash === 'dues') {
             global.OwnerDuesView.render();
         } else if (hash === 'invoices') {
             global.OwnerInvoicesView.render();
-        } else if (['customers', 'plans', 'reminders', 'followups', 'workers', 'settings', 'export'].indexOf(hash) !== -1) {
-            renderComingSoon(hash.charAt(0).toUpperCase() + hash.slice(1));
+        } else if (hash === 'customers') {
+            global.OwnerCustomersView.render();
+        } else if (hash === 'plans') {
+            global.OwnerPlansView.render();
+        } else if (hash === 'reminders') {
+            global.OwnerRemindersView.render();
+        } else if (hash === 'followups') {
+            global.OwnerFollowupsView.render();
+        } else if (hash === 'workers') {
+            global.OwnerWorkersView.render();
+        } else if (hash === 'settings') {
+            global.OwnerSettingsView.render();
+        } else if (hash === 'export') {
+            global.OwnerExportView.render();
+        } else if (hash === 'import') {
+            global.OwnerImportView.render('import');
+        } else if (hash === 'welcome') {
+            global.OwnerImportView.render('welcome');
+        } else if (hash === 'more') {
+            renderMoreMenu();
         } else {
             global.OwnerHomeView.render();
         }
     }
 
-    updateNavHighlight(hash);
-    if (hash === 'home' || hash === '') {
-      global.OwnerHomeView.render();
-    } else if (hash === 'dues') {
-      global.OwnerDuesView.render();
-    } else if (hash === 'invoices') {
-      global.OwnerInvoicesView.render();
-    } else if (hash === 'customers') {
-      global.OwnerCustomersView.render();
-    } else if (hash === 'plans') {
-      global.OwnerPlansView.render();
-    } else if (hash === 'reminders') {
-      global.OwnerRemindersView.render();
-    } else if (hash === 'followups') {
-      global.OwnerFollowupsView.render();
-    } else if (hash === 'workers') {
-      global.OwnerWorkersView.render();
-    } else if (hash === 'settings') {
-      global.OwnerSettingsView.render();
-    } else if (hash === 'export') {
-      global.OwnerExportView.render();
-    } else if (hash === 'more') {
-      renderMoreMenu();
-    } else {
-      global.OwnerHomeView.render();
-    }
-  }
+    async function init() {
+        state.slug = global.CarWashConfig.resolveOwnerSlug();
+        try {
+            state.apiUrl = await global.CarWashConfig.getApiUrl();
+            if (!state.slug) {
+                state.slug = global.CarWashConfig.resolveOwnerSlug();
+            }
+        } catch (cfgErr) {
+            el('side-nav').classList.add('hidden');
+            el('top-bar').classList.add('hidden');
+            el('bottom-nav').classList.add('hidden');
+            el('app-root').innerHTML =
+                '<div class="card" style="max-width:420px;margin:40px auto;">' +
+                '<h1 style="margin:0 0 8px;font-size:20px;">Owner Not Ready</h1>' +
+                '<p style="margin:0;color:var(--muted);">' + esc(cfgErr && cfgErr.message ? cfgErr.message : 'This owner is not set up yet.') + '</p></div>';
+            return;
+        }
+        if (!state.slug) {
+            showError('This owner is not set up yet.');
+            return;
+        }
+        global.CarWashStorage.migrateLegacyKeys(state.slug);
+        state.session = loadSession();
 
         el('btn-refresh').addEventListener('click', function () {
             if (state.lastRefreshFn) state.lastRefreshFn();
         });
-        function doLogout() {
-            clearSession();
-            state.settings = null;
-            clearError();
-            renderRoute();
-        }
-        el('btn-logout-side').addEventListener('click', doLogout);
-        el('btn-logout-top').addEventListener('click', doLogout);
+function doLogout() {
+    clearSession();
+    state.settings = null;
+    clearError();
+    renderRoute();
+}
+el('btn-logout-side').addEventListener('click', doLogout);
+el('btn-logout-top').addEventListener('click', doLogout);
 
-        el('modal-backdrop').addEventListener('click', function (e) {
-            if (e.target === el('modal-backdrop')) closeModal();
-        });
+el('modal-backdrop').addEventListener('click', function (e) {
+    if (e.target === el('modal-backdrop')) closeModal();
+});
 
-        global.addEventListener('hashchange', renderRoute);
-        renderRoute();
+global.addEventListener('hashchange', renderRoute);
+renderRoute();
     }
 
-    global.OwnerApp = {
-        state: state,
-        el: el,
-        esc: esc,
-        newId: newId,
-        api: api,
-        plainError: plainError,
-        showError: showError,
-        clearError: clearError,
-        setLastUpdated: setLastUpdated,
-        openModal: openModal,
-        closeModal: closeModal,
-        requestWakeLock: requestWakeLock,
-        ensureSettings: ensureSettings,
-        setRefreshFn: function (fn) { state.lastRefreshFn = fn; },
-        navigate: function (h) { window.location.hash = h; }
-    };
+global.OwnerApp = {
+    state: state,
+    el: el,
+    esc: esc,
+    newId: newId,
+    api: api,
+    plainError: plainError,
+    showError: showError,
+    clearError: clearError,
+    setLastUpdated: setLastUpdated,
+    openModal: openModal,
+    closeModal: closeModal,
+    requestWakeLock: requestWakeLock,
+    ensureSettings: ensureSettings,
+    setRefreshFn: function (fn) { state.lastRefreshFn = fn; },
+    navigate: function (h) { window.location.hash = h; }
+};
 
-    init();
-})(window);
+init();
+}) (window);
 

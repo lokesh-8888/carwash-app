@@ -243,3 +243,84 @@ curl -I "https://<preview-url>/r/app.js"
    git tag -a v0.0.6 -m "Phase 5: customer report"
    git push origin main --tags
    ```
+
+---
+
+## Phase 6a — Data retention, backups, bulk import & go-live ops (`v0.0.7-a`)
+
+### Important Rules Before Testing
+- Make a safety copy of the TEST Sheet (`File > Make a copy`) before running `setup()`, since Phase 6a adds new `Settings` columns and time-driven triggers.
+- Keep the Phase 2–5 golden data intact — do **NOT** run `resetBillingTestData()`.
+- Keep any real customer list strictly inside `private/` (gitignored); never paste real customer data into the repo or agent chat.
+
+### Deployment & Verification Steps (in order)
+1. Push Apps Script from `apps-script/` and create a **New version** on the existing Web App deployment (**Deploy > Manage deployments > Edit > Version: New version > Deploy**):
+   ```powershell
+   cd apps-script
+   npx @google/clasp push
+   ```
+   Open the Apps Script editor (`npx @google/clasp open-script` or via Google Sheet **Extensions > Apps Script**) and run **`setup()`**. Approve the OAuth permission prompt for the new time-driven triggers.
+2. In the Apps Script editor, run **`runAllTests()`** and verify all tests (1–29) log `PASS` in the Execution log. Verify in **Triggers** that `runPhotoCleanup` (daily 02:00 IST), `runWeeklyBackup` (Sunday 03:00 IST), and `runMonthlyInvoicesJob` (daily 05:00 IST) are installed, and enable **Failure notification settings > Notify me immediately** on all three.
+3. Run **`runWeeklyBackup()`** in the editor, confirm a verified copy appears in Google Drive under `/CarWash/Backups/CarWash-backup-*`, and verify `Settings.last_backup_at` updates in the Sheet.
+4. Run **`seedBackdatedPhotoTestData()`** (`ENV=test` required) -> note `PHOTOTEST_OLD_IDS` and `PHOTOTEST_NEW_IDS` in the Execution log -> put them in `.env` -> run **`runPhotoCleanup()`** -> inspect the `Audit` summary and confirm old photos (`>90` days) are trashed in Drive and marked `photo_deleted = Y`, while new photos remain active. Afterward run **`removePhotoTestRows()`**.
+5. *(150k-row performance & windowed-read verification — allow a few minutes in the editor):*
+   - Run **`seedWashVolumeTestData()`** repeatedly until it logs `done (150,000 rows)` (takes several ~10k/240s chunks).
+   - Confirm **`runAllTests()`** runs cleanly with >5,000 `Washes` rows (Tests 21 & 23 guard full-tab reads).
+   - Set `VOLUME_TEST=1` in `.env` and run `node --env-file=.env scripts/api-tests-ops.js` to benchmark windowed read latency (`worker.listToday`, `owner.getHome`, `owner.getCustomer`, `customer.report`).
+   - Run **`removeWashVolumeTestData()`** until it logs `done`, reset `VOLUME_TEST=0` in `.env`, and run **`resetCleanupCursor()`** if needed.
+6. From repo root, run Node unit tests and all API test suites:
+   ```powershell
+   cd ..
+   node --test tests/unit
+   node --env-file=.env scripts/api-tests.js
+   node --env-file=.env scripts/api-tests-worker.js
+   node --env-file=.env scripts/api-tests-owner.js
+   node --env-file=.env scripts/api-tests-manage.js
+   node --env-file=.env scripts/api-tests-report.js
+   node --env-file=.env scripts/api-tests-ops.js
+   ```
+7. Push branch `phase-6a` (`git push -u origin phase-6a`), open the Cloudflare Pages preview URL `/owner/` on desktop and on phone:
+   - Check `/owner/#home` for the ops warnings (`backup_stale`, `cleanup_stale`, `first_billing_month_missing`) and the quiet Ops summary card.
+   - Check `/owner/#settings` (`first_billing_month`, `welcome_template`) and `/owner/#invoices` (`min` month disabled before `first_billing_month`).
+   - Open `/owner/#import`, test uploading `tests/fixtures/import-bad.csv` (verify error table) and `tests/fixtures/import-sample.csv` (dry-run preview + commit + Welcome links list; tap a WhatsApp Welcome link to confirm preview/link opens cleanly), and stop the fake `ZZIMPORT-` test customers afterward if tested manually.
+8. Save `SALT`, `SIGNING_SECRET`, `SHEET_ID`, and the Web App `/exec` URL in your company password manager as documented in [docs/handover/admin-runbook.md](handover/admin-runbook.md).
+9. *(Optional dry-run erasure check on a stopped dummy customer):* set `ERASE_CUSTOMER_ID` in Script Properties, run **`eraseDryRun()`** in the editor to verify counts, and optionally test **`eraseExecute()`** on a disposable stopped test customer (remove test Script Properties afterward).
+10. When Phase 6a checks pass, merge `phase-6a` into `main`, tag **`v0.0.7-a`**, and push (do not tag prematurely):
+   ```powershell
+   git checkout main
+   git merge --no-ff phase-6a -m "Merge phase-6a (v0.0.7-a)"
+   git tag -a v0.0.7-a -m "Phase 6a: retention, backup, import & ops"
+   git push origin main --tags
+   ```
+11. Proceed to Phase 6b (full `S-1..S-17` security audit, live backup-restore drill, and second-owner setup test).
+
+---
+
+## Phase 6b — Security verification, restore rehearsal & multi-owner readiness (`v0.0.7`)
+
+1. Make copies of the TEST Sheets. From `apps-script/` run `npx @google/clasp push`, then update the **existing** Web App deployment to a **New version** (**Deploy > Manage deployments > Edit > Version: New version > Deploy**). In the Apps Script editor, run `setup()` and `runAllTests()` (`ENV` must equal `"test"`; expect Tests 1–35 to pass).
+2. From repo root, run unit tests and all static security checks (fix or justify any baseline hit):
+   ```powershell
+   node --test tests/unit
+   node scripts/check-security-static.js
+   node scripts/check-config.js
+   node scripts/scan-secrets.js
+   node scripts/check-structure.js
+   ```
+3. Run all earlier API suites (`worker`, `owner`, `manage`, `report`, `ops`, `api-tests.js`), then run `node --env-file=.env scripts/api-tests-security.js` (note: allow ~15 min if rotating lockout names repeat).
+4. Push branch `phase-6b` (`git push -u origin phase-6b`); set `PAGES_URL` in `.env` to the preview URL and run `node --env-file=.env scripts/check-headers.js`. In Cloudflare dashboard turn on **Always Use HTTPS**, then run `curl.exe -I "http://<domain>"` and confirm an HTTPS redirect.
+5. **Restore rehearsal (`S-6`):** In TEST Apps Script editor run `runIntegrityCheck()`; set `RESTORE_SHEET_ID` to a backup copy's ID; run `verifyBackup()`; note a working `/r/` customer token and owner login; set `RESTORE_CONFIRM = "RESTORE <last6>"` and run `applyRestore()`; verify the customer link and owner PIN still work and Home totals match the backup; run `undoRestore()` to restore live data. Record time taken.
+6. **Second-owner rehearsal (`CFG-5`, timed, target <= 30 min):** With the second test Google account, follow [`docs/handover/new-owner-setup.md`](handover/new-owner-setup.md) step by step; run `seedSecondOwnerTestData()` (`ENV=test`); put the second `/exec` URL in `web/owners.json`; push; fill `API_URL_2`, `OWNER_PIN_2`, `WORKER_NAME_2`, `WORKER_PIN_2`, `CUSTOMER_TOKEN_2A` in `.env`; run `node --env-file=.env scripts/api-tests-isolation.js`. Record minutes per step, total time, and which script-copy method worked.
+7. **`D-56` test:** From the test admin account (editor on owner 2's script), try `clasp push` and publishing a new Web App version of the existing deployment; record whether **Execute as** remains the owner's, and mark the outcome in `docs/handover/admin-runbook.md`.
+8. Set `ADMIN_EMAIL` in Script Properties with sharing set to exactly owner + admin, run `auditSharing()`; temporarily add a third account and confirm `auditSharing()` logs `FAIL`, then remove it and log both events in `docs/handover/access-log.md`. Run `goLiveCheck()` on the TEST project and confirm `NOT READY` with the expected test failures.
+9. **Device checks on real phone:** open `<preview>/owner/?o=test1` and sign in; open `<preview>/owner/?o=test2` and confirm login screen appears with zero owner 1 data; repeat with `/worker/?o=test1` and `/worker/?o=test2` and confirm offline queue does not cross owners; inspect DevTools console for CSP report-only warnings and compare with [`docs/phase6b-report.md`](phase6b-report.md).
+10. Hand [`docs/legal/dpdp-notice-draft.md`](legal/dpdp-notice-draft.md) and [`docs/handover/day0-checklist.md`](handover/day0-checklist.md) to the person running go-live.
+11. Merge `phase-6b` into `main`, tag **`v0.0.7`**, and push:
+    ```powershell
+    git checkout main
+    git merge --no-ff phase-6b -m "Merge phase-6b (v0.0.7)"
+    git tag -a v0.0.7 -m "Phase 6b: security, restore, multi-owner"
+    git push origin main --tags
+    ```
+
+

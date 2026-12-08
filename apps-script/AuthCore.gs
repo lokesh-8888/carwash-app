@@ -67,11 +67,39 @@ var ROLE_PERMISSIONS = {
   'owner.buildReminder': ['owner'],
   'owner.logReminder': ['owner'],
   'owner.customerNotes': ['owner'],
-  'owner.exportMonth': ['owner']
+  'owner.exportMonth': ['owner'],
+  'owner.importDryRun': ['owner'],
+  'owner.importCommit': ['owner'],
+  'owner.getWelcomeQueue': ['owner'],
+  'owner.buildWelcome': ['owner'],
+  'owner.logWelcome': ['owner']
+};
+
+var ACTION_RE = /^[A-Za-z][A-Za-z0-9_.]*$/;
+var FORBIDDEN_ACTION_LIST = ['__proto__', 'constructor', 'prototype', 'toString', 'hasOwnProperty', 'valueOf'];
+function isForbiddenActionName_(name) {
+  return FORBIDDEN_ACTION_LIST.indexOf(String(name)) !== -1;
+}
+var WEAK_PIN_BLOCKLIST = {
+  '000000': true,
+  '111111': true,
+  '123123': true,
+  '112233': true,
+  '696969': true,
+  '0000': true,
+  '1111': true,
+  '1212': true,
+  '1122': true
 };
 
 function isRoleAllowed(action, role) {
-  if (!action || !Object.prototype.hasOwnProperty.call(ROLE_PERMISSIONS, action)) {
+  if (typeof action !== 'string' || !action) {
+    return false;
+  }
+  if (isForbiddenActionName_(action)) {
+    return false;
+  }
+  if (!Object.prototype.hasOwnProperty.call(ROLE_PERMISSIONS, action)) {
     return false;
   }
   var allowed = ROLE_PERMISSIONS[action];
@@ -79,6 +107,84 @@ function isRoleAllowed(action, role) {
     return true;
   }
   return allowed.indexOf(role) !== -1;
+}
+
+function validateApiAction(action) {
+  if (typeof action !== 'string') {
+    throw new Error('BAD_REQUEST: Missing action.');
+  }
+  var s = action.trim();
+  if (!s || s.length > 64) {
+    throw new Error('BAD_REQUEST: Invalid action.');
+  }
+  var parts = s.split('.');
+  for (var i = 0; i < parts.length; i++) {
+    if (isForbiddenActionName_(parts[i])) {
+      throw new Error('NOT_ALLOWED: Not allowed.');
+    }
+  }
+  if (!ACTION_RE.test(s)) {
+    throw new Error('BAD_REQUEST: Invalid action format.');
+  }
+  return s;
+}
+
+function sanitizePayloadObject(obj, depth) {
+  var d = depth || 0;
+  if (d > 8) {
+    throw new Error('BAD_REQUEST: Payload nested too deeply.');
+  }
+  if (obj === null || obj === undefined) return obj;
+  if (typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) {
+    var arrOut = [];
+    for (var i = 0; i < obj.length; i++) {
+      arrOut.push(sanitizePayloadObject(obj[i], d + 1));
+    }
+    return arrOut;
+  }
+  var out = {};
+  var keys = Object.keys(obj);
+  for (var k = 0; k < keys.length; k++) {
+    var key = keys[k];
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype' ||
+        key === 'toString' || key === 'valueOf' || key === 'hasOwnProperty') {
+      continue;
+    }
+    out[key] = sanitizePayloadObject(obj[key], d + 1);
+  }
+  return out;
+}
+
+function isWeakPin(pin) {
+  var s = String(pin === null || pin === undefined ? '' : pin).trim();
+  if (!/^\d{4}$|^\d{6}$/.test(s)) return false;
+  if (Object.prototype.hasOwnProperty.call(WEAK_PIN_BLOCKLIST, s)) return true;
+  if (/^(\d)\1+$/.test(s)) return true;
+  if (/^(\d{2})\1+$/.test(s)) return true;
+  if (/^(\d{3})\1$/.test(s)) return true;
+
+  var asc = true;
+  var desc = true;
+  for (var i = 1; i < s.length; i++) {
+    var diff = parseInt(s.charAt(i), 10) - parseInt(s.charAt(i - 1), 10);
+    if (diff !== 1) asc = false;
+    if (diff !== -1) desc = false;
+  }
+  return asc || desc;
+}
+
+function pickStrongWorkerPin(nextPinFn) {
+  var gen = typeof nextPinFn === 'function'
+    ? nextPinFn
+    : function () { return String(Math.floor(Math.random() * 10000)).padStart(4, '0'); };
+  for (var attempt = 0; attempt < 100; attempt++) {
+    var candidate = String(gen() || '').trim();
+    if (/^\d{4}$/.test(candidate) && !isWeakPin(candidate)) {
+      return candidate;
+    }
+  }
+  return '7391';
 }
 
 function hashSecret(salt, purposeOrId, secret) {

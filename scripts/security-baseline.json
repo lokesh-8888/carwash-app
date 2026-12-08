@@ -1,0 +1,110 @@
+{
+  "version": "0.0.7",
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/script.scriptapp"
+  ],
+  "vendoredHashes": {
+    "web/vendor/qrcode.js": "55427af126a7fd46b83b7a9557b7ad6a48850b31f2b4a1b32e2289e376dc80b4"
+  },
+  "allowlists": {
+    "actionNamesWithUpdateOrSet": [
+      "owner.getSettings",
+      "owner.resetWorkerPin",
+      "owner.updateInvoiceAmount",
+      "owner.updateCustomer",
+      "owner.updateVehicle",
+      "owner.updatePlan",
+      "owner.updateSettings"
+    ],
+    "statusWriters": {
+      "apps-script/BillingCore.gs": "Pure billing engine deriving Paid/Partial/Unpaid/Overpaid from Payments ledger (S-3)",
+      "apps-script/Invoices.gs": "Persists BillingCore-derived status during owner mark-paid/invoice run",
+      "apps-script/ReportCore.gs": "Pure read-only report builder matching Paid date/status label for customer view"
+    },
+    "serviceWorkerAndCachesAllowed": {
+      "web/worker/app.js": "Registers /worker/sw.js for worker offline PWA (N-5)",
+      "web/worker/sw.js": "Worker app-shell cache strictly scoped to /worker/ (N-5)"
+    },
+    "directStorageAllowed": {
+      "web/shared/storage.js": "Single slug-namespaced device storage & migration helper (D-47)"
+    },
+    "appsScriptNetworkServicesAllowed": [],
+    "innerHTMLAllowed": {
+      "web/owner/app.js": "Static login/more shell markup; API values escaped with app.esc()",
+      "web/owner/views/customer.js": "Owner customer detail view; API values escaped with app.esc()",
+      "web/owner/views/customers.js": "Owner customer directory view; API values escaped with app.esc()",
+      "web/owner/views/dues.js": "Owner dues view; API values escaped with app.esc()",
+      "web/owner/views/export.js": "Owner export view; static template + app.esc()",
+      "web/owner/views/followups.js": "Owner followups view; API values escaped with app.esc()",
+      "web/owner/views/home.js": "Owner home summary & ops banners; API values escaped with app.esc()",
+      "web/owner/views/import.js": "Owner CSV import preview & welcome queue; all cell values escaped with app.esc()",
+      "web/owner/views/invoices.js": "Owner invoices list; API values escaped with app.esc()",
+      "web/owner/views/payments.js": "Owner payment modal; API values escaped with app.esc()",
+      "web/owner/views/plans.js": "Owner plans view; API values escaped with app.esc()",
+      "web/owner/views/reminders.js": "Owner reminders queue; API values escaped with app.esc()",
+      "web/owner/views/settings.js": "Owner settings form; API values escaped with app.esc()",
+      "web/owner/views/workers.js": "Owner workers table; API values escaped with app.esc()",
+      "web/spikes/qr-test.html": "Phase 0 static QR generator output (<img src data:>)",
+      "web/worker/app.js": "Utilitarian worker vehicle list & failed-queue box; static i18n strings and esc()-escaped API/queue fields"
+    },
+    "testPinFilesAllowed": [
+      "apps-script/AuthCore.gs",
+      "apps-script/GoLive.gs",
+      "apps-script/ManageCore.gs",
+      "apps-script/Seed.gs",
+      "apps-script/Setup.gs",
+      "apps-script/Tests.gs"
+    ],
+    "configCheckExcludedFiles": [
+      "apps-script/Seed.gs",
+      "apps-script/Setup.gs",
+      "apps-script/GoLive.gs",
+      "apps-script/RetentionCore.gs",
+      "apps-script/ManageCore.gs",
+      "apps-script/Tests.gs",
+      "web/spikes/api-test.html",
+      "web/spikes/photo-test.html"
+    ],
+    "configCheckJustifiedSubstrings": {
+      "web/owner/views/import.js": "C01,Ravi Kumar,9876543210,A-101 Sunrise Apts,CAR,,01/12/2026,,Morning wash,car,TS09EA4521,Swift,White",
+      "web/owner/views/plans.js": "price: 500"
+    },
+    "editorOnlyFunctions": [
+      "verifyBackup",
+      "applyRestore",
+      "undoRestore",
+      "runIntegrityCheck",
+      "auditSharing",
+      "goLiveCheck",
+      "setupOwnerPin",
+      "seedSecondOwnerTestData",
+      "seedTestData",
+      "resetBillingTestData",
+      "resetWashTestData",
+      "seedWashVolumeTestData",
+      "removeWashVolumeTestData",
+      "seedBackdatedPhotoTestData",
+      "removePhotoTestRows",
+      "runPhotoCleanup",
+      "resetCleanupCursor",
+      "runWeeklyBackup",
+      "eraseDryRun",
+      "eraseExecute",
+      "markPhotosDeleted",
+      "scrubFollowups",
+      "scrubAuditDetail",
+      "removeTestWashRows",
+      "installAllTriggers",
+      "installBillingTrigger",
+      "runMonthlyInvoicesJob",
+      "runAllTests",
+      "seedLoadTestData",
+      "cleanupLoadTestData"
+    ],
+    "testVpaAllowed": [
+      "test2@example"
+    ]
+  }
+}

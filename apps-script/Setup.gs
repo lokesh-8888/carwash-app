@@ -1,15 +1,34 @@
 /**
  * File: apps-script/Setup.gs
- * Purpose: setup() to initialize tabs, headers, Drive folders, secrets, and defaults on a blank Sheet (CFG-2)
- * Owning phase: Phase 1 (v0.0.2)
- * Rule: Idempotent; installs NO triggers (TODO(phase-2/6)); never overwrites existing secrets or data.
+ * Purpose: setup() & setupOwnerPin() for blank-Sheet creation, headers, plain-text formatting, folders, secrets, defaults, and triggers (CFG-2, D-48, D-49)
+ * Owning phase: Phase 1 / Phase 6a / Phase 6b (v0.0.7)
+ * Rule: Idempotent; sets ENV=prod only if unset; never overwrites existing secrets or owner PIN without explicit reset flag.
  */
 
+var SETUP_SLUG_RE_ = /^[a-z0-9-]{2,40}$/;
+
 function setup() {
+  var t0 = Date.now();
+  var initialBiz = String(getScriptProp('INITIAL_BUSINESS_NAME') || '').trim();
+  var initialSlug = String(getScriptProp('INITIAL_SLUG') || '').trim();
+  if (initialSlug && !SETUP_SLUG_RE_.test(initialSlug)) {
+    throw new Error('INITIAL_SLUG must match ^[a-z0-9-]{2,40}$.');
+  }
+
+  if (!getScriptProp('ENV')) {
+    setScriptProp('ENV', 'prod');
+  }
+
+  var sheetCreatedUrl = '';
   if (!getScriptProp('SHEET_ID')) {
     var active = SpreadsheetApp.getActiveSpreadsheet();
     if (active) {
       setScriptProp('SHEET_ID', active.getId());
+    } else {
+      var createdSs = SpreadsheetApp.create('CarWash - ' + (initialBiz || 'New owner'));
+      setScriptProp('SHEET_ID', createdSs.getId());
+      sheetCreatedUrl = createdSs.getUrl();
+      Logger.log('Created new Spreadsheet: ' + sheetCreatedUrl);
     }
   }
 
@@ -21,7 +40,9 @@ function setup() {
     foldersCreated: [],
     secretsCreated: [],
     defaultsSeeded: [],
-    triggersInstalled: []
+    triggersInstalled: [],
+    sheetUrl: sheetCreatedUrl || ss.getUrl(),
+    elapsedSeconds: 0
   };
 
   var tabNames = Object.keys(SCHEMA);
@@ -57,6 +78,8 @@ function setup() {
       }
       summary.tabsSkipped.push(name);
     }
+    // D-49: ensure free-text columns carry plain-text '@' format
+    applyTextFormatToSheetColumns_(sheet, name);
   }
 
   // Create /CarWash/Photos and /CarWash/Backups in Drive
@@ -72,13 +95,13 @@ function setup() {
     summary.secretsCreated.push('SIGNING_SECRET');
   }
 
-  // Default Settings row if empty, or backfill blank Phase 4b defaults
+  // Default Settings row if empty, or backfill blank defaults (including INITIAL_SLUG / INITIAL_BUSINESS_NAME only when blank)
   var existingSettings = readTable('Settings', { useCache: false });
   if (existingSettings.length === 0) {
     appendRows('Settings', [{
-      business_name: 'Your Car Wash',
+      business_name: initialBiz || 'Your Car Wash',
       logo_url: '',
-      owner_slug: 'test1',
+      owner_slug: initialSlug || 'test1',
       owner_name: '',
       owner_vpa: '',
       whatsapp_number: '',
@@ -90,15 +113,20 @@ function setup() {
       worker_language: 'te',
       photo_retention_days: 90,
       last_backup_at: '',
-      default_country_code: '91'
+      default_country_code: '91',
+      welcome_template: DEFAULT_WELCOME_TEMPLATE,
+      first_billing_month: ''
     }]);
     summary.defaultsSeeded.push('Settings');
   } else {
     var curSet = existingSettings[0];
     var patchSet = {};
+    if (initialBiz && !String(curSet.business_name || '').trim()) patchSet.business_name = initialBiz;
+    if (initialSlug && !String(curSet.owner_slug || '').trim()) patchSet.owner_slug = initialSlug;
     if (!String(curSet.default_country_code || '').trim()) patchSet.default_country_code = '91';
     if (!String(curSet.reminder_days || '').trim()) patchSet.reminder_days = '5,10,20';
     if (!String(curSet.reminder_template || '').trim()) patchSet.reminder_template = DEFAULT_REMINDER_TEMPLATE;
+    if (!String(curSet.welcome_template || '').trim()) patchSet.welcome_template = DEFAULT_WELCOME_TEMPLATE;
     if (Object.keys(patchSet).length > 0) {
       updateRow('Settings', 'owner_slug', curSet.owner_slug, patchSet);
     }
@@ -114,12 +142,48 @@ function setup() {
     summary.defaultsSeeded.push('Plans');
   }
 
-  installBillingTrigger();
-  summary.triggersInstalled.push('runMonthlyInvoicesJob');
-  // TODO(phase-6): Install backup, 90-day cleanup, and archive triggers via Triggers.gs.
+  summary.triggersInstalled = installAllTriggers();
+  summary.elapsedSeconds = Number(((Date.now() - t0) / 1000).toFixed(2));
 
-  Logger.log('setup() summary: ' + JSON.stringify(summary));
+  Logger.log('setup() summary (' + summary.elapsedSeconds + 's): ' + JSON.stringify(summary));
   return summary;
+}
+
+/**
+ * Editor-only helper to set the owner's first 6-digit PIN safely (D-48). NOT in ROLE_PERMISSIONS.
+ * Reads Script Properties INITIAL_OWNER_PIN and optional OWNER_PIN_RESET ('yes').
+ */
+function setupOwnerPin() {
+  var props = PropertiesService.getScriptProperties();
+  var pin = String(props.getProperty('INITIAL_OWNER_PIN') || '').trim();
+  if (!/^\d{6}$/.test(pin)) {
+    throw new Error('Script Property INITIAL_OWNER_PIN must be a 6-digit PIN.');
+  }
+  if (isWeakPin(pin) || (getScriptProp('ENV') !== 'test' && pin === '123456')) {
+    throw new Error('Refusing weak INITIAL_OWNER_PIN. Choose a non-trivial 6-digit PIN.');
+  }
+
+  var secrets = requireSecrets_();
+  var settingsRows = readTable('Settings', { useCache: false });
+  if (!settingsRows.length) {
+    throw new Error('Settings row missing. Run setup() first.');
+  }
+  var cur = settingsRows[0];
+  var resetFlag = String(props.getProperty('OWNER_PIN_RESET') || '').trim();
+  if (String(cur.owner_pin_hash || '').trim() && resetFlag !== 'yes') {
+    throw new Error('owner_pin_hash already exists. Set OWNER_PIN_RESET=yes to overwrite.');
+  }
+
+  var newHash = hashSecret(secrets.salt, 'owner', pin);
+  updateRowByKey('Settings', 'owner_slug', cur.owner_slug, { owner_pin_hash: newHash });
+  props.setProperty('OWNER_PIN_CHANGED_AT', nowIsoString());
+  props.deleteProperty('INITIAL_OWNER_PIN');
+  if (resetFlag) {
+    props.deleteProperty('OWNER_PIN_RESET');
+  }
+  logAudit('system', 'EDITOR', 'setupOwnerPin', String(cur.owner_slug || 'OWNER'), 'Owner PIN configured', '');
+  Logger.log('setupOwnerPin(): configured owner PIN for slug ' + cur.owner_slug);
+  return { ok: true, slug: cur.owner_slug };
 }
 
 function ensureFolder_(parent, name, createdList) {
@@ -131,4 +195,3 @@ function ensureFolder_(parent, name, createdList) {
   createdList.push(name);
   return folder;
 }
-
