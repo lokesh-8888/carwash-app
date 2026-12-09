@@ -472,6 +472,34 @@ function runAllTests() {
       glRes.failures.indexOf('env_is_test') !== -1 &&
       glRes.failures.indexOf('sample_customers_present') !== -1));
 
+  // 36. Phase 7 (D-58): logging_started_on settings validation & clear
+  var logSetOk = false;
+  var curLogSet = readTable('Settings', { useCache: false })[0];
+  var origLogStart = curLogSet && curLogSet.logging_started_on ? normalizeYmd_(curLogSet.logging_started_on) : '';
+  var testActor36 = { role: 'owner', id: 'OWNER', deviceId: 't36-log' };
+  try {
+    var badLogRejected = false;
+    try { ownerUpdateSettings(testActor36, { patch: { logging_started_on: '2026-13-40' } }); } catch (eLogBad) { badLogRejected = true; }
+    var okSetLog = ownerUpdateSettings(testActor36, { patch: { logging_started_on: '2026-12-01' } });
+    var okClrLog = ownerUpdateSettings(testActor36, { patch: { logging_started_on: '' } });
+    logSetOk = Boolean(badLogRejected && okSetLog && okSetLog.settings && okClrLog && okClrLog.settings && okClrLog.settings.logging_started_on === '');
+  } finally {
+    if (curLogSet) {
+      updateRow('Settings', 'owner_slug', curLogSet.owner_slug, { logging_started_on: origLogStart });
+    }
+  }
+  assert('logging_started_on_settings_d58', logSetOk);
+
+  // 37. Phase 7 (D-59): previewInvoices writes nothing (Invoices and Audit counts unchanged)
+  var invBefore37 = ss.getSheetByName('Invoices').getLastRow();
+  var audBefore37 = ss.getSheetByName('Audit').getLastRow();
+  var pv37 = previewInvoicesForMonth({ role: 'owner', id: 'OWNER', deviceId: 't37-pv' }, '2026-11');
+  var invAfter37 = ss.getSheetByName('Invoices').getLastRow();
+  var audAfter37 = ss.getSheetByName('Audit').getLastRow();
+  assert('previewInvoices_readonly_d59',
+    Boolean(pv37 && pv37.totals && typeof pv37.totals.expected_total === 'number' &&
+      Array.isArray(pv37.rows) && invBefore37 === invAfter37 && audBefore37 === audAfter37));
+
   var failed = 0;
   for (var r = 0; r < results.length; r++) {
     var item = results[r];

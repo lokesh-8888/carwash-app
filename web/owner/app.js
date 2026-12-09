@@ -137,13 +137,13 @@
         el('bottom-nav').classList.add('hidden');
 
         el('app-root').innerHTML =
-            '<div class="card" style="max-width:380px;margin:40px auto;">' +
-            '<h1 style="margin:0 0 6px;font-size:20px;">Owner Sign In</h1>' +
-            '<p style="margin:0 0 16px;color:var(--muted);font-size:14px;">Enter your 6-digit owner PIN.</p>' +
+            '<div class="card card-narrow">' +
+            '<h1 class="m-0 mb-6 fs-20">Owner Sign In</h1>' +
+            '<p class="m-0 mb-16 meta-md">Enter your 6-digit owner PIN.</p>' +
             '<form id="owner-login-form">' +
             '<div class="form-row"><label for="owner-pin">6-Digit PIN</label>' +
             '<input id="owner-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>' +
-            '<button id="btn-owner-login" type="submit" style="width:100%;" class="btn">Sign In</button>' +
+            '<button id="btn-owner-login" type="submit" class="btn w-100">Sign In</button>' +
             '</form></div>';
 
         el('owner-login-form').addEventListener('submit', async function (e) {
@@ -192,15 +192,15 @@
 
     function renderComingSoon(title) {
         el('app-root').innerHTML =
-            '<div class="card"><h2 style="margin:0 0 8px;">' + esc(title) + '</h2>' +
-            '<p style="margin:0;color:var(--muted);">Coming in the next release (Phase 4b).</p></div>';
+            '<div class="card"><h2 class="m-0 mb-8">' + esc(title) + '</h2>' +
+            '<p class="m-0 text-muted">Coming in the next release (Phase 4b).</p></div>';
         state.lastRefreshFn = null;
     }
 
     function renderMoreMenu() {
         el('app-root').innerHTML =
             '<div class="card">' +
-            '<h2 class="section-title" style="margin:0 0 12px;">More</h2>' +
+            '<h2 class="section-title m-0 mb-12">More</h2>' +
             '<div class="more-grid">' +
             '<a href="#reminders" class="more-tile">Reminders</a>' +
             '<a href="#followups" class="more-tile">Follow-ups</a>' +
@@ -278,9 +278,9 @@
             el('top-bar').classList.add('hidden');
             el('bottom-nav').classList.add('hidden');
             el('app-root').innerHTML =
-                '<div class="card" style="max-width:420px;margin:40px auto;">' +
-                '<h1 style="margin:0 0 8px;font-size:20px;">Owner Not Ready</h1>' +
-                '<p style="margin:0;color:var(--muted);">' + esc(cfgErr && cfgErr.message ? cfgErr.message : 'This owner is not set up yet.') + '</p></div>';
+                '<div class="card card-narrow-md">' +
+                '<h1 class="m-0 mb-8 fs-20">Owner Not Ready</h1>' +
+                '<p class="m-0 text-muted">' + esc(cfgErr && cfgErr.message ? cfgErr.message : 'This owner is not set up yet.') + '</p></div>';
             return;
         }
         if (!state.slug) {

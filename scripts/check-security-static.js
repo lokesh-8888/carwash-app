@@ -189,11 +189,12 @@ function readRel(rel) {
   }
 })();
 
-// 9. List inline <script>, <style>, style="", and on*= handlers under web/owner and web/worker (D-53)
+// 9. Enforce zero inline <script>, <style>, style="", on*= handlers, javascript:, setAttribute("style"), cssText in web/ (D-57)
 const inlineViolations = [];
-(function listInlineCspItems() {
-  const targetFiles = [...walk('web/owner', ['.html', '.js']), ...walk('web/worker', ['.html', '.js'])];
+(function checkEnforcedCspStatic() {
+  const targetFiles = walk('web', ['.html', '.js']);
   for (const rel of targetFiles) {
+    if (rel === 'web/vendor/qrcode.js') continue;
     const lines = readRel(rel).split(/\r?\n/);
     lines.forEach((line, idx) => {
       const ln = idx + 1;
@@ -206,14 +207,36 @@ const inlineViolations = [];
       if (/\bstyle\s*=\s*["']/i.test(line)) {
         inlineViolations.push({ file: rel, line: ln, kind: 'style-attr', snippet: line.trim().slice(0, 100) });
       }
-      if (/\son(?:click|change|submit|input|load|error)\s*=/i.test(line)) {
+      if (/\son[a-z]{2,}\s*=/i.test(line)) {
         inlineViolations.push({ file: rel, line: ln, kind: 'inline-handler-attr', snippet: line.trim().slice(0, 100) });
+      }
+      if (/javascript:/i.test(line)) {
+        inlineViolations.push({ file: rel, line: ln, kind: 'javascript-url', snippet: line.trim().slice(0, 100) });
+      }
+      if (/setAttribute\s*\(\s*['"]style['"]|\bcssText\b/i.test(line)) {
+        inlineViolations.push({ file: rel, line: ln, kind: 'style-text-api', snippet: line.trim().slice(0, 100) });
       }
     });
   }
+  for (const v of inlineViolations) {
+    failures.push(`CSP violation in ${v.file}:${v.line} [${v.kind}] ${v.snippet}`);
+  }
 })();
 
-console.log(`Static Security Check — D-53 Phase 7 CSP Report-Only inline inventory: ${inlineViolations.length} items`);
+// 10. Public site hygiene: web/spikes/ removed and no file under web/ mentions "spike" (D-63)
+(function checkNoSpikes() {
+  if (fs.existsSync(path.join(ROOT, 'web', 'spikes'))) {
+    failures.push('web/spikes/ directory must be deleted (D-63)');
+  }
+  for (const rel of walk('web', ['.html', '.js', '.css', '.json', '.txt', '.webmanifest'])) {
+    if (rel === 'web/vendor/qrcode.js') continue;
+    if (/\bspike/i.test(readRel(rel))) {
+      failures.push(`Reference to "spike" found in ${rel} (D-63)`);
+    }
+  }
+})();
+
+console.log(`Static Security Check — D-57 CSP inline/handler scan: ${inlineViolations.length} items`);
 if (process.argv.includes('--list-csp')) {
   for (const v of inlineViolations) {
     console.log(`  ${v.file}:${v.line} [${v.kind}] ${v.snippet}`);

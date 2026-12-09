@@ -30,6 +30,7 @@ var ROLE_PERMISSIONS = {
   'owner.changePin': ['owner'],
   'owner.regenerateCustomerToken': ['owner'],
   'owner.deactivateWorker': ['owner'],
+  'owner.previewInvoices': ['owner'],
   'owner.runInvoices': ['owner'],
   'owner.listInvoices': ['owner'],
   'owner.getInvoice': ['owner'],

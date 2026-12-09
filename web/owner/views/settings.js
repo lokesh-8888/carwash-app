@@ -11,14 +11,14 @@
         var app = global.OwnerApp;
         var fmt = global.CarWashFormat;
         app.openModal(
-            '<h3 style="margin:0 0 8px;">Change UPI ID (VPA)</h3>' +
-            '<div class="alert alert-warn" style="font-size:13px;">Changing your UPI ID requires your owner PIN and records an audit entry. After saving, send the security alert to your WhatsApp.</div>' +
+            '<h3 class="m-0 mb-8">Change UPI ID (VPA)</h3>' +
+            '<div class="alert alert-warn fs-13">Changing your UPI ID requires your owner PIN and records an audit entry. After saving, send the security alert to your WhatsApp.</div>' +
             '<form id="form-vpa">' +
-            '<label class="field-label">Current UPI ID<input readonly value="' + app.esc(currentVpa || '(not set)') + '" style="background:#f8fafc;"></label>' +
+            '<label class="field-label">Current UPI ID<input readonly value="' + app.esc(currentVpa || '(not set)') + '" class="bg-subtle"></label>' +
             '<label class="field-label">New UPI ID *<input name="newVpa" required placeholder="name@upi"></label>' +
             '<label class="field-label">Owner PIN *<input name="pin" type="password" inputmode="numeric" required placeholder="Enter your owner PIN"></label>' +
-            '<div id="vpa-err" style="color:var(--bad-ink);font-size:13px;margin:8px 0;"></div>' +
-            '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">' +
+            '<div id="vpa-err" class="form-err"></div>' +
+            '<div class="modal-actions">' +
             '<button type="button" class="btn btn-ghost" id="btn-cancel-vpa">Cancel</button>' +
             '<button type="submit" class="btn" id="btn-save-vpa">Update UPI ID</button>' +
             '</div></form>'
@@ -49,10 +49,10 @@
             var d = res.data;
             var waUrl = fmt.buildWhatsappUrl(d.whatsapp_number, d.default_country_code || '91', d.alertMessage);
             app.openModal(
-                '<h3 style="margin:0 0 8px;">UPI ID Updated</h3>' +
+                '<h3 class="m-0 mb-8">UPI ID Updated</h3>' +
                 '<p>Changed from <strong>' + app.esc(d.oldMasked) + '</strong> to <strong>' + app.esc(d.newMasked) + '</strong>.</p>' +
-                '<p style="font-size:13px;color:var(--muted);">Tap below to send the S-1 security alert to your WhatsApp (' + app.esc(d.whatsapp_number) + '):</p>' +
-                '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">' +
+                '<p class="meta-sm">Tap below to send the S-1 security alert to your WhatsApp (' + app.esc(d.whatsapp_number) + '):</p>' +
+                '<div class="modal-actions-14">' +
                 '<button type="button" class="btn btn-ghost" id="btn-vpa-done">Close</button>' +
                 (waUrl ? '<a class="btn" href="' + app.esc(waUrl) + '" target="_blank" rel="noopener" id="btn-vpa-wa">Send WhatsApp Alert</a>' : '') +
                 '</div>'
@@ -82,7 +82,7 @@
 
     root.innerHTML =
       '<div class="card">' +
-      '<h1 class="section-title" style="margin:0 0 12px;">Business &amp; App Settings</h1>' +
+      '<h1 class="section-title m-0 mb-12">Business &amp; App Settings</h1>' +
       '<form id="form-settings">' +
       '<label class="field-label">Business Name *<input name="business_name" required value="' + app.esc(s.business_name || '') + '"></label>' +
       '<label class="field-label">Owner Name *<input name="owner_name" required value="' + app.esc(s.owner_name || '') + '"></label>' +
@@ -94,14 +94,15 @@
       '<label class="field-label">Reminder Template (placeholders: {name}, {amount}, {ref}, {link}, {business}, {month})<textarea name="reminder_template">' + app.esc(s.reminder_template || '') + '</textarea></label>' +
       '<label class="field-label">Welcome Template (placeholders: {name}, {business}, {owner_name}, {link})<textarea name="welcome_template">' + app.esc(s.welcome_template || '') + '</textarea></label>' +
       '<label class="field-label">First Billing Month (YYYY-MM, blank = no restriction)<input name="first_billing_month" type="month" value="' + app.esc(s.first_billing_month ? String(s.first_billing_month).slice(0, 7) : '') + '"></label>' +
+      '<label class="field-label">Logging Started On (YYYY-MM-DD, blank = no restriction)<input name="logging_started_on" type="date" value="' + app.esc(s.logging_started_on ? String(s.logging_started_on).slice(0, 10) : '') + '"><div class="meta-xs mt-4">Daily wash records start on this date. Earlier days show as \'Not recorded yet\' to customers.</div></label>' +
       '<label class="field-label">Photo Retention Days (7-365)<input name="photo_retention_days" type="number" min="7" max="365" value="' + app.esc(s.photo_retention_days || 90) + '"></label>' +
-      '<div id="set-msg" style="font-size:13px;margin:8px 0;"></div>' +
+      '<div id="set-msg" class="fs-13 my-8"></div>' +
       '<button type="submit" class="btn" id="btn-save-settings">Save Settings</button>' +
       '</form></div>' +
 
             '<div class="card">' +
-            '<h2 style="margin:0 0 8px;font-size:16px;">UPI Payment ID (S-1 Protected)</h2>' +
-            '<p style="margin:0 0 10px;">Current UPI ID: <strong>' + app.esc(s.owner_vpa || '(not set)') + '</strong></p>' +
+            '<h2 class="m-0 mb-8 fs-16">UPI Payment ID (S-1 Protected)</h2>' +
+            '<p class="m-0 mb-10">Current UPI ID: <strong>' + app.esc(s.owner_vpa || '(not set)') + '</strong></p>' +
             '<button type="button" class="btn btn-ghost" id="btn-open-vpa">Change UPI ID</button>' +
             '</div>';
 
@@ -127,6 +128,7 @@
           reminder_template: f.reminder_template.value.trim(),
           welcome_template: f.welcome_template.value.trim(),
           first_billing_month: f.first_billing_month.value.trim(),
+          logging_started_on: f.logging_started_on.value.trim(),
           photo_retention_days: Number(f.photo_retention_days.value)
         }
       });

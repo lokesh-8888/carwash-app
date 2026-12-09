@@ -56,7 +56,7 @@ function rethrowCoreError_(err) {
   throw err;
 }
 
-function runInvoicesForMonth(actor, monthOpt) {
+function prepareInvoiceGeneration_(monthOpt) {
   var month = monthOpt ? String(monthOpt).trim() : previousIstMonth_();
   var customers = readTable('Customers', { useCache: false }).map(function (c) {
     return Object.assign({}, c, {
@@ -93,6 +93,19 @@ function runInvoicesForMonth(actor, monthOpt) {
   } catch (err) {
     rethrowCoreError_(err);
   }
+
+  return { month: month, customers: customers, gen: gen };
+}
+
+function previewInvoicesForMonth(actor, monthOpt) {
+  var prep = prepareInvoiceGeneration_(monthOpt);
+  return buildInvoicePreviewFromRun(prep.gen, prep.customers, prep.month);
+}
+
+function runInvoicesForMonth(actor, monthOpt) {
+  var prep = prepareInvoiceGeneration_(monthOpt);
+  var month = prep.month;
+  var gen = prep.gen;
 
   if (gen.newInvoices.length > 0) {
     appendRows('Invoices', gen.newInvoices);

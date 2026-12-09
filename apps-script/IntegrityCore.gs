@@ -256,6 +256,18 @@ function evaluateGoLiveChecks(ctx) {
   var integOk = isFinite(integMs) && (nowMs - integMs) <= 7 * 86400000 && Number(c.lastIntegrityErrors) === 0;
   record('integrity_check_stale_or_failed', integOk, 'lastIntegrityErrors=' + String(c.lastIntegrityErrors));
 
+  // Phase 7 go-live checks (Task 7, D-58)
+  var logStart = String(c.loggingStartedOn || '').trim();
+  checks.push({
+    check: 'logging_started_on_blank',
+    status: logStart ? 'PASS' : 'WARN',
+    detail: logStart ? ('logging_started_on=' + logStart) : 'logging_started_on is blank (all prior days show not_washed)'
+  });
+  record('reminder_template_blank', Boolean(String(c.reminderTemplate || '').trim()), 'reminder_template set');
+  record('welcome_template_blank', Boolean(String(c.welcomeTemplate || '').trim()), 'welcome_template set');
+  var wLang = String(c.workerLanguage || '').trim();
+  record('worker_language_invalid', wLang === 'te' || wLang === 'en', 'worker_language=' + wLang);
+
   var slug = String(c.ownerSlug || '').trim();
   var reminder = 'REMINDER: Manually verify owner_slug="' + (slug || '(blank)') + '" matches an active entry in web/owners.json.';
   var verdict = failures.length === 0 ? 'READY' : ('NOT READY: ' + failures.length + ' failures');

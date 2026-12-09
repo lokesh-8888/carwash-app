@@ -1,6 +1,8 @@
-# Car Wash App — Requirements (v1)
+# Car Wash App — Requirements (v1.1)
 
-**Date:** Dec 2, 2026 · **Author:** @Anudeep
+**Date:** Dec 9, 2026 · **Author:** @Anudeep
+
+> **Changes since v1:** Updated in place (`D-62`) from [`docs/requirements-fixes.md`](requirements-fixes.md) and Phase 7 decisions (`D-57`–`D-63`): updated `/r/?t=<token>&o=<slug>` routing & `?o=<slug>` multi-owner lookup, 10-tab Sheet schema (`Audit`, `Followups`, `token_version`, `pin_changed_at`, `reverses_payment_id`, `Washes.source` `late`, `Settings.welcome_template`, `first_billing_month`, `logging_started_on`), `setupOwnerPin()`, 90-day removal + 30-day Drive trash + `D-40` / `D-32` DPDP erasure, `05:00–06:00` IST invoice trigger + read-only `Preview`, `logging_started_on` `"Not recorded yet"` calendar state, enforced CSP on all routes, and removal of Phase 0 spike pages. Unconfirmed owner business assumptions remain marked `(assumption, confirm with owner)`.
 
 v1 lets a car wash owner with 300+ customers log every daily wash, bill each customer on the 1st, collect by UPI QR, and see who owes what at `cw.datastrivelabs.in` — at ₹0/month running cost.
 
@@ -33,21 +35,21 @@ Billing is a fixed monthly subscription per customer, raised on the 1st for the 
 | --- | --- | --- |
 | `CAR` | 1 car | 400 |
 | `CAR_BIKE` | 1 car + 1 bike | 500 |
-| `BIKE` | 1 bike | TBD (open question) |
+| `BIKE` | 1 bike | 150 (assumption, confirm with owner) |
 
 **Rules:**
 
 - **BR-1 Prices.** Owner can change any plan price. A change applies from the next invoice; past invoices never change.
 - **BR-2 Custom price.** Owner can set a per-customer override price (discounts, special deals). Override beats plan price.
 - **BR-3 Multiple vehicles.** One customer can have many vehicles. One invoice per customer per month, one line per vehicle, total at the bottom.
-- **BR-4 Daily wash, fixed fee.** Each vehicle is washed daily. Off days do not reduce the bill in v1 (confirm with owner — open question).
-- **BR-5 Invoice date.** On the 1st at 06:00, the system creates invoices for the previous month for every active customer. Reference format: `CW<customer#>-<MMYY>`, e.g. `CW014-1125`.
+- **BR-4 Daily wash, fixed fee.** Each vehicle is washed daily. Off days do not reduce the bill in v1 (assumption, confirm with owner).
+- **BR-5 Invoice date.** On the 1st in the 05:00–06:00 IST window, the system creates invoices for the previous month for every active customer (guarded by `Settings.first_billing_month`). Reference format: `CW<customer#>-<MMYY>`, e.g. `CW014-1125`.
 - **BR-6 Joining mid-month.** First invoice is pro-rated by days active, rounded to the nearest ₹10 (owner can edit before sending).
-- **BR-7 Stopping.** Owner marks a customer inactive with an end date. No invoice for later months; old dues stay.
-- **BR-8 Unique amount.** Each invoice amount gets unique paise (₹400.14) so the owner can match a UPI credit by amount if the note is missing.
+- **BR-7 Stopping.** Owner marks a customer inactive with an end date. No invoice for later months; old dues stay. Stopped customers retain read-only `/r/` access while open balance > 0, credit > 0, or within 30 days of `end_date` (`D-34`).
+- **BR-8 Unique amount.** Each invoice amount gets unique paise (₹400.14) so the owner can match a UPI credit by amount if the note is missing (`1..99` unique paise best-effort per whole rupee; `PAISE_REUSED` flag if >99 open invoices share a rupee amount, `D-8`; assumption, confirm with owner).
 - **BR-9 Status.** `Unpaid` (₹0 received) · `Partial` (some) · `Paid` (full) · `Overpaid` (more than due; excess becomes credit on next invoice).
 - **BR-10 Allocation.** A payment clears the oldest unpaid invoice first, unless the owner picks a specific invoice.
-- **BR-11 No edits, only corrections.** Payment rows are never edited or deleted. A mistake is fixed by adding a reversing row (negative amount) with a reason.
+- **BR-11 No edits, only corrections.** Payment rows are never edited or deleted. A mistake is fixed by adding a reversing row (negative amount) with a reason. Four `D-40` editor/system-only DPDP/cleanup ledger updates (`markPhotosDeleted`, `scrubFollowups`, `scrubAuditDetail`, `removeTestWashRows`) are the sole documented exceptions (`D-32`, `D-40`).
 - **BR-12 Proof.** Wash photos are kept 90 days. Older disputes are settled by the wash log (date, time, worker) without the photo.
 
 ---
@@ -58,7 +60,7 @@ One static web app on `cw.datastrivelabs.in` talks to one Apps Script API that r
 
 | Layer | Choice | Notes |
 | --- | --- | --- |
-| Web app (PWA) | HTML/CSS/vanilla JS, installable | One codebase, three areas: `/worker`, `/owner`, `/r/<token>` |
+| Web app (PWA) | HTML/CSS/vanilla JS, installable | One codebase, three areas: `/worker`, `/owner`, `/r/?t=<token>&o=<slug>` (`D-30`); neutral `noindex` root + `robots.txt` (`D-63`) |
 | Hosting | Cloudflare Pages (free), CNAME `cw.datastrivelabs.in` | Deploy from the Company GitHub repo on every push to `main` |
 | API | Google Apps Script Web App, deployed from owner's account | "Execute as: me", "Access: anyone"; every call checks a token |
 | Database | Google Sheet in owner's Drive | Tabs in Section 4 |
@@ -91,13 +93,13 @@ The same app must be reusable for any other car wash or vehicle-cleaning busines
 | Invoice prefix (default `CW`) | `Settings` tab |
 | Worker app language (Telugu/English/other) and customer language | `Settings` tab + `lang.json` |
 | Photo retention days (default 90) | `Settings` tab |
-| Web address | `cw.datastrivelabs.in/<owner-slug>` |
+| Web address | `cw.datastrivelabs.in/<area>/?o=<owner-slug>` (`D-47`) |
 
 **Build rules that make this work:**
 - **CFG-1** No owner name, UPI ID, price, phone or text is hard-coded. Everything above is read from `Settings` or `Plans`.
 - **CFG-2** A `setup()` Apps Script function creates all tabs, headers, triggers and Drive folders in a blank Sheet in under 2 minutes.
-- **CFG-3** The web app reads the owner slug from the URL and calls that owner's Apps Script URL, held in a small `owners.json` in the repo.
-- **CFG-4** A written "New owner setup" checklist (≤30 minutes): copy template, run `setup()`, fill `Settings`, import customers, add slug to `owners.json`, deploy.
+- **CFG-3** The web app reads the owner slug from the URL (`?o=<slug>`) and calls that owner's Apps Script URL, held in `web/owners.json` in the repo (public client config; split to per-owner JSON files before competing owners; endpoints enforce token/PIN checks).
+- **CFG-4** A written "New owner setup" checklist (≤30 minutes): copy template, run `setup()` and `setupOwnerPin()` (`D-48`), fill `Settings`, import customers (`scripts/prepare-import.js` offline prep + `/owner/#import`), add slug to `web/owners.json`, deploy.
 - **CFG-5** Acceptance test: set up a second test owner with different prices, UPI ID and business name. Both owners work side by side and neither sees the other's data.
 
 Later (v2, when there are 10+ owners): move to one shared database with per-owner login and a Data Strive Labs admin panel. Not needed now.
@@ -106,20 +108,22 @@ Later (v2, when there are 10+ owners): move to one shared database with per-owne
 
 ## 4. Data model (Google Sheet)
 
-Eight tabs; `Washes` and `Payments` are append-only, and `Invoices` are generated, never typed by hand.
+Ten tabs; `Washes`, `Payments`, `Audit`, and `Followups` are append-only (except the four `D-40` system writers), and `Invoices` are generated, never typed by hand.
 
 | Tab | Columns | Written by |
 | --- | --- | --- |
 | `Plans` | `plan_code`, `label`, `price`, `active` | Owner |
-| `Customers` | `customer_id` (`CW001`…), `name`, `phone`, `flat_or_address`, `plan_code`, `custom_price`, `start_date`, `end_date`, `active`, `report_token_hash`, `notes` | Owner |
+| `Customers` | `customer_id` (`CW001`…), `name`, `phone`, `flat_or_address`, `plan_code`, `custom_price`, `start_date`, `end_date`, `active`, `report_token_hash`, `notes`, `token_version` | Owner |
 | `Vehicles` | `vehicle_id`, `customer_id`, `type` (`car`/`bike`), `number_plate`, `model`, `colour`, `active` | Owner |
-| `Workers` | `worker_id`, `name`, `phone`, `pin_hash`, `active` | Owner |
-| `Washes` | `wash_id`, `vehicle_id`, `customer_id`, `worker_id`, `washed_at`, `photo_file_id`, `photo_deleted` (`Y`/`N`), `source` (`app`/`manual`) | Worker app |
+| `Workers` | `worker_id`, `name`, `phone`, `pin_hash`, `active`, `pin_changed_at` | Owner |
+| `Washes` | `wash_id`, `vehicle_id`, `customer_id`, `worker_id`, `washed_at`, `photo_file_id`, `photo_deleted` (`Y`/`N`), `source` (`app`/`manual`/`late`) | Worker app |
 | `Invoices` | `invoice_ref`, `customer_id`, `month` (`YYYY-MM`), `line_items_json`, `amount_due`, `created_at`, `sent_at`, `status`, `amount_received`, `balance`, `days_overdue` | Monthly job |
-| `Payments` | `payment_id`, `customer_id`, `invoice_ref`, `amount` (negative = reversal), `paid_on`, `mode` (`UPI`/`cash`), `utr`, `screenshot_file_id`, `reason`, `marked_by`, `marked_at` | Owner |
-| `Settings` | `business_name`, `logo_url`, `owner_slug`, `owner_name`, `owner_vpa`, `whatsapp_number`, `owner_pin_hash`, `invoice_prefix`, `billing_day`, `reminder_days`, `reminder_template`, `worker_language`, `photo_retention_days`, `last_backup_at` | Admin |
+| `Payments` | `payment_id`, `customer_id`, `invoice_ref`, `amount` (negative = reversal), `paid_on`, `mode` (`UPI`/`cash`), `utr`, `screenshot_file_id`, `reason`, `marked_by`, `marked_at`, `reverses_payment_id` | Owner |
+| `Settings` | `business_name`, `logo_url`, `owner_slug`, `owner_name`, `owner_vpa`, `whatsapp_number`, `owner_pin_hash`, `invoice_prefix`, `billing_day`, `reminder_days`, `reminder_template`, `worker_language`, `photo_retention_days`, `last_backup_at`, `default_country_code`, `welcome_template`, `first_billing_month`, `logging_started_on` | Admin / Owner |
+| `Audit` | `audit_id`, `at`, `actor_role`, `actor_id`, `action`, `target`, `detail`, `device_id` | System |
+| `Followups` | `followup_id`, `customer_id`, `kind` (`note`/`followup_done`/`reminder`/`welcome`), `note`, `invoice_ref`, `next_followup_date`, `created_at`, `created_by` | Owner |
 
-**Size check:** 300 customers × ~1.3 vehicles × 30 washes ≈ 12,000 Wash rows/month, ~144,000/year. Fine for Sheets, but slow to read whole. **Rule:** the app reads only the current and previous month; older Wash rows move to a yearly archive Sheet every January.
+**Size check:** 300 customers × ~1.3 vehicles × 30 washes ≈ 12,000 Wash rows/month, ~144,000/year. Fine for Sheets, but slow to read whole. **Rule:** all live `Washes` reads use windowed/column-only scans (`D-41`); yearly archiving (`Archive.gs`) is deferred to `v1.1` (Jan 2028).
 
 ---
 
@@ -148,7 +152,7 @@ Each requirement is done only when its acceptance test passes on the real low-RA
 | O-3 | Customer page: vehicles, last 30 washes with photos, invoices, payments | Photo older than 90 days shows `"Photo removed"` |
 | O-4 | Add / edit customer and vehicles; set plan or custom price | New customer appears in worker app within 1 min |
 | O-5 | Plans: edit prices | Change applies to next invoice only (BR-1) |
-| O-6 | Invoices: run on 1st automatically; owner can review, edit one amount, and mark "sent" | Previous-month invoices exist by 06:30 on the 1st |
+| O-6 | Invoices: run on 1st automatically (05:00–06:00 IST window, `first_billing_month` guarded); read-only Preview (`D-59`), edit one amount, and mark "sent" | Previous-month invoices exist by 06:30 on the 1st; Preview writes zero rows |
 | O-7 | QR per invoice, full-screen, with amount and reference | Scanned with GPay, PhonePe, Paytm: amount and note pre-filled |
 | O-8 | Mark Paid: amount (defaults to balance), mode UPI/cash, UTR optional, screenshot optional | ₹200 on a ₹400.14 invoice → status Partial, balance ₹200.14 |
 | O-9 | Correct a payment: adds a reversing row with reason | Original row unchanged; balance recalculated |
@@ -157,11 +161,11 @@ Each requirement is done only when its acceptance test passes on the real low-RA
 | O-12 | Workers: add, deactivate, reset PIN; washes per worker per day | Deactivated worker cannot sign in |
 | O-13 | Export month to Excel/CSV | One click downloads invoices + payments |
 
-### 5.3 Customer report (`/r/<token>`) — English, read-only
+### 5.3 Customer report (`/r/?t=<token>&o=<slug>`) — English, read-only
 
 | ID | Requirement | Acceptance test |
 | --- | --- | --- |
-| C-1 | Shows customer name, vehicles, this month's wash calendar (washed / not washed per day) | Calendar matches `Washes` tab |
+| C-1 | Shows customer name, vehicles, this month's wash calendar (`washed`, `not_washed`, `not_active`, `not_recorded` before `logging_started_on`, `future`) | Calendar matches `Washes` tab; days before `logging_started_on` without washes show `"Not recorded yet"` (`D-58`) |
 | C-2 | Tap a day → photo (if under 90 days) and time | Wrong token shows `"Link not valid"`, no data |
 | C-3 | Dues: current invoice, balance, last 6 months' history | Paid months show `"Paid on <date>"` |
 | C-4 | "Pay now" shows the UPI QR on desktop and opens the UPI app on mobile | Payment reaches owner's VPA with reference in note |
@@ -176,7 +180,7 @@ The app must stay fast on a ₹6,000 phone and stay inside Google's free limits 
 | ID | Area | Requirement |
 | --- | --- | --- |
 | N-1 | Image compression | Resize to max 1024 px on the long side, JPEG quality 0.6, target ≤100 KB, done on the phone before upload (canvas). Reject upload if >300 KB after compression |
-| N-2 | 90-day cleanup | Daily trigger at 02:00 moves photos older than 90 days to Drive trash and sets `photo_deleted = Y`. Wash row stays. Runs in batches of 500 to stay under the 6-min script limit |
+| N-2 | 90-day cleanup | Daily trigger at 02:00 IST moves photos older than 90 days to Drive trash (up to 30 days extra before permanent purge) and sets `photo_deleted = Y` (`D-39`). Wash row stays. Runs in 500-file batches inside 4.5-min cursor budget (`CLEANUP_CURSOR`). |
 | N-3 | Storage budget | ~12,000 photos/month × 100 KB ≈ 1.2 GB/month; 90 days ≈ 3.6 GB, within the free 15 GB. Owner sees Drive used % on home screen; warn at 80% |
 | N-4 | Speed | Worker list ≤1 s from cache; any owner screen ≤3 s; wash save ≤15 s end to end |
 | N-5 | Offline | App shell and today's list cached by a service worker; washes queue offline (W-5) |
@@ -195,7 +199,7 @@ The app never holds or moves money: customers pay from their own UPI app straigh
 
 | ID | Risk | Control | Acceptance test |
 | --- | --- | --- | --- |
-| S-1 | UPI ID changed so money goes elsewhere | UPI ID editable only in owner Settings, needs owner PIN, every change logged and sent to owner on WhatsApp | Changing VPA without PIN fails; with PIN, a log row and WhatsApp alert appear |
+| S-1 | UPI ID changed so money goes elsewhere | UPI ID editable only in owner Settings, needs owner PIN, every change logged and prepares click-to-chat WhatsApp alert link (`D-26`) | Changing VPA without PIN fails; with PIN, a log row and WhatsApp alert link appear |
 | S-2 | Customer pays the wrong person | Customer page and reminder say "Check the name shown is [owner name] before paying" | Text visible on C-4 and in reminder template |
 | S-3 | Fake "I've paid" screenshot | Never auto-mark paid. Owner confirms in bank SMS/UPI app, then marks paid with UTR | No code path sets status Paid without an owner Mark Paid action |
 | S-4 | Same payment counted twice | UTR must be unique across `Payments` | Entering an existing UTR is blocked with a message |
@@ -218,7 +222,7 @@ The app never holds or moves money: customers pay from their own UPI app straigh
 | S-16 | HTTPS only (Cloudflare Pages); no secrets in GitHub repo (Apps Script URLs and salts kept in Script Properties) | Repo search for VPA, salt, PIN returns nothing |
 | S-17 | Each owner's data in their own Google account (Section 3.1) | Test owner 2 cannot read owner 1 data with any token |
 
-**Personal data (DPDP Act 2023):** tell customers once, on the report page and at signup, what is collected (name, phone, address, vehicle number, wash photos) and why (service and billing). Delete a customer's data on request. Photos auto-deleted after 90 days. Owner is the data owner; Data Strive Labs processes it on his behalf. Get the notice wording checked by a lawyer.
+**Personal data (DPDP Act 2023):** tell customers once, on the report page and at signup, what is collected (name, phone, address, vehicle number, wash photos) and why (service and billing). Delete/anonymise PII and trash photos on request via editor-only `eraseDryRun`/`eraseExecute` (`D-32`, retaining opaque numeric ledger keyed by `customer_id`, pending lawyer confirmation). Photos auto-trashed after 90 days (up to 30 more days in Drive Trash). Owner is the data owner; Data Strive Labs processes it on his behalf. Get the notice wording checked by a lawyer. Enforced CSP is active on `/r/*`, `/owner/*`, and `/worker/*` (`D-36`, `D-57`). Also note API error code `ALREADY_WASHED` (`D-16`).
 
 **Known limit:** Sheets + Apps Script is adequate for a single small business, not bank-grade; all data depends on the owner's Google account. Move to a real database with role-based login in v2 (10+ owners).
 
@@ -290,13 +294,13 @@ V009,CW006,bike,TS09MP8891,Pulsar,Blue
 - [ ] Handover doc: add customer, change price, run invoices, mark paid, correct payment, restore backup
 
 **Open questions (owner to answer before Day 3):**
-1. Bike-only price, if anyone has only a bike?
-2. Do off days ever reduce the bill (e.g. owner's holiday, worker absent 3+ days)?
-3. How many workers, and does each have their own Android phone?
+1. Bike-only price, if anyone has only a bike? (assumption, confirm with owner)
+2. Do off days ever reduce the bill (e.g. owner's holiday, worker absent 3+ days)? (assumption, confirm with owner)
+3. How many workers, and does each have their own Android phone? (assumption, confirm with owner)
 4. Owner's UPI ID and the exact name shown on it.
-5. Any customers who pay cash? (Supported as `mode = cash`.)
-6. Should customers get a WhatsApp message when their invoice is ready on the 1st, or only on reminders?
-7. Reminder timing: how many days after the 1st, and how often after that?
+5. Any customers who pay cash? (Supported as `mode = cash`; assumption, confirm with owner)
+6. Should customers get a WhatsApp message when their invoice is ready on the 1st, or only on reminders? (assumption, confirm with owner)
+7. Reminder timing: how many days after the 1st, and how often after that? (5, 10, 20; assumption, confirm with owner)
 
 > [!NOTE]
 > **Risk to note:** the owner's UPI is a personal account. Around 300 business receipts a month into a savings account can draw bank questions; a free current account or UPI merchant (business) QR is worth considering later. Not a blocker for v1.

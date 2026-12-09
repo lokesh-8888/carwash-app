@@ -50,7 +50,7 @@ Maps every requirement in [`docs/requirements.md`](requirements.md) to its ownin
 | `O-3` | Customer detail (vehicles, 30 washes, photos, invoices) | P4a, P6a | `api-tests-owner.js` Test 3, `api-tests-ops.js` Test 10 | Tap wash photo (`<=90d` vs `>90d`) | `MANUAL PENDING` (`customer.js` pre-existing syntax error noted) |
 | `O-4` | Add/edit/stop/reactivate customer & vehicles + CSV import | P4b, P6a | `managecore.test.js`, `importcore.test.js`, `api-tests-ops.js` | Preview `#import` & `#welcome` | `MANUAL PENDING` (`customers.js` pre-existing syntax error noted) |
 | `O-5` | Plans edit prices | P4b | `managecore.test.js`, `api-tests-manage.js` Test 2 | Edit plan price | `MANUAL PENDING` (`plans.js` pre-existing syntax error noted) |
-| `O-6` | Invoices run (guarded by `first_billing_month`), edit, mark sent | P2, P4a, P6a | `billingcore.test.js`, `api-tests-ops.js` Test 5 | Run/edit/send in `#invoices` | `DONE` |
+| `O-6` | Invoices run (`first_billing_month` guarded), read-only Preview (`D-59`), edit, mark sent | P2, P4a, P6a, P7 | `billingcore.test.js`, `reportcore.test.js`, `api-tests-ops.js`, `api-tests-pilot.js` | Preview + Run/edit/send in `#invoices` | `DONE` (live `api-tests-pilot.js` pending) |
 | `O-7` | Full-screen UPI QR per invoice | P4a | `web/shared/upi.js`, `reportcore.test.js` | Scan with GPay/PhonePe/Paytm | `DONE` |
 | `O-8` | Mark Paid (UPI/cash, optional UTR/screenshot) | P2, P4a | `billingcore.test.js`, `api-tests-billing.js` | Record real partial/full payment | `DONE` |
 | `O-9` | Reverse erroneous payment with reason | P2, P4a | `billingcore.test.js`, `Tests.gs` Test 11 | Reverse test payment in UI | `DONE` |

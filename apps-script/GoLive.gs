@@ -266,7 +266,11 @@ function goLiveCheck() {
     hasSalt: Boolean(salt),
     hasSigningSecret: Boolean(signingSecret),
     lastIntegrityAt: lastIntegrityAt,
-    lastIntegrityErrors: lastIntegrityErrors
+    lastIntegrityErrors: lastIntegrityErrors,
+    loggingStartedOn: s.logging_started_on ? normalizeYmd_(s.logging_started_on) : '',
+    reminderTemplate: String(s.reminder_template || ''),
+    welcomeTemplate: String(s.welcome_template || ''),
+    workerLanguage: String(s.worker_language || '')
   });
 
   for (var idx = 0; idx < res.checks.length; idx++) {

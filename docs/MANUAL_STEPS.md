@@ -323,4 +323,44 @@ curl -I "https://<preview-url>/r/app.js"
     git push origin main --tags
     ```
 
+---
+
+## Phase 7 — Pilot Build (`v0.0.8` -> `v1.0.0`)
+
+1. Make copies of the TEST Sheets. Push `apps-script/` (`cd apps-script; npx @google/clasp push`), update the **existing** Web App deployment to a **New version**, then in the editor run `setup()` (adds `logging_started_on`) and `runAllTests()` (`ENV` must be `"test"`, expect 37/37 pass).
+2. From repo root, run unit tests and static checks:
+   ```powershell
+   node --test tests/unit
+   node scripts/check-security-static.js
+   node scripts/check-config.js
+   node scripts/scan-secrets.js
+   node scripts/check-structure.js
+   ```
+3. Run all API suites including `scripts/api-tests-pilot.js` (`api-tests-billing.js` only after `resetBillingTestData()`):
+   ```powershell
+   node --env-file=.env scripts/api-tests.js
+   node --env-file=.env scripts/api-tests-worker.js
+   node --env-file=.env scripts/api-tests-owner.js
+   node --env-file=.env scripts/api-tests-manage.js
+   node --env-file=.env scripts/api-tests-report.js
+   node --env-file=.env scripts/api-tests-ops.js
+   node --env-file=.env scripts/api-tests-security.js
+   node --env-file=.env scripts/api-tests-pilot.js
+   ```
+4. Push `phase-7` (`git push -u origin phase-7`). In Cloudflare Pages dashboard confirm **Web Analytics is OFF** (its beacon violates enforced CSP) and production branch is `main`. Run `node --env-file=.env scripts/check-headers.js` against the preview URL.
+5. **CSP device check (BEFORE merging):** On the real low-RAM phone open `/worker/` preview and walk every screen (sign in, list, search, camera wash log, queue offline then online, late log, language toggle, update bar) with remote DevTools open (or device mode on laptop, then repeat camera capture on phone); open `/owner/` on laptop and phone and walk every screen (home, dues, customer page with photo, invoices with **Preview**, QR, mark paid, reminders, import, settings); open `/r/`. Confirm **zero CSP errors** in console. If any screen breaks, use the rollback note in `web/_headers` and `docs/handover/admin-runbook.md`.
+6. **Preview test:** On `test1`, open `/owner/#invoices`, tap **Preview** for `2026-11` (or an open month) and compare names and amounts with the `Invoices` tab.
+7. **Calendar test:** Set `logging_started_on` in `/owner/#settings` to today, open a customer `/r/` link and confirm prior days show grey `"Not recorded yet"` with the `"Daily records on this page start on <date>."` note; clear `logging_started_on` back to blank afterward.
+8. Log a few test washes, run `pilotSummary()` in the Apps Script editor, and inspect the Execution log.
+9. Run `node scripts/export-i18n-review.js`; give [`docs/handover/telugu-review.md`](handover/telugu-review.md) to a native Telugu speaker and keep any marked-up copy in `private/`.
+10. Practise `node scripts/prepare-import.js --in private/<fake>.csv --out private/<fake>-ready.csv` on a FAKE messy file placed in `private/` and import the result into the TEST project via `/owner/#import`.
+11. Merge `phase-7` into `main`, tag **`v0.0.8`**, and push:
+    ```powershell
+    git checkout main
+    git merge --no-ff phase-7 -m "Merge phase-7 (v0.0.8)"
+    git tag -a v0.0.8 -m "Phase 7: pilot build"
+    git push origin main --tags
+    ```
+12. Follow [`docs/handover/pilot-plan.md`](handover/pilot-plan.md) and [`docs/handover/day0-checklist.md`](handover/day0-checklist.md) on the real owner's account. Tag **`v1.0.0`** ONLY after every item and blocker in [`docs/go-live-signoff.md`](go-live-signoff.md) is ticked.
+
 

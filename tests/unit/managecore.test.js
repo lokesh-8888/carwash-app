@@ -169,3 +169,11 @@ test('validateSettingsPatch rejects inherited Object.prototype keys like toStrin
   assert.throws(() => M.validateSettingsPatch({ toString: 'x' }, false, '2026-12-01'), /BAD_REQUEST/);
   assert.throws(() => M.validateSettingsPatch({ valueOf: 'x' }, false, '2026-12-01'), /BAD_REQUEST/);
 });
+
+test('validateSettingsPatch validates logging_started_on (D-58)', () => {
+  assert.equal(M.validateSettingsPatch({ logging_started_on: '2026-12-09' }, false, '2026-12-09').logging_started_on, '2026-12-09');
+  assert.equal(M.validateSettingsPatch({ logging_started_on: '' }, false, '2026-12-09').logging_started_on, '');
+  assert.throws(() => M.validateSettingsPatch({ logging_started_on: '2026-13-40' }, false, '2026-12-09'), /BAD_REQUEST/);
+  assert.throws(() => M.validateSettingsPatch({ logging_started_on: '2026-02-30' }, false, '2026-12-09'), /BAD_REQUEST/);
+  assert.throws(() => M.validateSettingsPatch({ logging_started_on: 'not-a-date' }, false, '2026-12-09'), /BAD_REQUEST/);
+});

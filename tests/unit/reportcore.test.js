@@ -526,3 +526,111 @@ test('web/r/pay.js pure helpers & web/shared/upi.js buildUpiUri', () => {
   assert.ok(uri.includes('pn=Anil%20Kumar'));
   assert.ok(uri.includes('cu=INR'));
 });
+
+test('buildCalendar & shapeReport support logging_started_on (D-58)', () => {
+  const R = loadReportCore();
+  const vehicles = [{ vehicle_id: 'V1', customer_id: 'C1', number_plate: 'TS09EA1111', type: 'car', active: 'Y' }];
+
+  // 1. Customer started before logging_started_on; wash before logging_started_on still shows washed
+  const cal1 = R.buildCalendar({
+    month: '2026-12',
+    today: '2026-12-10',
+    loggingStartedOn: '2026-12-06',
+    customer: { customer_id: 'C1', start_date: '2026-12-03', end_date: '' },
+    vehicles,
+    washes: [{ wash_id: 'W1', vehicle_id: 'V1', customer_id: 'C1', washed_at: '2026-12-04T07:00:00+05:30', photo_file_id: 'F1', photo_deleted: 'N', source: 'app' }],
+    retentionDays: 90
+  });
+  const days1 = cal1.vehicles[0].days;
+  assert.equal(days1[0].state, 'not_active'); // Dec 1 (< start_date Dec 3)
+  assert.equal(days1[1].state, 'not_active'); // Dec 2 (< start_date Dec 3)
+  assert.equal(days1[2].state, 'not_recorded'); // Dec 3 (>= start_date, < logging_started_on Dec 6, no wash)
+  assert.equal(days1[3].state, 'washed'); // Dec 4 (wash before logging_started_on stays washed)
+  assert.equal(days1[4].state, 'not_recorded'); // Dec 5 (< logging_started_on Dec 6)
+  assert.equal(days1[5].state, 'not_washed'); // Dec 6 (= logging_started_on)
+  assert.equal(days1[9].state, 'not_washed'); // Dec 10 (= today)
+  assert.equal(days1[10].state, 'future'); // Dec 11 (> today)
+
+  // Summary counts days from max(start_date, logging_started_on) up to today (plus any pre-date wash if present)
+  const nonRecordedCount = days1.filter((d) => d.state === 'not_recorded').length;
+  assert.equal(nonRecordedCount, 2); // Dec 3 and Dec 5
+
+  // 2. Customer started AFTER logging_started_on -> days before start_date are not_active, not not_recorded
+  const cal2 = R.buildCalendar({
+    month: '2026-12',
+    today: '2026-12-10',
+    loggingStartedOn: '2026-12-02',
+    customer: { customer_id: 'C1', start_date: '2026-12-05', end_date: '' },
+    vehicles,
+    washes: [],
+    retentionDays: 90
+  });
+  const days2 = cal2.vehicles[0].days;
+  assert.equal(days2[0].state, 'not_active'); // Dec 1
+  assert.equal(days2[2].state, 'not_active'); // Dec 3 (after logging_started_on, before start_date)
+  assert.equal(days2[4].state, 'not_washed'); // Dec 5
+
+  // 3. Month boundary: previous month (Nov) when logging_started_on = Dec 5 -> all active Nov days are not_recorded
+  const calNov = R.buildCalendar({
+    month: '2026-11',
+    today: '2026-12-10',
+    loggingStartedOn: '2026-12-05',
+    customer: { customer_id: 'C1', start_date: '2026-11-01', end_date: '' },
+    vehicles,
+    washes: [],
+    retentionDays: 90
+  });
+  assert.equal(calNov.vehicles[0].days.every((d) => d.state === 'not_recorded'), true);
+
+  // 4. Blank logging_started_on -> identical to pre-D-58 behavior + shapeReport includes logging_started_on string
+  const shapedBlank = R.shapeReport({
+    asOf: '2026-12-10 08:00 IST',
+    today: '2026-12-10',
+    month: '2026-12',
+    settings: { business_name: 'Test', owner_name: 'Owner', logging_started_on: '' },
+    customer: { customer_id: 'C1', name: 'Test Cust', start_date: '2026-12-01' },
+    vehicles,
+    washes: [],
+    invoices: [],
+    payments: []
+  });
+  assert.equal(shapedBlank.logging_started_on, '');
+  assert.equal(shapedBlank.calendar.vehicles[0].days[0].state, 'not_washed');
+
+  const shapedSet = R.shapeReport({
+    asOf: '2026-12-10 08:00 IST',
+    today: '2026-12-10',
+    month: '2026-12',
+    settings: { business_name: 'Test', owner_name: 'Owner', logging_started_on: '2026-12-06' },
+    customer: { customer_id: 'C1', name: 'Test Cust', start_date: '2026-12-01' },
+    vehicles,
+    washes: [],
+    invoices: [],
+    payments: []
+  });
+  assert.equal(shapedSet.logging_started_on, '2026-12-06');
+  assert.equal(shapedSet.calendar.vehicles[0].days[0].state, 'not_recorded');
+});
+
+test('previewInvoices base amounts match BillingCore.generateInvoices on golden set (D-59)', () => {
+  const R = loadReportCore();
+  const customers = parseCsv('tests/fixtures/customers.csv');
+  const vehicles = parseCsv('tests/fixtures/vehicles.csv').map((v) => ({ ...v, active: 'Y' }));
+  const plans = [
+    { plan_code: 'CAR', label: '1 Car', price: 400, active: 'Y' },
+    { plan_code: 'CAR_BIKE', label: '1 Car + 1 Bike', price: 500, active: 'Y' }
+  ];
+  const prevOut = R.buildInvoicePreviewFromRun(
+    R.generateInvoices({ customers, vehicles, plans, existingInvoices: [], settings: { invoice_prefix: 'CW' }, month: '2026-11', now: '2026-12-01T06:00:00+05:30' }),
+    customers,
+    '2026-11'
+  );
+  const runOut = R.generateInvoices({
+    customers, vehicles, plans, existingInvoices: [], settings: { invoice_prefix: 'CW' }, month: '2026-11', now: '2026-12-01T06:00:00+05:30'
+  });
+  assert.equal(prevOut.totals.customer_count, runOut.newInvoices.length);
+  assert.ok(prevOut.note && prevOut.note.toLowerCase().includes('paise'));
+  for (let i = 0; i < runOut.newInvoices.length; i++) {
+    assert.equal(Math.floor(prevOut.rows[i].amount_due_indicative), Math.floor(runOut.newInvoices[i].amount_due));
+  }
+});

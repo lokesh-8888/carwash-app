@@ -1,5 +1,5 @@
 {
-  "version": "0.0.7",
+  "version": "0.0.8",
   "oauthScopes": [
     "https://www.googleapis.com/auth/spreadsheets",
     "https://www.googleapis.com/auth/drive",
@@ -46,7 +46,6 @@
       "web/owner/views/reminders.js": "Owner reminders queue; API values escaped with app.esc()",
       "web/owner/views/settings.js": "Owner settings form; API values escaped with app.esc()",
       "web/owner/views/workers.js": "Owner workers table; API values escaped with app.esc()",
-      "web/spikes/qr-test.html": "Phase 0 static QR generator output (<img src data:>)",
       "web/worker/app.js": "Utilitarian worker vehicle list & failed-queue box; static i18n strings and esc()-escaped API/queue fields"
     },
     "testPinFilesAllowed": [
@@ -63,9 +62,7 @@
       "apps-script/GoLive.gs",
       "apps-script/RetentionCore.gs",
       "apps-script/ManageCore.gs",
-      "apps-script/Tests.gs",
-      "web/spikes/api-test.html",
-      "web/spikes/photo-test.html"
+      "apps-script/Tests.gs"
     ],
     "configCheckJustifiedSubstrings": {
       "web/owner/views/import.js": "C01,Ravi Kumar,9876543210,A-101 Sunrise Apts,CAR,,01/12/2026,,Morning wash,car,TS09EA4521,Swift,White",
@@ -78,6 +75,7 @@
       "runIntegrityCheck",
       "auditSharing",
       "goLiveCheck",
+      "pilotSummary",
       "setupOwnerPin",
       "seedSecondOwnerTestData",
       "seedTestData",

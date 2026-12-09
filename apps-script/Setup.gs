@@ -115,7 +115,8 @@ function setup() {
       last_backup_at: '',
       default_country_code: '91',
       welcome_template: DEFAULT_WELCOME_TEMPLATE,
-      first_billing_month: ''
+      first_billing_month: '',
+      logging_started_on: ''
     }]);
     summary.defaultsSeeded.push('Settings');
   } else {
