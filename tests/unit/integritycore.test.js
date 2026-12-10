@@ -173,7 +173,11 @@ test('evaluateGoLiveChecks handles READY vs NOT READY failure combinations (D-55
     hasSalt: true,
     hasSigningSecret: true,
     lastIntegrityAt: '2026-12-08T08:00:00Z',
-    lastIntegrityErrors: 0
+    lastIntegrityErrors: 0,
+    loggingStartedOn: '2026-12-01',
+    reminderTemplate: 'Hi {name} {link}',
+    welcomeTemplate: 'Welcome {name} {link}',
+    workerLanguage: 'te'
   };
 
   const okRes = I.evaluateGoLiveChecks(readyCtx);
@@ -181,6 +185,11 @@ test('evaluateGoLiveChecks handles READY vs NOT READY failure combinations (D-55
   assert.equal(okRes.verdict, 'READY');
   assert.equal(okRes.failures.length, 0);
   assert.ok(okRes.reminder.includes('real-wash-1'));
+
+  // Blank logging_started_on emits WARN (NOT FAIL), keeping ready === true
+  const warnRes = I.evaluateGoLiveChecks({ ...readyCtx, loggingStartedOn: '' });
+  assert.equal(warnRes.ready, true);
+  assert.ok(warnRes.checks.some((c) => c.check === 'logging_started_on_blank' && c.status === 'WARN'));
 
   const badRes = I.evaluateGoLiveChecks({
     ...readyCtx,
@@ -192,7 +201,10 @@ test('evaluateGoLiveChecks handles READY vs NOT READY failure combinations (D-55
     hasSeedAuditRow: true,
     firstBillingMonth: '',
     lastBackupAt: '2026-11-01T00:00:00Z',
-    lastIntegrityErrors: 2
+    lastIntegrityErrors: 2,
+    reminderTemplate: '',
+    welcomeTemplate: '',
+    workerLanguage: 'fr'
   });
   assert.equal(badRes.ready, false);
   assert.match(badRes.verdict, /^NOT READY: \d+ failures$/);
@@ -205,4 +217,7 @@ test('evaluateGoLiveChecks handles READY vs NOT READY failure combinations (D-55
   assert.ok(badRes.failures.includes('first_billing_month_blank'));
   assert.ok(badRes.failures.includes('backup_missing_or_stale'));
   assert.ok(badRes.failures.includes('integrity_check_stale_or_failed'));
+  assert.ok(badRes.failures.includes('reminder_template_blank'));
+  assert.ok(badRes.failures.includes('welcome_template_blank'));
+  assert.ok(badRes.failures.includes('worker_language_invalid'));
 });

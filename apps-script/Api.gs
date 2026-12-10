@@ -63,6 +63,8 @@ function dispatchAction(payload) {
       return handleUploadPhoto(actor, payload);
     case 'getPhoto':
       return handleGetPhoto(actor, payload);
+    case 'owner.previewInvoices':
+      return previewInvoicesForMonth(actor, payload.month);
     case 'owner.runInvoices':
       return runInvoicesForMonth(actor, payload.month);
     case 'owner.listInvoices':

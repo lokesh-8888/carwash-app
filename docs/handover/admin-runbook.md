@@ -158,6 +158,12 @@ Use this editor-only procedure when a customer exercises their right to erasure 
 
 ## 10. Incident Response Playbooks
 
+### Enforced CSP Rollback (`D-57`)
+- If enforced `Content-Security-Policy` breaks any screen in `/owner` or `/worker`, open [`web/_headers`](../../web/_headers), temporarily change `Content-Security-Policy:` back to `Content-Security-Policy-Report-Only:` on `/worker/*` and `/owner/*`, commit, and push. Confirm **Cloudflare Web Analytics is OFF** on the Pages project (its injected script violates `script-src 'self'`).
+
+### Daily Pilot Summary (`D-60`)
+- Run editor-only `pilotSummary()` in [`apps-script/Pilot.gs`](../../apps-script/Pilot.gs) (`PILOT_DAYS` default `7`, range `1..31`) to inspect daily coverage, worker counts, late logs, blank photos, and missed vehicle IDs (counts/IDs only, zero PII).
+
 ### A. Worker phone stolen / lost (`S-14`, `D-24`)
 1. In `/owner/#workers`, tap **Deactivate** on the lost phone's worker immediately (blocks existing session token on the next API call).
 2. Once the worker gets a replacement phone, tap **Reactivate** and **Reset PIN** (`pin_changed_at` permanently invalidates all older tokens for that worker).

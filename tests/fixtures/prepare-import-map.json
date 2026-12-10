@@ -1,0 +1,34 @@
+{
+  "columns": {
+    "customer_ref": "Customer Ref",
+    "name": "Customer Name",
+    "phone": "Mobile",
+    "flat_or_address": "Address",
+    "plan_code": "Package",
+    "custom_price": "Custom",
+    "start_date": "Start",
+    "notes": "Notes"
+  },
+  "vehicle_groups": [
+    {
+      "type": "Veh1 Type",
+      "number_plate": "Veh1 Plate",
+      "model": "Veh1 Model",
+      "colour": "Veh1 Colour"
+    },
+    {
+      "type": "Veh2 Type",
+      "number_plate": "Veh2 Plate",
+      "model": "Veh2 Model",
+      "colour": "Veh2 Colour"
+    }
+  ],
+  "plan_aliases": {
+    "Car": "CAR",
+    "Car+Bike": "CAR_BIKE"
+  },
+  "defaults": {
+    "start_date": "2026-12-01",
+    "plan_code": "CAR"
+  }
+}

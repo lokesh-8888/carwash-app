@@ -93,9 +93,9 @@
   }
 
   function tabBarHtml(activeMode) {
-    return '<div class="chips" style="margin-bottom:14px;">' +
-      '<a href="#import" class="chip' + (activeMode === 'import' ? ' active' : '') + '" style="text-decoration:none;display:inline-flex;align-items:center;">Import Customers</a>' +
-      '<a href="#welcome" class="chip' + (activeMode === 'welcome' ? ' active' : '') + '" style="text-decoration:none;display:inline-flex;align-items:center;">Welcome Links</a>' +
+    return '<div class="chips mb-14">' +
+      '<a href="#import" class="chip chip-link' + (activeMode === 'import' ? ' active' : '') + '">Import Customers</a>' +
+      '<a href="#welcome" class="chip chip-link' + (activeMode === 'welcome' ? ' active' : '') + '">Welcome Links</a>' +
       '</div>';
   }
 
@@ -108,17 +108,17 @@
     root.innerHTML =
       tabBarHtml('import') +
       '<div class="card">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
-      '<h1 class="section-title" style="margin:0;">Import Customers (CSV)</h1>' +
+      '<div class="flex-between mb-10">' +
+      '<h1 class="section-title m-0">Import Customers (CSV)</h1>' +
       '<button type="button" class="btn btn-ghost btn-sm" id="btn-dl-template">Download Template</button>' +
       '</div>' +
-      '<p style="margin:0 0 12px;color:var(--muted);font-size:14px;">One row per vehicle (max 700 rows, 300 KB). Import only creates new customers and never modifies existing ones.</p>' +
-      '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">' +
-      '<label class="field-label" style="flex:1;min-width:180px;">Billing starts from (for blank start_date)<input class="input" type="date" id="imp-default-start" value="' + app.esc(fmt.istDayToday()) + '"></label>' +
-      '<label class="field-label" style="flex:2;min-width:220px;">CSV File<input class="input" type="file" id="imp-file" accept=".csv,text/csv"></label>' +
+      '<p class="m-0 mb-12 meta-md">One row per vehicle (max 700 rows, 300 KB). Import only creates new customers and never modifies existing ones.</p>' +
+      '<div class="flex-end">' +
+      '<label class="field-label field-flex-1-lg">Billing starts from (for blank start_date)<input class="input" type="date" id="imp-default-start" value="' + app.esc(fmt.istDayToday()) + '"></label>' +
+      '<label class="field-label field-flex-2-lg">CSV File<input class="input" type="file" id="imp-file" accept=".csv,text/csv"></label>' +
       '<button type="button" class="btn" id="btn-imp-preview">Preview CSV</button>' +
       '</div>' +
-      '<div id="imp-msg" style="margin-top:10px;"></div>' +
+      '<div id="imp-msg" class="mt-10"></div>' +
       '</div>' +
       '<div id="imp-preview-area"></div>';
 
@@ -194,7 +194,7 @@
 
       var summaryHtml =
         '<div class="card">' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
+        '<div class="flex-row mb-10">' +
         '<span class="pill pill-credit">Customers: ' + app.esc(data.counts.customers) + '</span>' +
         '<span class="pill pill-credit">Vehicles: ' + app.esc(data.counts.vehicles) + '</span>' +
         '<span class="pill ' + (errs.length ? 'pill-unpaid' : 'pill-paid') + '">Errors: ' + app.esc(errs.length) + '</span>' +
@@ -202,29 +202,29 @@
         '</div>';
 
       if (errs.length > 0) {
-        summaryHtml += '<div class="alert alert-danger" style="flex-direction:column;align-items:flex-start;margin:0 0 12px;">' +
-          '<strong>Fix these errors before importing:</strong><ul style="margin:6px 0 0;padding-left:18px;">' +
+        summaryHtml += '<div class="alert alert-danger alert-col">' +
+          '<strong>Fix these errors before importing:</strong><ul class="alert-list">' +
           errs.map(function (e) {
             return '<li>Row ' + app.esc(e.row) + ' (' + app.esc(e.field) + '): ' + app.esc(e.message) + '</li>';
           }).join('') + '</ul></div>';
       }
 
       if (warns.length > 0) {
-        summaryHtml += '<div class="alert alert-warn" style="flex-direction:column;align-items:flex-start;margin:0 0 12px;">' +
-          '<strong>Warnings (allowed):</strong><ul style="margin:6px 0 0;padding-left:18px;">' +
+        summaryHtml += '<div class="alert alert-warn alert-col">' +
+          '<strong>Warnings (allowed):</strong><ul class="alert-list">' +
           warns.map(function (w) {
             return '<li>Row ' + app.esc(w.row) + ' (' + app.esc(w.field) + '): ' + app.esc(w.message) + '</li>';
           }).join('') + '</ul></div>';
       }
 
       if (preview.length > 0) {
-        summaryHtml += '<div style="overflow-x:auto;"><table class="data-table">' +
+        summaryHtml += '<div class="table-wrap"><table class="data-table">' +
           '<thead><tr><th>Row</th><th>Customer</th><th>Vehicles</th><th>Plan &amp; Price</th><th>Billing Starts</th></tr></thead><tbody>' +
           preview.map(function (p) {
             return '<tr><td>' + app.esc(p.row) + '</td>' +
-              '<td><strong>' + app.esc(p.customer) + '</strong>' + (p.phone ? '<br><span style="font-size:12px;color:var(--muted);">' + app.esc(p.phone) + '</span>' : '') + '</td>' +
+              '<td><strong>' + app.esc(p.customer) + '</strong>' + (p.phone ? '<br><span class="meta-xs">' + app.esc(p.phone) + '</span>' : '') + '</td>' +
               '<td>' + app.esc((p.vehicles || []).join(', ')) + '</td>' +
-              '<td>' + app.esc(p.plan) + '<br><span style="font-size:12px;color:var(--muted);">' + app.esc(p.price_note) + '</span></td>' +
+              '<td>' + app.esc(p.plan) + '<br><span class="meta-xs">' + app.esc(p.price_note) + '</span></td>' +
               '<td>' + app.esc(p.start_label) + '</td></tr>';
           }).join('') +
           '</tbody></table></div>';
@@ -232,9 +232,9 @@
 
       if (errs.length === 0 && preview.length > 0) {
         summaryHtml +=
-          '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
-          '<label style="display:inline-flex;align-items:center;gap:8px;font-weight:600;min-height:44px;cursor:pointer;">' +
-          '<input type="checkbox" id="chk-imp-confirm" style="width:18px;height:18px;"> I checked the preview</label>' +
+          '<div class="confirm-row">' +
+          '<label class="confirm-label">' +
+          '<input type="checkbox" id="chk-imp-confirm" class="confirm-check"> I checked the preview</label>' +
           '<button type="button" class="btn" id="btn-imp-commit" disabled>Commit Import (' + app.esc(data.counts.customers) + ' customers)</button>' +
           '</div>';
       }
@@ -261,12 +261,12 @@
             return;
           }
           if (cRes.data.duplicate) {
-            prevEl.innerHTML = '<div class="card"><div class="alert alert-warn" style="margin:0;">Already imported: this exact CSV was already committed earlier. No duplicate rows were added.</div></div>';
+            prevEl.innerHTML = '<div class="card"><div class="alert alert-warn m-0">Already imported: this exact CSV was already committed earlier. No duplicate rows were added.</div></div>';
             return;
           }
           prevEl.innerHTML =
             '<div class="card">' +
-            '<div class="alert alert-info" style="margin:0 0 12px;">Imported ' + app.esc(cRes.data.counts.customers) + ' customers and ' + app.esc(cRes.data.counts.vehicles) + ' vehicles.</div>' +
+            '<div class="alert alert-info m-0 mb-12">Imported ' + app.esc(cRes.data.counts.customers) + ' customers and ' + app.esc(cRes.data.counts.vehicles) + ' vehicles.</div>' +
             '<a href="#welcome" class="btn">Go to Welcome Links &rarr;</a>' +
             '</div>';
         };
@@ -293,7 +293,7 @@
       slug: global.CarWashConfig ? global.CarWashConfig.getOwnerSlug() : ''
     });
     if (!res.ok) {
-      app.openModal('<p style="color:var(--bad-ink);">' + app.esc(app.plainError(res.error)) + '</p><button type="button" class="btn btn-ghost" id="btn-w-close">Close</button>');
+      app.openModal('<p class="text-bad">' + app.esc(app.plainError(res.error)) + '</p><button type="button" class="btn btn-ghost" id="btn-w-close">Close</button>');
       app.el('btn-w-close').onclick = function () {
         app.closeModal();
         if (sentAny) reload();
@@ -306,11 +306,11 @@
     var hasNext = idx + 1 < queue.length;
 
     app.openModal(
-      '<h3 style="margin:0 0 6px;">Send Welcome Link</h3>' +
-      '<p style="margin:0 0 10px;color:var(--muted);font-size:13px;">To: <strong>' + app.esc(d.name) + '</strong> (' + app.esc(d.phone) + ')</p>' +
-      '<textarea readonly rows="6" style="background:#f8fafc;">' + app.esc(d.message) + '</textarea>' +
-      '<p style="margin:8px 0 0;font-size:12px;color:var(--muted);">Marked as sent when you tap Send; check WhatsApp to confirm.</p>' +
-      '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;">' +
+      '<h3 class="m-0 mb-6">Send Welcome Link</h3>' +
+      '<p class="m-0 mb-10 meta-sm">To: <strong>' + app.esc(d.name) + '</strong> (' + app.esc(d.phone) + ')</p>' +
+      '<textarea readonly rows="6" class="bg-subtle">' + app.esc(d.message) + '</textarea>' +
+      '<p class="m-0 mt-8 meta-xs">Marked as sent when you tap Send; check WhatsApp to confirm.</p>' +
+      '<div class="modal-actions-14">' +
       '<button type="button" class="btn btn-ghost" id="btn-w-cancel">Close</button>' +
       (hasNext ? '<button type="button" class="btn btn-ghost" id="btn-w-next">Next &rarr;</button>' : '') +
       '<button type="button" class="btn" id="btn-w-send">Send on WhatsApp</button>' +
@@ -374,22 +374,22 @@
         actionCell = '<a href="#customer-' + app.esc(item.customer_id) + '" class="btn btn-ghost btn-sm">Add phone</a>';
       }
       return '<tr>' +
-        '<td><a href="#customer-' + app.esc(item.customer_id) + '" style="font-weight:600;color:var(--ink);text-decoration:none;">' + app.esc(item.name) + '</a>' +
-        '<br><span style="font-size:12px;color:var(--muted);">' + app.esc(item.flat_or_address || item.customer_id) + (item.phone ? ' &middot; ' + app.esc(item.phone) : '') + '</span></td>' +
-        '<td style="text-align:right;">' + actionCell + '</td></tr>';
+        '<td><a href="#customer-' + app.esc(item.customer_id) + '" class="link-ink">' + app.esc(item.name) + '</a>' +
+        '<br><span class="meta-xs">' + app.esc(item.flat_or_address || item.customer_id) + (item.phone ? ' &middot; ' + app.esc(item.phone) : '') + '</span></td>' +
+        '<td class="text-right">' + actionCell + '</td></tr>';
     }).join('') || '<tr><td colspan="2">No customers in this tab.</td></tr>';
 
     root.innerHTML =
       tabBarHtml('welcome') +
       '<div class="card">' +
-      '<h1 class="section-title" style="margin:0 0 10px;">Welcome Links</h1>' +
-      '<p style="margin:0 0 10px;font-size:13px;color:var(--muted);">Marked as sent when you tap Send; check WhatsApp to confirm.</p>' +
+      '<h1 class="section-title m-0 mb-10">Welcome Links</h1>' +
+      '<p class="m-0 mb-10 meta-sm">Marked as sent when you tap Send; check WhatsApp to confirm.</p>' +
       '<div class="chips">' +
       '<button type="button" class="chip' + (welcomeTab === 'to_send' ? ' active' : '') + '" data-wtab="to_send">To send (' + app.esc(toSend.length) + ')</button>' +
       '<button type="button" class="chip' + (welcomeTab === 'sent' ? ' active' : '') + '" data-wtab="sent">Sent (' + app.esc(sent.length) + ')</button>' +
       '<button type="button" class="chip' + (welcomeTab === 'no_phone' ? ' active' : '') + '" data-wtab="no_phone">No phone (' + app.esc(noPhone.length) + ')</button>' +
       '</div>' +
-      '<div style="overflow-x:auto;"><table class="data-table"><tbody>' + rowsHtml + '</tbody></table></div>' +
+      '<div class="table-wrap"><table class="data-table"><tbody>' + rowsHtml + '</tbody></table></div>' +
       '</div>';
 
     root.querySelectorAll('[data-wtab]').forEach(function (btn) {

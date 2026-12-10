@@ -91,6 +91,8 @@
   "r.legend_washed": "Washed",
   "r.legend_not_washed": "Not washed",
   "r.legend_not_active": "Not active",
+  "r.legend_not_recorded": "Not recorded yet",
+  "r.logging_started_note": "Daily records on this page start on {date}.",
   "r.calendar_summary": "Washed {washed} of {total} days so far",
   "r.no_vehicles": "No vehicles to show for this month.",
   "r.day_sheet_title": "{date}",

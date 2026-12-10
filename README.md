@@ -1,11 +1,6 @@
-# Car Wash App (Phase 0)
+# Car Wash App (`v0.0.8`)
 
-Static HTML/CSS/vanilla JS web app backed by Google Apps Script, Google Sheets, and Google Drive, hosted on Cloudflare Pages (`cw.datastrivelabs.in`).
-
-Phase 0 contains the repo foundation and three technical risk spikes:
-1. **Spike 1 (`web/spikes/api-test.html`)**: Apps Script `POST` (`Content-Type: text/plain`) and redirect handling.
-2. **Spike 2 (`web/spikes/photo-test.html`)**: Client-side canvas compression (<=1024px, JPEG 0.6) + private Drive upload & retrieval.
-3. **Spike 3 (`web/spikes/qr-test.html`)**: Client-side UPI QR generation with two-decimal amounts (`BR-8`).
+Static HTML/CSS/vanilla JS web app backed by Google Apps Script, Google Sheets, and Google Drive, hosted on Cloudflare Pages (`cw.datastrivelabs.in`). Phase 0 `web/spikes/` pages were removed in `v0.0.8` (`D-63`).
 
 ## Run Locally
 
@@ -39,7 +34,9 @@ Then open the URL printed by `serve` (for example `http://localhost:3000`).
 - `node scripts/scan-secrets.js` — `S-16` secret/ID scan across working tree and full git commit history.
 - `node scripts/check-structure.js` — Verifies manifest structure against [`scripts/structure-manifest.json`](scripts/structure-manifest.json).
 - `node --env-file=.env scripts/check-headers.js` — Verifies deployed Cloudflare Pages security/cache headers (`PAGES_URL`).
-- Live integration suites (`--env-file=.env`): `api-tests.js`, `api-tests-billing.js`, `api-tests-worker.js`, `api-tests-owner.js`, `api-tests-manage.js`, `api-tests-report.js`, `api-tests-ops.js`, `api-tests-security.js`, `api-tests-isolation.js`.
+- `node scripts/export-i18n-review.js` — Verifies worker `en.json`/`te.json` key parity and writes `docs/handover/telugu-review.md`.
+- `node scripts/prepare-import.js --in private/<raw>.csv --out private/<ready>.csv [--map private/<map>.json]` — Local-only CSV/TSV cleanup (`private/` only, prints counts/rows only).
+- Live integration suites (`--env-file=.env`): `api-tests.js`, `api-tests-billing.js`, `api-tests-worker.js`, `api-tests-owner.js`, `api-tests-manage.js`, `api-tests-report.js`, `api-tests-ops.js`, `api-tests-security.js`, `api-tests-isolation.js`, `api-tests-pilot.js`.
 
 ## Deploy
 

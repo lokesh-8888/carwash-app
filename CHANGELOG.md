@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.0.8 — Phase 7: Pilot build
+- **Enforced CSP & Public Site Hygiene (`D-57`, `D-63`):** Removed all inline styles across `/owner` and `/worker` into CSS classes, enforced `Content-Security-Policy` on `/owner/*` and `/worker/*` in `web/_headers` (with rollback comment), deleted `web/spikes/`, made `web/index.html` a neutral `noindex,nofollow` static page, and added `web/robots.txt`. Updated `check-security-static.js` and `check-headers.js` to fail on CSP regressions or spike references.
+- **Customer Calendar `logging_started_on` (`D-58`):** Added `Settings.logging_started_on` (`YYYY-MM-DD`, blank = no restriction) with `owner.updateSettings` validation, settings UI field, `not_recorded` day state & legend/note on `/r/`, `GoLive.gs` blank warning, and `ReportCore`/`Tests.gs` coverage.
+- **Read-Only Invoice Preview (`D-59`):** Added `owner.previewInvoices` (`Invoices.gs`, `ReportCore.buildInvoicePreviewFromRun`) and `Preview` button + confirmation summary on `/owner/#invoices` with zero Sheet/Audit writes.
+- **Pilot Summary & Local Import Prep (`D-60`, `D-61`):** Added `PilotCore.gs` + editor-only `pilotSummary()` in `Pilot.gs`, local-only `scripts/prepare-import.js` (`private/` path-locked), `scripts/export-i18n-review.js` (`docs/handover/telugu-review.md`), and `scripts/api-tests-pilot.js`.
+- **Pilot Docs & Requirements `v1.1` (`D-62`):** Updated `docs/requirements.md` to `v1.1` from `docs/requirements-fixes.md`, completed `docs/handover/owner-handover.md`, and added `pilot-plan.md`, `worker-guide.md`, `reconciliation-log-template.md`, `docs/go-live-signoff.md`, and `docs/phase7-report.md`.
+
 ## v0.0.7 — Phase 6b: Security verification, restore rehearsal & multi-owner readiness
 - **Multi-owner storage namespacing (`D-47`, `D-54`):** Added [`web/shared/storage.js`](web/shared/storage.js) (`cw:<slug>:<name>`, `cw_worker_db_<slug>`, single-shot legacy migration, `cw:last-slug` only un-namespaced key), wired across `config.js`, `i18n.js`, `worker/`, `owner/`, and `r/` plus `sw.js` `?o=` offline matching and `test2` placeholder handling in `owners.json`.
 - **Owner setup, weak-PIN & formula safety (`D-48`, `D-49`):** Standalone Sheet creation in `Setup.gs` (`INITIAL_BUSINESS_NAME`, `INITIAL_SLUG`, `ENV=prod` default, elapsed timing), editor-only `setupOwnerPin()`, `isWeakPin` + `pickStrongWorkerPin` in `AuthCore.gs`/`Auth.gs`/`Manage.gs`, `ownerChangeVpa` from empty VPA (`'(not set)'`), and `FREE_TEXT_COLUMNS` `'@'` plain-text formatting across `Schema.gs`/`Sheet.gs`/`Setup.gs`/`Manage.gs`.

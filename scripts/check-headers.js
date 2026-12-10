@@ -58,8 +58,8 @@ async function checkTarget(route) {
   if (route === '/worker/' || route === '/worker/sw.js' || route === '/worker/manifest.webmanifest') {
     assert.ok(pp.includes('camera=(self)'), `${route}: Permissions-Policy must allow camera=(self)`);
     assert.ok(pp.includes('payment=()'), `${route}: Permissions-Policy must block payment=()`);
-    assert.equal(csp, '', `${route}: /worker must NOT enforce CSP yet`);
-    assert.ok(cspRo.includes("default-src 'none'"), `${route}: missing report-only CSP`);
+    assert.equal(cspRo, '', `${route}: Report-Only CSP must be removed (D-57)`);
+    assert.ok(csp.includes("default-src 'none'") && csp.includes("script-src 'self'") && csp.includes("style-src 'self'"), `${route}: missing enforced CSP (D-57)`);
   }
   if (route === '/worker/sw.js' || route === '/worker/manifest.webmanifest' || route === '/owners.json') {
     assert.ok(cc.includes('no-cache'), `${route}: Cache-Control must include no-cache (${cc})`);
@@ -67,13 +67,14 @@ async function checkTarget(route) {
   if (route === '/owner/') {
     assert.ok(cc.includes('no-store'), `/owner/: Cache-Control must include no-store (${cc})`);
     assert.ok(pp.includes('camera=()'), `/owner/: Permissions-Policy must disable camera`);
-    assert.equal(csp, '', `/owner/: must NOT enforce CSP yet`);
-    assert.ok(cspRo.includes("default-src 'none'"), `/owner/: missing report-only CSP`);
+    assert.equal(cspRo, '', `/owner/: Report-Only CSP must be removed (D-57)`);
+    assert.ok(csp.includes("default-src 'none'") && csp.includes("script-src 'self'") && csp.includes("style-src 'self'"), `/owner/: missing enforced CSP (D-57)`);
   }
   if (route === '/r/') {
     assert.ok(cc.includes('no-store'), `/r/: Cache-Control must include no-store (${cc})`);
     assert.equal(h.get('x-robots-tag'), 'noindex, nofollow', `/r/: missing X-Robots-Tag`);
     assert.ok(pp.includes('camera=()'), `/r/: Permissions-Policy must disable camera`);
+    assert.equal(cspRo, '', `/r/: unexpected Report-Only CSP`);
     assert.ok(csp.includes("default-src 'none'") && csp.includes('script-src'), `/r/: missing enforced CSP`);
   }
 

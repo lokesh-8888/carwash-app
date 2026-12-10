@@ -8,12 +8,12 @@
 (function (global) {
     'use strict';
 
-  var SLUG_RE = /^[a-z0-9-]{2,40}$/;
-    var RESERVED_SEGMENTS = { worker: true, owner: true, r: true, spikes: true, shared: true, vendor: true, icons: true };
+    var SLUG_RE = /^[a-z0-9-]{2,40}$/;
+  var RESERVED_SEGMENTS = { worker: true, owner: true, r: true, shared: true, vendor: true, icons: true };
 
-  function validSlug(val) {
-    return typeof val === 'string' && SLUG_RE.test(val);
-  }
+    function validSlug(val) {
+        return typeof val === 'string' && SLUG_RE.test(val);
+    }
 
   function readExplicitSlugInfo(loc) {
     var locationObj = loc || global.location || {};
@@ -73,6 +73,7 @@
 
     global.CarWashConfig = {
         resolveOwnerSlug: resolveOwnerSlug,
+        getOwnerSlug: function (loc) { return resolveOwnerSlug(loc) || ''; },
         getApiUrl: getApiUrl
     };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -8,25 +8,24 @@
 (function () {
     'use strict';
 
-  var BACKOFF_MS = [5000, 15000, 45000, 300000];
+    var BACKOFF_MS = [5000, 15000, 45000, 300000];
 
-  var state = {
-    slug: null,
-    apiUrl: null,
-    session: null,
-    view: 'list',
-    dayMode: 'today',
-    vehicles: [],
-    myCount: 0,
-    queueItems: [],
-    pendingTarget: null,
-    flushing: false,
-    backoffIdx: 0,
-    retryTimer: null,
-    waitingWorker: null,
-    lastRetryFn: null,
-    debug: new URLSearchParams(window.location.search).get('debug') === '1'
-  };
+    var state = {
+        slug: null,
+        session: null,
+        view: 'list',
+        dayMode: 'today',
+        vehicles: [],
+        myCount: 0,
+        queueItems: [],
+        pendingTarget: null,
+        flushing: false,
+        backoffIdx: 0,
+        retryTimer: null,
+        waitingWorker: null,
+        lastRetryFn: null,
+        debug: new URLSearchParams(window.location.search).get('debug') === '1'
+    };
 
     function el(id) { return document.getElementById(id); }
     function t(k, v) { return window.CarWashI18n.t(k, v); }
@@ -50,35 +49,35 @@
         return out.slice(0, 28);
     }
 
-  function generateDeviceId() {
-    var existing = window.CarWashStorage.get(state.slug, 'device_id');
-    if (existing) return existing;
-    var created = generateWashId();
-    window.CarWashStorage.set(state.slug, 'device_id', created);
-    return created;
-  }
-
-  function loadSession() {
-    try {
-      var s = window.CarWashStorage.getJson(state.slug, 'worker_session');
-      if (!s || !s.token || (Date.now() - Number(s.savedAt || 0)) > 30 * 86400000) {
-        return null;
-      }
-      return s;
-    } catch (e) {
-      return null;
+    function generateDeviceId() {
+        var existing = window.CarWashStorage.get(state.slug, 'device_id');
+        if (existing) return existing;
+        var created = generateWashId();
+        window.CarWashStorage.set(state.slug, 'device_id', created);
+        return created;
     }
-  }
 
-  function saveSession(sessionObj) {
-    window.CarWashStorage.setJson(state.slug, 'worker_session', sessionObj);
-    state.session = sessionObj;
-  }
+    function loadSession() {
+        try {
+            var s = window.CarWashStorage.getJson(state.slug, 'worker_session');
+            if (!s || !s.token || (Date.now() - Number(s.savedAt || 0)) > 30 * 86400000) {
+                return null;
+            }
+            return s;
+        } catch (e) {
+            return null;
+        }
+    }
 
-  function clearSessionOnly() {
-    window.CarWashStorage.remove(state.slug, 'worker_session');
-    state.session = null;
-  }
+    function saveSession(sessionObj) {
+        window.CarWashStorage.setJson(state.slug, 'worker_session', sessionObj);
+        state.session = sessionObj;
+    }
+
+    function clearSessionOnly() {
+        window.CarWashStorage.remove(state.slug, 'worker_session');
+        state.session = null;
+    }
 
     function clearError() {
         el('banner-error').classList.add('hidden');
@@ -146,24 +145,24 @@
             : window.CarWashFormat.istDayToday();
     }
 
-  function saveListCache(dayKey, vehicles, myCount) {
-    try {
-      window.CarWashStorage.setJson(state.slug, 'worker_list_' + state.dayMode, {
-        dayKey: dayKey,
-        vehicles: vehicles,
-        myCount: myCount
-      });
-    } catch (e) {}
-  }
-
-  function loadListCache(dayKey) {
-    try {
-      var parsed = window.CarWashStorage.getJson(state.slug, 'worker_list_' + state.dayMode);
-      return parsed && parsed.dayKey === dayKey ? parsed : null;
-    } catch (e) {
-      return null;
+    function saveListCache(dayKey, vehicles, myCount) {
+        try {
+            window.CarWashStorage.setJson(state.slug, 'worker_list_' + state.dayMode, {
+                dayKey: dayKey,
+                vehicles: vehicles,
+                myCount: myCount
+            });
+        } catch (e) { }
     }
-  }
+
+    function loadListCache(dayKey) {
+        try {
+            var parsed = window.CarWashStorage.getJson(state.slug, 'worker_list_' + state.dayMode);
+            return parsed && parsed.dayKey === dayKey ? parsed : null;
+        } catch (e) {
+            return null;
+        }
+    }
 
     function renderVehicles() {
         var listEl = el('vehicle-list');
@@ -195,10 +194,10 @@
             var typeLabel = v.type === 'bike' ? t('vehicle_bike') : t('vehicle_car');
 
             html += '<li class="vehicle-item">' +
-                '<button type="button" class="' + cls + '" data-vid="' + esc(v.vehicle_id) + '" data-washed="' + (isWashed ? '1' : '0') + '" data-washed-at="' + esc(v.washed_at || '') + '">' +
-                '<div><div class="plate-last4">' + esc(v.plate_last4) + '</div>' +
-                '<div class="veh-meta">' + esc(typeLabel) + ' &middot; ' + esc(v.customer_display_name) + '</div></div>' +
-                '<span class="' + pillCls + '">' + esc(statusText) + '</span>' +
+                '<button type="button" class="' + cls + '" data-vid="' + v.vehicle_id + '" data-washed="' + (isWashed ? '1' : '0') + '" data-washed-at="' + (v.washed_at || '') + '">' +
+                '<div><div class="plate-last4">' + v.plate_last4 + '</div>' +
+                '<div class="veh-meta">' + typeLabel + ' &middot; ' + v.customer_display_name + '</div></div>' +
+                '<span class="' + pillCls + '">' + statusText + '</span>' +
                 '</button></li>';
         }
         listEl.innerHTML = html;
@@ -214,25 +213,25 @@
         var html = '';
         for (var i = 0; i < failed.length; i++) {
             var item = failed[i];
-            html += '<li class="vehicle-item card" style="margin-bottom:8px;">' +
+            html += '<li class="vehicle-item card problem-card">' +
                 '<div><strong>' + esc(item.plate_last4 || item.vehicleId) + '</strong> — ' + esc(item.lastError || t('err_GENERIC')) + '</div>' +
-                '<button type="button" class="danger" style="margin-top:8px;" data-discard="' + esc(item.washId) + '">' + esc(t('btn_discard')) + '</button>' +
+                '<button type="button" class="danger mt-8" data-discard="' + esc(item.washId) + '">' + esc(t('btn_discard')) + '</button>' +
                 '</li>';
         }
         el('problems-list').innerHTML = html;
     }
 
-  async function refreshQueueState() {
-    if (!state.slug) return;
-    try {
-      state.queueItems = await window.WorkerQueue.getAll(state.slug);
-      renderHeaderStats();
-      renderVehicles();
-      renderProblems();
-    } catch (e) {
-      showError(t('idb_unavailable'));
+    async function refreshQueueState() {
+        if (!state.slug) return;
+        try {
+            state.queueItems = await window.WorkerQueue.getAll(state.slug);
+            renderHeaderStats();
+            renderVehicles();
+            renderProblems();
+        } catch (e) {
+            showError(t('idb_unavailable'));
+        }
     }
-  }
 
     async function fetchList(showErrors) {
         if (!state.session) return;
@@ -247,7 +246,7 @@
         var res = await window.CarWashApi.call('worker.listToday', {
             token: state.session.token,
             day: state.dayMode
-        }, state.apiUrl ? { apiUrl: state.apiUrl } : undefined);
+        });
 
         if (!res.ok) {
             if (res.error && (res.error.code === 'UNAUTHENTICATED' || res.error.code === 'NOT_ALLOWED')) {
@@ -276,83 +275,83 @@
         navigate('#/login');
     }
 
-  async function flushQueue() {
-    if (state.flushing || !state.session || !navigator.onLine) return;
-    state.flushing = true;
-    clearTimeout(state.retryTimer);
+    async function flushQueue() {
+        if (state.flushing || !state.session || !navigator.onLine) return;
+        state.flushing = true;
+        clearTimeout(state.retryTimer);
 
-    try {
-      var items = await window.WorkerQueue.getAll(state.slug);
-      var pending = items.filter(function (q) { return q.state === 'pending'; });
-      if (pending.length === 0) {
-        state.backoffIdx = 0;
-        return;
-      }
+        try {
+            var items = await window.WorkerQueue.getAll(state.slug);
+            var pending = items.filter(function (q) { return q.state === 'pending'; });
+            if (pending.length === 0) {
+                state.backoffIdx = 0;
+                return;
+            }
 
-      var item = pending[0];
-      var tSend0 = performance.now();
-      var base64 = await window.WorkerCamera.blobToBase64(item.blob);
-      var res = await window.CarWashApi.call('worker.logWash', {
-        token: state.session.token,
-        washId: item.washId,
-        vehicleId: item.vehicleId,
-        photoBase64: base64,
-        capturedAt: item.capturedAt,
-        day: item.day,
-        confirmAgain: Boolean(item.confirmAgain)
-      }, state.apiUrl ? { apiUrl: state.apiUrl } : undefined);
-      var uploadMs = Math.round(performance.now() - tSend0);
+            var item = pending[0];
+            var tSend0 = performance.now();
+            var base64 = await window.WorkerCamera.blobToBase64(item.blob);
+            var res = await window.CarWashApi.call('worker.logWash', {
+                token: state.session.token,
+                washId: item.washId,
+                vehicleId: item.vehicleId,
+                photoBase64: base64,
+                capturedAt: item.capturedAt,
+                day: item.day,
+                confirmAgain: Boolean(item.confirmAgain)
+            });
+            var uploadMs = Math.round(performance.now() - tSend0);
 
-      if (res.ok) {
-        await window.WorkerQueue.remove(item.washId, state.slug);
-        state.backoffIdx = 0;
-        if (item.day === 'today' && typeof res.data.my_count === 'number') {
-          state.myCount = res.data.my_count;
+            if (res.ok) {
+                await window.WorkerQueue.remove(item.washId, state.slug);
+                state.backoffIdx = 0;
+                if (item.day === 'today' && typeof res.data.my_count === 'number') {
+                    state.myCount = res.data.my_count;
+                }
+                if (state.debug) {
+                    el('debug-footer').classList.remove('hidden');
+                    el('debug-footer').textContent = 'Debug: compress=' + (item.compressMs || 0) + ' ms, upload=' + uploadMs + ' ms, total=' + ((item.compressMs || 0) + uploadMs) + ' ms';
+                }
+                await refreshQueueState();
+                fetchList(false);
+                state.flushing = false;
+                flushQueue();
+                return;
+            }
+
+            var code = res.error ? res.error.code : 'SERVER_ERROR';
+            if (code === 'UNAUTHENTICATED' || code === 'NOT_ALLOWED') {
+                handleAuthFailure(res.error);
+                return;
+            }
+            if (code === 'ALREADY_WASHED') {
+                await window.WorkerQueue.remove(item.washId, state.slug);
+                await refreshQueueState();
+                showError(t('confirm_already_washed', { time: res.error.message || '' }));
+                state.flushing = false;
+                flushQueue();
+                return;
+            }
+            if (code === 'BAD_REQUEST' || code === 'NOT_FOUND') {
+                item.state = 'failed';
+                item.lastError = errorMessageFor(res.error);
+                await window.WorkerQueue.update(item, state.slug);
+                await refreshQueueState();
+                state.flushing = false;
+                flushQueue();
+                return;
+            }
+
+            // Retryable: NETWORK_ERROR, TIMEOUT, BUSY, SERVER_ERROR
+            item.attempts = (item.attempts || 0) + 1;
+            item.lastError = errorMessageFor(res.error);
+            await window.WorkerQueue.update(item, state.slug);
+            await refreshQueueState();
+            scheduleRetry();
+        } finally {
+            state.flushing = false;
         }
-        if (state.debug) {
-          el('debug-footer').classList.remove('hidden');
-          el('debug-footer').textContent = 'Debug: compress=' + (item.compressMs || 0) + ' ms, upload=' + uploadMs + ' ms, total=' + ((item.compressMs || 0) + uploadMs) + ' ms';
-        }
-        await refreshQueueState();
-        fetchList(false);
-        state.flushing = false;
-        flushQueue();
-        return;
-      }
-
-      var code = res.error ? res.error.code : 'SERVER_ERROR';
-      if (code === 'UNAUTHENTICATED' || code === 'NOT_ALLOWED') {
-        handleAuthFailure(res.error);
-        return;
-      }
-      if (code === 'ALREADY_WASHED') {
-        await window.WorkerQueue.remove(item.washId, state.slug);
-        await refreshQueueState();
-        showError(t('confirm_already_washed', { time: res.error.message || '' }));
-        state.flushing = false;
-        flushQueue();
-        return;
-      }
-      if (code === 'BAD_REQUEST' || code === 'NOT_FOUND') {
-        item.state = 'failed';
-        item.lastError = errorMessageFor(res.error);
-        await window.WorkerQueue.update(item, state.slug);
-        await refreshQueueState();
-        state.flushing = false;
-        flushQueue();
-        return;
-      }
-
-      // Retryable: NETWORK_ERROR, TIMEOUT, BUSY, SERVER_ERROR
-      item.attempts = (item.attempts || 0) + 1;
-      item.lastError = errorMessageFor(res.error);
-      await window.WorkerQueue.update(item, state.slug);
-      await refreshQueueState();
-      scheduleRetry();
-    } finally {
-      state.flushing = false;
     }
-  }
 
     function scheduleRetry() {
         clearTimeout(state.retryTimer);
@@ -439,7 +438,7 @@
                 name: name,
                 pin: pin,
                 deviceId: generateDeviceId()
-            }, state.apiUrl ? { apiUrl: state.apiUrl } : undefined);
+            });
 
             el('btn-login').disabled = false;
             el('btn-login').textContent = t('login_submit');
@@ -496,41 +495,41 @@
             state.pendingTarget = null;
             if (!file || !target) return;
 
-      try {
-        var compressed = await window.WorkerCamera.compressPhoto(file);
-        var item = {
-          washId: generateWashId(),
-          vehicleId: target.vehicleId,
-          plate_last4: target.plate_last4,
-          day: state.dayMode,
-          capturedAt: new Date().toISOString(),
-          blob: compressed.blob,
-          compressMs: compressed.compressMs,
-          confirmAgain: target.confirmAgain,
-          attempts: 0,
-          lastError: '',
-          state: 'pending'
-        };
-        await window.WorkerQueue.add(item, state.slug);
-        await refreshQueueState();
-        flushQueue();
-      } catch (err) {
-        if (err && err.code === 'PHOTO_TOO_LARGE') {
-          showError(t('err_PHOTO_TOO_LARGE'));
-        } else {
-          showError(t('idb_unavailable'));
-        }
-      }
-    });
+            try {
+                var compressed = await window.WorkerCamera.compressPhoto(file);
+                var item = {
+                    washId: generateWashId(),
+                    vehicleId: target.vehicleId,
+                    plate_last4: target.plate_last4,
+                    day: state.dayMode,
+                    capturedAt: new Date().toISOString(),
+                    blob: compressed.blob,
+                    compressMs: compressed.compressMs,
+                    confirmAgain: target.confirmAgain,
+                    attempts: 0,
+                    lastError: '',
+                    state: 'pending'
+                };
+                await window.WorkerQueue.add(item, state.slug);
+                await refreshQueueState();
+                flushQueue();
+            } catch (err) {
+                if (err && err.code === 'PHOTO_TOO_LARGE') {
+                    showError(t('err_PHOTO_TOO_LARGE'));
+                } else {
+                    showError(t('idb_unavailable'));
+                }
+            }
+        });
 
-    el('problems-list').addEventListener('click', async function (e) {
-      var btn = e.target.closest('button[data-discard]');
-      if (!btn) return;
-      if (!window.confirm(t('confirm_discard'))) return;
-      await window.WorkerQueue.remove(btn.getAttribute('data-discard'), state.slug);
-      await refreshQueueState();
-    });
-  }
+        el('problems-list').addEventListener('click', async function (e) {
+            var btn = e.target.closest('button[data-discard]');
+            if (!btn) return;
+            if (!window.confirm(t('confirm_discard'))) return;
+            await window.WorkerQueue.remove(btn.getAttribute('data-discard'), state.slug);
+            await refreshQueueState();
+        });
+    }
 
     function registerServiceWorker() {
         if (!('serviceWorker' in navigator)) return;
@@ -559,39 +558,39 @@
         });
     }
 
-  async function init() {
-    state.slug = window.CarWashConfig.resolveOwnerSlug();
-    try {
-      state.apiUrl = await window.CarWashConfig.getApiUrl();
-      if (!state.slug) {
+    async function init() {
         state.slug = window.CarWashConfig.resolveOwnerSlug();
-      }
-    } catch (cfgErr) {
-      await window.CarWashI18n.load('/shared/lang/');
-      applyTexts();
-      showError(cfgErr && cfgErr.message ? cfgErr.message : 'This owner is not set up yet.');
-      el('view-login').classList.add('hidden');
-      el('view-main').classList.add('hidden');
-      return;
+        try {
+            await window.CarWashConfig.getApiUrl();
+            if (!state.slug) {
+                state.slug = window.CarWashConfig.resolveOwnerSlug();
+            }
+        } catch (cfgErr) {
+            await window.CarWashI18n.load('/shared/lang/');
+            applyTexts();
+            showError(cfgErr && cfgErr.message ? cfgErr.message : 'This owner is not set up yet.');
+            el('view-login').classList.add('hidden');
+            el('view-main').classList.add('hidden');
+            return;
+        }
+        if (!state.slug) {
+            await window.CarWashI18n.load('/shared/lang/');
+            applyTexts();
+            showError('This owner is not set up yet.');
+            return;
+        }
+        window.CarWashStorage.migrateLegacyKeys(state.slug);
+        await window.CarWashI18n.load('/shared/lang/');
+        state.session = loadSession();
+        el('banner-offline').classList.toggle('hidden', navigator.onLine);
+        setupEvents();
+        applyTexts();
+        await refreshQueueState();
+        renderRoute();
+        registerServiceWorker();
+        flushQueue();
     }
-    if (!state.slug) {
-      await window.CarWashI18n.load('/shared/lang/');
-      applyTexts();
-      showError('This owner is not set up yet.');
-      return;
-    }
-    window.CarWashStorage.migrateLegacyKeys(state.slug);
-    await window.CarWashI18n.load('/shared/lang/');
-    state.session = loadSession();
-    el('banner-offline').classList.toggle('hidden', navigator.onLine);
-    setupEvents();
-    applyTexts();
-    await refreshQueueState();
-    renderRoute();
-    registerServiceWorker();
-    flushQueue();
-  }
 
-  init();
+    init();
 })();
 

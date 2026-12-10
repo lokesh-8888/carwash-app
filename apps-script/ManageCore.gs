@@ -232,7 +232,7 @@ function validateSettingsPatch(patch, hasInvoices, todayYmd) {
     business_name: true, owner_name: true, whatsapp_number: true, logo_url: true,
     billing_day: true, reminder_days: true, reminder_template: true,
     worker_language: true, photo_retention_days: true, default_country_code: true,
-    invoice_prefix: true, welcome_template: true, first_billing_month: true
+    invoice_prefix: true, welcome_template: true, first_billing_month: true, logging_started_on: true
   };
   var keys = Object.keys(patch || {});
   if (keys.length === 0) throw new Error('BAD_REQUEST: Empty settings patch.');
@@ -281,6 +281,24 @@ function validateSettingsPatch(patch, hasInvoices, todayYmd) {
       out[k] = validateWelcomeTemplate(val);
     } else if (k === 'first_billing_month') {
       out[k] = validateFirstBillingMonth(val, todayYmd);
+    } else if (k === 'logging_started_on') {
+      var ls = String(val === null || val === undefined ? '' : val).trim();
+      if (!ls) {
+        out[k] = '';
+      } else {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(ls)) {
+          throw new Error('BAD_REQUEST: logging_started_on must be YYYY-MM-DD or blank.');
+        }
+        var lsParts = ls.split('-');
+        var lsY = parseInt(lsParts[0], 10);
+        var lsM = parseInt(lsParts[1], 10);
+        var lsD = parseInt(lsParts[2], 10);
+        var dtCheck = new Date(Date.UTC(lsY, lsM - 1, lsD));
+        if (dtCheck.getUTCFullYear() !== lsY || (dtCheck.getUTCMonth() + 1) !== lsM || dtCheck.getUTCDate() !== lsD) {
+          throw new Error('BAD_REQUEST: logging_started_on is not a valid calendar date.');
+        }
+        out[k] = ls;
+      }
     } else if (k === 'whatsapp_number') {
       out[k] = normalisePhone(val, patch.default_country_code || '91');
     } else {

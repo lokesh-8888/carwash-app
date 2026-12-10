@@ -10,13 +10,13 @@
     function openAddWorkerModal(onDone) {
         var app = global.OwnerApp;
         app.openModal(
-            '<h3 style="margin:0 0 12px;">Add Worker</h3>' +
+            '<h3 class="m-0 mb-12">Add Worker</h3>' +
             '<form id="form-add-worker">' +
             '<label class="field-label">Name *<input name="name" required placeholder="Ravi"></label>' +
             '<label class="field-label">Phone *<input name="phone" required placeholder="9876543210"></label>' +
             '<label class="field-label">4-digit PIN (blank = auto-generate)<input name="pin" type="password" inputmode="numeric" maxlength="4" pattern="\\d{4}" placeholder="Leave blank to auto-generate"></label>' +
-            '<div id="add-wrk-err" style="color:var(--bad-ink);font-size:13px;margin:8px 0;"></div>' +
-            '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">' +
+            '<div id="add-wrk-err" class="form-err"></div>' +
+            '<div class="modal-actions">' +
             '<button type="button" class="btn btn-ghost" id="btn-cancel-wrk">Cancel</button>' +
             '<button type="submit" class="btn" id="btn-save-wrk">Create Worker</button>' +
             '</div></form>'
@@ -49,11 +49,11 @@
 
             if (res.data.pin) {
                 app.openModal(
-                    '<h3 style="margin:0 0 8px;">Worker Created</h3>' +
+                    '<h3 class="m-0 mb-8">Worker Created</h3>' +
                     '<p>Share this PIN with <strong>' + app.esc(res.data.worker.name) + '</strong>. It is shown only once:</p>' +
-                    '<div style="font-size:28px;font-weight:700;letter-spacing:4px;text-align:center;padding:12px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;margin:10px 0;">' +
+                    '<div class="pin-display">' +
                     app.esc(res.data.pin) + '</div>' +
-                    '<button type="button" class="btn" style="width:100%;" id="btn-done-wrk-pin">Done</button>'
+                    '<button type="button" class="btn w-100" id="btn-done-wrk-pin">Done</button>'
                 );
                 app.el('btn-done-wrk-pin').onclick = function () { app.closeModal(); onDone(); };
                 return;
@@ -66,12 +66,12 @@
     function openResetPinModal(worker, onDone) {
         var app = global.OwnerApp;
         app.openModal(
-            '<h3 style="margin:0 0 8px;">Reset PIN: ' + app.esc(worker.name) + '</h3>' +
-            '<p style="margin:0 0 10px;color:var(--muted);font-size:13px;">Resetting the PIN immediately ends any active worker session on their phone (D-24).</p>' +
+            '<h3 class="m-0 mb-8">Reset PIN: ' + app.esc(worker.name) + '</h3>' +
+            '<p class="m-0 mb-10 meta-sm">Resetting the PIN immediately ends any active worker session on their phone (D-24).</p>' +
             '<form id="form-reset-pin">' +
             '<label class="field-label">New 4-digit PIN (blank = auto-generate)<input name="pin" type="password" inputmode="numeric" maxlength="4" pattern="\\d{4}" placeholder="Leave blank to auto-generate"></label>' +
-            '<div id="rpin-err" style="color:var(--bad-ink);font-size:13px;margin:8px 0;"></div>' +
-            '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">' +
+            '<div id="rpin-err" class="form-err"></div>' +
+            '<div class="modal-actions">' +
             '<button type="button" class="btn btn-ghost" id="btn-cancel-rpin">Cancel</button>' +
             '<button type="submit" class="btn" id="btn-save-rpin">Reset PIN</button>' +
             '</div></form>'
@@ -97,11 +97,11 @@
                 return;
             }
             app.openModal(
-                '<h3 style="margin:0 0 8px;">PIN Reset</h3>' +
+                '<h3 class="m-0 mb-8">PIN Reset</h3>' +
                 '<p>New PIN for <strong>' + app.esc(worker.name) + '</strong> (shown once):</p>' +
-                '<div style="font-size:28px;font-weight:700;letter-spacing:4px;text-align:center;padding:12px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;margin:10px 0;">' +
+                '<div class="pin-display">' +
                 app.esc(res.data.pin) + '</div>' +
-                '<button type="button" class="btn" style="width:100%;" id="btn-done-rpin">Done</button>'
+                '<button type="button" class="btn w-100" id="btn-done-rpin">Done</button>'
             );
             app.el('btn-done-rpin').onclick = function () { app.closeModal(); onDone(); };
         };
@@ -151,26 +151,26 @@
                 : '<button type="button" class="btn btn-ghost btn-sm" data-w-react="' + app.esc(w.worker_id) + '">Reactivate</button>';
 
             return '<tr>' +
-                '<td><strong>' + app.esc(w.name) + '</strong><br><span style="font-size:12px;color:var(--muted);">' + app.esc(w.worker_id) + ' &middot; ' + app.esc(w.phone) + '</span></td>' +
+                '<td><strong>' + app.esc(w.name) + '</strong><br><span class="meta-xs">' + app.esc(w.worker_id) + ' &middot; ' + app.esc(w.phone) + '</span></td>' +
                 '<td>' + pill + '</td>' +
-                '<td class="num"><strong>' + app.esc(stat.total) + '</strong><br><span style="font-size:12px;color:var(--muted);">' + app.esc(daysSummary) + '</span></td>' +
-                '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                '<td class="num"><strong>' + app.esc(stat.total) + '</strong><br><span class="meta-xs">' + app.esc(daysSummary) + '</span></td>' +
+                '<td><div class="flex-row-6">' +
                 '<button type="button" class="btn btn-ghost btn-sm" data-w-pin="' + app.esc(w.worker_id) + '">Reset PIN</button>' +
                 toggleBtn + '</div></td></tr>';
         }).join('') || '<tr><td colspan="4">No workers yet.</td></tr>';
 
         root.innerHTML =
             '<div class="card">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
-            '<h1 class="section-title" style="margin:0;">Workers (' + app.esc(workers.length) + ')</h1>' +
+            '<div class="flex-between mb-12">' +
+            '<h1 class="section-title m-0">Workers (' + app.esc(workers.length) + ')</h1>' +
             '<button type="button" class="btn" id="btn-add-worker">+ Add Worker</button>' +
             '</div>' +
-            '<form id="form-wrk-range" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">' +
-            '<label style="font-size:13px;">From<input name="from" type="date" value="' + app.esc(counts.from || '') + '"></label>' +
-            '<label style="font-size:13px;">To<input name="to" type="date" value="' + app.esc(counts.to || '') + '"></label>' +
+            '<form id="form-wrk-range" class="flex-end-8 mb-12">' +
+            '<label class="fs-13">From<input name="from" type="date" value="' + app.esc(counts.from || '') + '"></label>' +
+            '<label class="fs-13">To<input name="to" type="date" value="' + app.esc(counts.to || '') + '"></label>' +
             '<button type="submit" class="btn btn-ghost">Filter Counts</button>' +
             '</form>' +
-            '<div style="overflow-x:auto;">' +
+            '<div class="table-wrap">' +
             '<table class="data-table"><thead><tr><th>Worker</th><th>Status</th><th class="num">Washes (' + app.esc(counts.from) + ' .. ' + app.esc(counts.to) + ')</th><th>Actions</th></tr></thead><tbody>' +
             rowsHtml + '</tbody></table></div></div>';
 

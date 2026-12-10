@@ -80,7 +80,9 @@ function customerReport(actor, payload) {
     asOf: nowIstString(),
     today: todayYmd,
     month: win.month,
-    settings: settings,
+    settings: Object.assign({}, settings, {
+      logging_started_on: normalizeYmd_(settings.logging_started_on)
+    }),
     customer: normCustomer,
     vehicles: vehicles,
     washes: washes,

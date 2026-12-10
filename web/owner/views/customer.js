@@ -14,15 +14,15 @@
         var res = await app.api('getPhoto', { fileId: fileId, thumbnail: false });
         if (!res.ok) {
             app.openModal(
-                '<p style="color:var(--bad-ink);">' + app.esc(app.plainError(res.error)) + '</p>' +
+                '<p class="text-bad">' + app.esc(app.plainError(res.error)) + '</p>' +
                 '<button type="button" class="btn btn-ghost" id="btn-close-photo">Close</button>'
             );
             app.el('btn-close-photo').onclick = app.closeModal;
             return;
         }
         app.openModal(
-            '<img src="' + app.esc(res.data.dataUrl) + '" alt="Wash photo" style="width:100%;border-radius:8px;display:block;margin-bottom:12px;">' +
-            '<button type="button" class="btn btn-ghost" style="width:100%;" id="btn-close-photo">Close</button>'
+            '<img src="' + app.esc(res.data.dataUrl) + '" alt="Wash photo" class="photo-preview-img">' +
+            '<button type="button" class="btn btn-ghost w-100" id="btn-close-photo">Close</button>'
         );
         app.el('btn-close-photo').onclick = app.closeModal;
     }
@@ -37,7 +37,7 @@
         }).join('');
 
         app.openModal(
-            '<h3 style="margin:0 0 12px;">Edit Customer</h3>' +
+            '<h3 class="m-0 mb-12">Edit Customer</h3>' +
             '<form id="form-edit-cust">' +
             '<label class="field-label">Name *<input class="input" name="name" required value="' + app.esc(customer.name) + '"></label>' +
             '<label class="field-label">Flat / Address *<input class="input" name="flat_or_address" required value="' + app.esc(customer.flat_or_address) + '"></label>' +
@@ -45,8 +45,8 @@
             '<label class="field-label">Plan *<select class="input" name="plan_code">' + planOptions + '</select></label>' +
             '<label class="field-label">Custom Price (blank = use plan)<input class="input" name="custom_price" type="number" step="0.01" min="0" value="' + app.esc(customer.custom_price || '') + '"></label>' +
             '<label class="field-label">Start Date (YYYY-MM-DD)<input class="input" name="start_date" type="date" value="' + app.esc(customer.start_date || '') + '"></label>' +
-            '<div id="edit-cust-err" style="color:var(--bad-ink);font-size:13px;margin:8px 0;"></div>' +
-            '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">' +
+            '<div id="edit-cust-err" class="form-err"></div>' +
+            '<div class="modal-actions">' +
             '<button type="button" class="btn btn-ghost" id="btn-cancel-edit-cust">Cancel</button>' +
             '<button type="submit" class="btn" id="btn-save-edit-cust">Save Changes</button>' +
             '</div></form>'
@@ -92,15 +92,15 @@
         }).join('');
 
         app.openModal(
-            '<h3 style="margin:0 0 12px;">' + (isEdit ? 'Edit Vehicle' : 'Add Vehicle') + '</h3>' +
-            (!isEdit ? '<div class="alert alert-warn" style="margin-bottom:10px;font-size:13px;">Note: Adding a vehicle mid-month bills it for the full month (D-7).</div>' : '') +
+            '<h3 class="m-0 mb-12">' + (isEdit ? 'Edit Vehicle' : 'Add Vehicle') + '</h3>' +
+            (!isEdit ? '<div class="alert alert-warn mb-10 fs-13">Note: Adding a vehicle mid-month bills it for the full month (D-7).</div>' : '') +
             '<form id="form-veh">' +
             '<label class="field-label">Type *<select class="input" name="type">' + types + '</select></label>' +
             '<label class="field-label">Number Plate *<input class="input" name="number_plate" required placeholder="TS09AB1234" value="' + app.esc(v.number_plate) + '"></label>' +
             '<label class="field-label">Model<input class="input" name="model" placeholder="Swift" value="' + app.esc(v.model || '') + '"></label>' +
             '<label class="field-label">Colour<input class="input" name="colour" placeholder="White" value="' + app.esc(v.colour || '') + '"></label>' +
-            '<div id="veh-err" style="color:var(--bad-ink);font-size:13px;margin:8px 0;"></div>' +
-            '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">' +
+            '<div id="veh-err" class="form-err"></div>' +
+            '<div class="modal-actions">' +
             '<button type="button" class="btn btn-ghost" id="btn-cancel-veh">Cancel</button>' +
             '<button type="submit" class="btn" id="btn-save-veh">' + (isEdit ? 'Save' : 'Add Vehicle') + '</button>' +
             '</div></form>'
@@ -127,30 +127,13 @@
                 : await app.api('owner.addVehicle', {
                     customerId: customerId,
                     requestId: app.newId('veh'),
-                    vehicle: {
+                    fields: {
                         type: f.type.value,
                         number_plate: f.number_plate.value.trim(),
                         model: f.model.value.trim(),
                         colour: f.colour.value.trim()
                     }
                 });
-            if (!res.ok) {
-                btn.disabled = false;
-                btn.textContent = isEdit ? 'Save' : 'Add Vehicle';
-                errEl.textContent = app.plainError(res.error);
-                return;
-            }
-        })
-        : await app.api('owner.addVehicle', {
-            customerId: customerId,
-            requestId: app.newId('veh'),
-            fields: {
-                type: f.type.value,
-                number_plate: f.number_plate.value.trim(),
-                model: f.model.value.trim(),
-                colour: f.colour.value.trim()
-            }
-        });
         if (!res.ok) {
             btn.disabled = false;
             btn.textContent = isEdit ? 'Save' : 'Add Vehicle';
@@ -203,10 +186,10 @@
         var toggleBtn = v.active === 'Y'
             ? '<button type="button" class="btn btn-ghost btn-sm" data-veh-deact="' + app.esc(v.vehicle_id) + '">Deactivate</button>'
             : '<button type="button" class="btn btn-ghost btn-sm" data-veh-react="' + app.esc(v.vehicle_id) + '">Reactivate</button>';
-        return '<li style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;">' +
+        return '<li class="list-row">' +
             '<span><strong>' + app.esc(v.number_plate) + '</strong> &mdash; ' + app.esc(v.type) + ' ' + app.esc(v.model) + ' (' + app.esc(v.colour) + ')' +
             (v.active === 'Y' ? '' : ' <span class="pill pill-unpaid">Inactive</span>') + '</span>' +
-            '<span style="display:flex;gap:6px;">' +
+            '<span class="flex-row-6">' +
             '<button type="button" class="btn btn-ghost btn-sm" data-veh-edit="' + app.esc(v.vehicle_id) + '">Edit</button>' +
             toggleBtn + '</span></li>';
     }).join('') || '<li>No vehicles</li>';
@@ -214,7 +197,7 @@
     var washesHtml = (d.washes || []).map(function (w) {
         var photoBtn = w.photo_state === 'available'
             ? '<button type="button" class="btn btn-ghost btn-sm" data-photo="' + app.esc(w.photo_file_id) + '">View photo</button>'
-            : '<span style="color:var(--muted);font-size:13px;">Photo removed</span>';
+            : '<span class="meta-sm">Photo removed</span>';
         var srcBadge = (w.source === 'late' || w.source === 'manual') ? ' <span class="pill pill-partial">' + app.esc(w.source) + '</span>' : '';
         return '<tr><td>' + app.esc(fmt.formatIstDateTime(w.washed_at)) + srcBadge + '</td>' +
             '<td>' + app.esc(w.number_plate) + '</td><td>' + app.esc(w.worker_id) + '</td><td>' + photoBtn + '</td></tr>';
@@ -224,7 +207,7 @@
         var stCls = inv.status === 'Paid' ? 'pill-paid' : (inv.status === 'Partial' ? 'pill-partial' : (inv.status === 'Overpaid' ? 'pill-credit' : 'pill-unpaid'));
         var canPay = Number(inv.balance) > 0;
         return '<tr>' +
-            '<td><strong>' + app.esc(inv.invoice_ref) + '</strong><br><span style="font-size:12px;color:var(--muted);">' + app.esc(inv.month) + '</span></td>' +
+            '<td><strong>' + app.esc(inv.invoice_ref) + '</strong><br><span class="meta-xs">' + app.esc(inv.month) + '</span></td>' +
             '<td><span class="pill ' + stCls + '">' + app.esc(inv.status) + '</span></td>' +
             '<td class="num">' + app.esc(fmt.formatInr(inv.amount_due)) + '</td>' +
             '<td class="num">' + app.esc(fmt.formatInr(inv.balance)) + '</td>' +
@@ -238,7 +221,7 @@
         var tag = p.is_reversal ? ' <span class="pill pill-unpaid">Reversal</span>' : (p.is_reversed ? ' <span class="pill pill-partial">Reversed</span>' : '');
         var canCorrect = !p.is_reversal && !p.is_reversed;
         return '<tr>' +
-            '<td>' + app.esc(p.paid_on) + tag + '<br><span style="font-size:12px;color:var(--muted);">' + app.esc(p.mode) + (p.utr ? ' &middot; ' + app.esc(p.utr) : '') + '</span></td>' +
+            '<td>' + app.esc(p.paid_on) + tag + '<br><span class="meta-xs">' + app.esc(p.mode) + (p.utr ? ' &middot; ' + app.esc(p.utr) : '') + '</span></td>' +
             '<td>' + app.esc(p.invoice_ref || 'Unallocated') + '</td>' +
             '<td class="num">' + app.esc(fmt.formatInr(p.amount)) + '</td>' +
             '<td>' + (canCorrect ? '<button type="button" class="btn btn-ghost btn-sm" data-correct="' + app.esc(p.payment_id) + '" data-amt="' + app.esc(p.amount) + '">Correct</button>' : '') + '</td>' +
@@ -252,34 +235,34 @@
 
     var reportHtml =
         '<div class="card">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+        '<div class="flex-between">' +
         '<strong>Customer Report Link</strong>' +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+        '<div class="flex-row-6">' +
         (reportUrl ? '<button type="button" class="btn btn-ghost btn-sm" id="btn-copy-rlink">Copy</button>' : '') +
         (waShareUrl ? '<a class="btn btn-ghost btn-sm" href="' + app.esc(waShareUrl) + '" target="_blank" rel="noopener">Share WhatsApp</a>' : '') +
         '<button type="button" class="btn btn-ghost btn-sm" id="btn-regen-rlink">Regenerate</button>' +
         '</div></div>' +
         (linkData.needs_regenerate
-            ? '<p style="margin:8px 0 0;color:var(--warn-ink);font-size:13px;">Legacy token &mdash; tap Regenerate to create a shareable link.</p>'
-            : (reportUrl ? '<p style="margin:8px 0 0;font-size:13px;word-break:break-all;color:var(--muted);">' + app.esc(reportUrl) + '</p>' : '<p style="margin:8px 0 0;color:var(--muted);font-size:13px;">Report link unavailable.</p>')) +
+            ? '<p class="m-0 mt-8 fs-13 text-warn">Legacy token &mdash; tap Regenerate to create a shareable link.</p>'
+            : (reportUrl ? '<p class="m-0 mt-8 meta-sm break-all">' + app.esc(reportUrl) + '</p>' : '<p class="m-0 mt-8 meta-sm">Report link unavailable.</p>')) +
         '</div>';
 
     var notesHtml = notes.map(function (n) {
-        return '<div style="padding:8px 0;border-top:1px solid var(--border);font-size:14px;">' +
+        return '<div class="note-row">' +
             '<div><span class="pill ' + (n.kind === 'reminder' ? 'pill-partial' : (n.kind === 'followup_done' ? 'pill-paid' : 'pill-credit')) + '">' + app.esc(n.kind) + '</span> ' +
-            '<span style="font-size:12px;color:var(--muted);">' + app.esc(fmt.formatIstDateTime(n.created_at)) +
+            '<span class="meta-xs">' + app.esc(fmt.formatIstDateTime(n.created_at)) +
             (n.next_followup_date ? ' &middot; Follow-up: ' + app.esc(n.next_followup_date) : '') + '</span></div>' +
-            '<div style="margin-top:4px;">' + app.esc(n.note) + '</div></div>';
-    }).join('') || '<p style="margin:8px 0 0;color:var(--muted);font-size:13px;">No notes or reminders logged yet.</p>';
+            '<div class="mt-4">' + app.esc(n.note) + '</div></div>';
+    }).join('') || '<p class="m-0 mt-8 meta-sm">No notes or reminders logged yet.</p>';
 
     root.innerHTML =
-        '<p style="margin:0 0 10px;"><a href="#dues" style="color:var(--accent);text-decoration:none;font-weight:600;">&larr; Back to Dues</a></p>' +
+        '<p class="m-0 mb-10"><a href="#dues" class="link-accent">&larr; Back to Dues</a></p>' +
         '<div class="card">' +
-        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">' +
-        '<div><h1 style="margin:0;font-size:20px;">' + app.esc(c.name) + ' <span style="color:var(--muted);font-size:14px;">(' + app.esc(c.customer_id) + ')</span></h1>' +
-        '<p style="margin:4px 0;color:var(--muted);">' + app.esc(c.flat_or_address) + ' &middot; Phone: ' + app.esc(c.phone) + '</p>' +
-        '<p style="margin:4px 0;">Plan: <strong>' + app.esc(priceText) + '</strong> &middot; ' + app.esc(activeLabel) + '</p></div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+        '<div class="flex-between-start">' +
+        '<div><h1 class="m-0 fs-20">' + app.esc(c.name) + ' <span class="meta-md">(' + app.esc(c.customer_id) + ')</span></h1>' +
+        '<p class="my-4 text-muted">' + app.esc(c.flat_or_address) + ' &middot; Phone: ' + app.esc(c.phone) + '</p>' +
+        '<p class="my-4">Plan: <strong>' + app.esc(priceText) + '</strong> &middot; ' + app.esc(activeLabel) + '</p></div>' +
+        '<div class="flex-row">' +
         '<button type="button" class="btn btn-ghost" id="btn-edit-cust">Edit</button>' +
         (c.active === 'Y'
             ? '<button type="button" class="btn btn-ghost" id="btn-stop-cust">Stop</button>'
@@ -289,21 +272,21 @@
 
         reportHtml +
 
-        '<details class="card" open><summary style="font-weight:700;cursor:pointer;">Vehicles (' + d.vehicles.length + ')</summary>' +
-        '<div style="margin-top:8px;"><button type="button" class="btn btn-sm" id="btn-add-veh">+ Add Vehicle</button></div>' +
-        '<ul style="margin:8px 0 0;padding-left:0;list-style:none;">' + vehHtml + '</ul></details>' +
+        '<details class="card" open><summary class="summary-toggle">Vehicles (' + d.vehicles.length + ')</summary>' +
+        '<div class="mt-8"><button type="button" class="btn btn-sm" id="btn-add-veh">+ Add Vehicle</button></div>' +
+        '<ul class="list-plain">' + vehHtml + '</ul></details>' +
 
-        '<details class="card" open><summary style="font-weight:700;cursor:pointer;">Notes &amp; Follow-ups (' + notes.length + ')</summary>' +
-        '<form id="form-add-note" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">' +
-        '<label style="flex:2;min-width:200px;font-size:13px;">Note<input class="input" name="note" required maxlength="500" placeholder="Called customer, promised to pay..."></label>' +
-        '<label style="flex:1;min-width:140px;font-size:13px;">Follow-up Date<input class="input" name="nextDate" type="date" min="' + app.esc(fmt.istDayToday()) + '"></label>' +
+        '<details class="card" open><summary class="summary-toggle">Notes &amp; Follow-ups (' + notes.length + ')</summary>' +
+        '<form id="form-add-note" class="flex-end-8 mt-10">' +
+        '<label class="field-flex-2 fs-13">Note<input class="input" name="note" required maxlength="500" placeholder="Called customer, promised to pay..."></label>' +
+        '<label class="field-flex-1 fs-13">Follow-up Date<input class="input" name="nextDate" type="date" min="' + app.esc(fmt.istDayToday()) + '"></label>' +
         '<button type="submit" class="btn btn-sm" id="btn-save-note">Add Note</button>' +
         '</form>' +
-        '<div style="margin-top:8px;">' + notesHtml + '</div></details>' +
+        '<div class="mt-8">' + notesHtml + '</div></details>' +
 
-        '<details class="card" open><summary style="font-weight:700;cursor:pointer;">Invoices (' + d.invoices.length + ')</summary><div style="overflow-x:auto;margin-top:8px;"><table class="data-table"><thead><tr><th>Ref</th><th>Status</th><th class="num">Due</th><th class="num">Balance</th><th>Actions</th></tr></thead><tbody>' + invHtml + '</tbody></table></div></details>' +
-        '<details class="card" open><summary style="font-weight:700;cursor:pointer;">Payments (' + d.payments.length + ')</summary><div style="overflow-x:auto;margin-top:8px;"><table class="data-table"><thead><tr><th>Date / Mode</th><th>Invoice</th><th class="num">Amount</th><th>Action</th></tr></thead><tbody>' + payHtml + '</tbody></table></div></details>' +
-        '<details class="card"><summary style="font-weight:700;cursor:pointer;">Last 30 Washes (' + d.washes.length + ')</summary><div style="overflow-x:auto;margin-top:8px;"><table class="data-table"><thead><tr><th>When</th><th>Plate</th><th>Worker</th><th>Photo</th></tr></thead><tbody>' + washesHtml + '</tbody></table></div></details>';
+        '<details class="card" open><summary class="summary-toggle">Invoices (' + d.invoices.length + ')</summary><div class="table-wrap mt-8"><table class="data-table"><thead><tr><th>Ref</th><th>Status</th><th class="num">Due</th><th class="num">Balance</th><th>Actions</th></tr></thead><tbody>' + invHtml + '</tbody></table></div></details>' +
+        '<details class="card" open><summary class="summary-toggle">Payments (' + d.payments.length + ')</summary><div class="table-wrap mt-8"><table class="data-table"><thead><tr><th>Date / Mode</th><th>Invoice</th><th class="num">Amount</th><th>Action</th></tr></thead><tbody>' + payHtml + '</tbody></table></div></details>' +
+        '<details class="card"><summary class="summary-toggle">Last 30 Washes (' + d.washes.length + ')</summary><div class="table-wrap mt-8"><table class="data-table"><thead><tr><th>When</th><th>Plate</th><th>Worker</th><th>Photo</th></tr></thead><tbody>' + washesHtml + '</tbody></table></div></details>';
 
     app.el('btn-cust-mark-paid').addEventListener('click', function () {
         global.OwnerPaymentsView.openMarkPaidModal({

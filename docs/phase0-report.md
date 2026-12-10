@@ -1,5 +1,7 @@
 # Phase 0 Report
 
+> **Note (`D-63`, `v0.0.8`):** The Phase 0 `web/spikes/` pages listed below were removed in Phase 7 (`v0.0.8`) and remain available in git history.
+
 ## Spike Summary
 
 | Spike | What was built | What you verified yourself | What I must test by hand | Result | Risks found |

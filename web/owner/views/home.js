@@ -33,27 +33,27 @@
         if (dueFollowups.length) {
             folHtml =
                 '<div class="card">' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+                '<div class="flex-between mb-8">' +
                 '<strong>Today\'s Follow-ups (' + app.esc(dueFollowups.length) + ')</strong>' +
-                '<a href="#followups" style="font-size:13px;color:var(--accent);text-decoration:none;font-weight:600;">All follow-ups &rarr;</a>' +
+                '<a href="#followups" class="link-accent-sm">All follow-ups &rarr;</a>' +
                 '</div>' +
                 dueFollowups.slice(0, 8).map(function (f) {
                     var badge = f.overdue
                         ? '<span class="pill pill-unpaid">Overdue (' + app.esc(f.next_followup_date) + ')</span>'
                         : '<span class="pill pill-partial">Today</span>';
-                    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--border);flex-wrap:wrap;">' +
-                        '<div><a href="#customer-' + app.esc(f.customer_id) + '" style="font-weight:600;color:var(--ink);text-decoration:none;">' +
+                    return '<div class="list-row">' +
+                        '<div><a href="#customer-' + app.esc(f.customer_id) + '" class="link-ink">' +
                         app.esc(f.customer_name || f.customer_id) + '</a> ' + badge +
-                        '<div style="font-size:13px;color:var(--muted);margin-top:2px;">' + app.esc(f.note) + '</div></div>' +
+                        '<div class="meta-sm mt-4">' + app.esc(f.note) + '</div></div>' +
                         '<button type="button" class="btn btn-sm btn-ghost" data-fol-done="' + app.esc(f.customer_id) + '">Done</button>' +
                         '</div>';
                 }).join('') +
                 '</div>';
         } else {
             folHtml =
-                '<div class="card" style="display:flex;justify-content:space-between;align-items:center;">' +
+                '<div class="card flex-between">' +
                 '<span><strong>Follow-ups:</strong> No follow-ups due today.</span>' +
-                '<a href="#followups" style="font-size:13px;color:var(--accent);text-decoration:none;font-weight:600;">View all &rarr;</a>' +
+                '<a href="#followups" class="link-accent-sm">View all &rarr;</a>' +
                 '</div>';
         }
 
@@ -61,29 +61,29 @@
         app.setLastUpdated(d.as_of);
 
         var ops = d.ops || {};
-        var warnIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex-shrink:0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+        var warnIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="flex-shrink-0"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
         var opsBanners = '';
         if (ops.backup_stale) {
-            opsBanners += '<div class="alert alert-warn" style="justify-content:flex-start;">' + warnIcon +
+            opsBanners += '<div class="alert alert-warn alert-start">' + warnIcon +
                 '<div><strong>Backup warning:</strong> No verified backup in the last 10 days (last backup: ' +
                 app.esc(ops.last_backup_at ? fmt.formatIstDateTime(ops.last_backup_at) : 'Never') +
                 '). Tell Data Strive Labs.</div></div>';
         }
         if (ops.cleanup_stale) {
-            opsBanners += '<div class="alert alert-warn" style="justify-content:flex-start;">' + warnIcon +
+            opsBanners += '<div class="alert alert-warn alert-start">' + warnIcon +
                 '<div><strong>Photo cleanup warning:</strong> Cleanup has not run in the last 3 days (last run: ' +
                 app.esc(ops.last_cleanup_at ? fmt.formatIstDateTime(ops.last_cleanup_at) : 'Never') +
                 '). Tell Data Strive Labs.</div></div>';
         }
         if (ops.first_billing_month_missing) {
             opsBanners += '<div class="alert alert-warn">' +
-                '<div style="display:flex;align-items:center;gap:10px;">' + warnIcon +
+                '<div class="flex-center">' + warnIcon +
                 '<span><strong>First billing month not set:</strong> Set it in Settings before running monthly bills.</span></div>' +
                 '<a href="#settings" class="btn btn-sm btn-ghost">Settings</a></div>';
         }
 
         var opsCardHtml =
-            '<div class="card" style="font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
+            '<div class="card meta-sm flex-between">' +
             '<span><strong>Last backup:</strong> ' + app.esc(ops.last_backup_at ? fmt.formatIstDateTime(ops.last_backup_at) : 'Never') + '</span>' +
             '<span><strong>Last cleanup:</strong> ' + app.esc(ops.last_cleanup_at ? fmt.formatIstDateTime(ops.last_cleanup_at) : 'Never') + '</span>' +
             '<span><strong>First billing month:</strong> ' + app.esc(ops.first_billing_month || 'Not set') + '</span>' +
@@ -93,36 +93,41 @@
         var driveHtml = '';
         if (drive.available) {
             var warnBanner = drive.warn
-                ? '<div class="alert alert-warn" style="margin-top:8px;">Drive storage is at ' + app.esc(drive.percent) + '% (80%+ warning).</div>'
+                ? '<div class="alert alert-warn mt-8">Drive storage is at ' + app.esc(drive.percent) + '% (80%+ warning).</div>'
                 : '';
             driveHtml =
                 '<div class="card">' +
-                '<div style="display:flex;justify-content:space-between;font-weight:600;">' +
+                '<div class="flex-between font-semibold">' +
                 '<span>Google Drive Storage</span><span class="num">' + app.esc(drive.percent) + '% used</span></div>' +
-                '<div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:8px;">' +
-                '<div style="height:100%;width:' + Math.min(100, Number(drive.percent || 0)) + '%;background:' + (drive.warn ? '#b45309' : '#0b57d0') + ';"></div></div>' +
+                '<div class="drive-bar-track">' +
+                '<div id="drive-bar-fill" class="' + (drive.warn ? 'drive-bar-fill-warn' : 'drive-bar-fill') + '"></div></div>' +
                 warnBanner + '</div>';
         } else {
-            driveHtml = '<div class="card"><strong>Google Drive Storage:</strong> <span style="color:var(--muted);">not available</span></div>';
+            driveHtml = '<div class="card"><strong>Google Drive Storage:</strong> <span class="text-muted">not available</span></div>';
         }
 
-    root.innerHTML =
-      opsBanners +
-      '<div class="kpi-grid">' +
-      '<button type="button" class="kpi-card" data-jump="unpaid">' +
-      '<div class="kpi-label">Total Due</div><div class="kpi-val">' + app.esc(fmt.formatPaiseInr(d.total_due_paise)) + '</div></button>' +
-      '<button type="button" class="kpi-card" data-jump="paid">' +
-      '<div class="kpi-label">Collected This Month</div><div class="kpi-val">' + app.esc(fmt.formatPaiseInr(d.collected_this_month_paise)) + '</div></button>' +
-      '<button type="button" class="kpi-card" data-jump="unpaid">' +
-      '<div class="kpi-label">Unpaid Customers</div><div class="kpi-val">' + app.esc(d.unpaid_customers) + '</div></button>' +
-      '<button type="button" class="kpi-card" data-jump="partial">' +
-      '<div class="kpi-label">Partial Customers</div><div class="kpi-val">' + app.esc(d.partial_customers) + '</div></button>' +
-      '<button type="button" class="kpi-card" data-jump="all">' +
-      '<div class="kpi-label">Washes Today</div><div class="kpi-val">' + app.esc(d.washes_today) + '</div></button>' +
-      '</div>' +
-      folHtml +
-      driveHtml +
-      opsCardHtml;
+        root.innerHTML =
+            opsBanners +
+            '<div class="kpi-grid">' +
+            '<button type="button" class="kpi-card" data-jump="unpaid">' +
+            '<div class="kpi-label">Total Due</div><div class="kpi-val">' + app.esc(fmt.formatPaiseInr(d.total_due_paise)) + '</div></button>' +
+            '<button type="button" class="kpi-card" data-jump="paid">' +
+            '<div class="kpi-label">Collected This Month</div><div class="kpi-val">' + app.esc(fmt.formatPaiseInr(d.collected_this_month_paise)) + '</div></button>' +
+            '<button type="button" class="kpi-card" data-jump="unpaid">' +
+            '<div class="kpi-label">Unpaid Customers</div><div class="kpi-val">' + app.esc(d.unpaid_customers) + '</div></button>' +
+            '<button type="button" class="kpi-card" data-jump="partial">' +
+            '<div class="kpi-label">Partial Customers</div><div class="kpi-val">' + app.esc(d.partial_customers) + '</div></button>' +
+            '<button type="button" class="kpi-card" data-jump="all">' +
+            '<div class="kpi-label">Washes Today</div><div class="kpi-val">' + app.esc(d.washes_today) + '</div></button>' +
+            '</div>' +
+            folHtml +
+            driveHtml +
+            opsCardHtml;
+
+    var driveFill = app.el('drive-bar-fill');
+    if (driveFill && drive && drive.available) {
+      driveFill.style.width = Math.min(100, Number(drive.percent || 0)) + '%';
+    }
 
         root.querySelectorAll('[data-jump]').forEach(function (btn) {
             btn.addEventListener('click', function () {

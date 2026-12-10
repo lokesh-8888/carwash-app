@@ -29,10 +29,10 @@
         }).join('') || '<tr><td colspan="3">No line items.</td></tr>';
 
         app.openModal(
-            '<h2 style="margin:0 0 8px;">' + app.esc(inv.invoice_ref) + '</h2>' +
+            '<h2 class="m-0 mb-8">' + app.esc(inv.invoice_ref) + '</h2>' +
             (flags.length ? '<div class="alert alert-warn">Flags: ' + app.esc(flags.join(', ')) + '</div>' : '') +
             '<table class="data-table"><thead><tr><th>Plan</th><th>Days</th><th class="num">Amount</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-            '<button type="button" class="btn btn-ghost" style="width:100%;margin-top:12px;" id="btn-close-lines">Close</button>'
+            '<button type="button" class="btn btn-ghost w-100 mt-12" id="btn-close-lines">Close</button>'
         );
         app.el('btn-close-lines').onclick = app.closeModal;
     }
@@ -41,15 +41,15 @@
         var app = global.OwnerApp;
         var fmt = global.CarWashFormat;
         app.openModal(
-            '<h2 style="margin:0 0 8px;">Edit Amount — ' + app.esc(inv.invoice_ref) + '</h2>' +
-            '<p style="margin:0 0 12px;color:var(--muted);">Current amount: <strong>' + app.esc(fmt.formatInr(inv.amount_due)) + '</strong></p>' +
+            '<h2 class="m-0 mb-8">Edit Amount — ' + app.esc(inv.invoice_ref) + '</h2>' +
+            '<p class="m-0 mb-12 text-muted">Current amount: <strong>' + app.esc(fmt.formatInr(inv.amount_due)) + '</strong></p>' +
             '<form id="edit-amt-form">' +
             '<div class="form-row"><label for="edit-amt-val">New Amount (INR)</label>' +
             '<input id="edit-amt-val" type="number" step="0.01" min="0.01" value="' + app.esc(Number(inv.amount_due).toFixed(2)) + '" required></div>' +
             '<div class="form-row"><label for="edit-amt-reason">Reason (min 3 chars)</label>' +
             '<input id="edit-amt-reason" type="text" minlength="3" required></div>' +
-            '<div style="display:flex;gap:8px;">' +
-            '<button type="submit" class="btn" id="btn-save-amt" style="flex:1;">Save Amount</button>' +
+            '<div class="flex-row-nowrap">' +
+            '<button type="submit" class="btn flex-1" id="btn-save-amt">Save Amount</button>' +
             '<button type="button" class="btn btn-ghost" id="btn-cancel-amt">Cancel</button></div>' +
             '</form>'
         );
@@ -81,26 +81,67 @@
         var reload = function () { render(month); };
         app.setRefreshFn(reload);
 
-    var settings = await app.ensureSettings();
-    var firstBilling = (settings && settings.first_billing_month) ? String(settings.first_billing_month).slice(0, 7) : '';
-    var beforeFirst = Boolean(firstBilling && month < firstBilling);
+        var settings = await app.ensureSettings();
+        var firstBilling = (settings && settings.first_billing_month) ? String(settings.first_billing_month).slice(0, 7) : '';
+        var beforeFirst = Boolean(firstBilling && month < firstBilling);
 
     root.innerHTML =
       '<div class="alert alert-info">Invoices are generated automatically on your billing day. You can also run a past month below.</div>' +
       (firstBilling ? '<div class="alert alert-warn">Billing starts from <strong>' + app.esc(firstBilling) + '</strong>. Earlier months are disabled.</div>' : '') +
-      '<div class="card" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">' +
-      '<div style="flex:1;min-width:160px;"><label for="inv-month">Month</label><input id="inv-month" type="month"' + (firstBilling ? ' min="' + app.esc(firstBilling) + '"' : '') + ' value="' + app.esc(month) + '"></div>' +
+      '<div class="card flex-end">' +
+      '<div class="field-flex-1-md"><label for="inv-month">Month</label><input id="inv-month" type="month"' + (firstBilling ? ' min="' + app.esc(firstBilling) + '"' : '') + ' value="' + app.esc(month) + '"></div>' +
+      '<button type="button" class="btn btn-ghost" id="btn-preview-inv"' + (beforeFirst ? ' disabled' : '') + '>Preview</button>' +
       '<button type="button" class="btn" id="btn-run-inv"' + (beforeFirst ? ' disabled' : '') + '>Run Invoices Now</button>' +
       '</div>' +
+      '<div id="inv-preview"></div>' +
       '<div id="inv-summary"></div>' +
       '<div id="inv-list"><div class="card">Loading invoices...</div></div>';
+
+        var lastPreview = null;
 
         app.el('inv-month').addEventListener('change', function (e) {
             render(e.target.value);
         });
 
+        app.el('btn-preview-inv').addEventListener('click', async function () {
+            var pBtn = app.el('btn-preview-inv');
+            pBtn.disabled = true;
+            pBtn.textContent = 'Previewing...';
+            var pRes = await app.api('owner.previewInvoices', { month: month });
+            pBtn.disabled = false;
+            pBtn.textContent = 'Preview';
+            if (!pRes.ok) {
+                app.showError(app.plainError(pRes.error));
+                return;
+            }
+            var pv = pRes.data;
+            lastPreview = pv;
+            var pvRows = (pv.rows || []).map(function (r) {
+                var lineStr = (r.lines || []).map(function (ln) {
+                    return ln.label + ' (' + fmt.formatInr(ln.amount) + (ln.prorated ? ', pro-rated' : '') + ')';
+                }).join(', ');
+                return '<tr>' +
+                    '<td><strong>' + app.esc(r.name) + '</strong><br><span class="meta-xs">' + app.esc(r.customer_id) + '</span></td>' +
+                    '<td>' + app.esc(lineStr) + '</td>' +
+                    '<td class="num">' + app.esc(fmt.formatInr(r.amount_due_indicative)) + '</td>' +
+                    '<td>' + app.esc((r.flags || []).join(', ') || '-') + '</td></tr>';
+            }).join('');
+            app.el('inv-preview').innerHTML =
+                '<div class="card">' +
+                '<div class="flex-between mb-8"><h2 class="m-0 fs-16">Preview (' + app.esc(pv.month) + ') — Read-Only</h2>' +
+                '<span class="meta-sm">' + app.esc(pv.totals.customer_count) + ' customers &middot; Expected total: <strong>' + app.esc(fmt.formatInr(pv.totals.expected_total)) + '</strong></span></div>' +
+                '<p class="m-0 mb-10 meta-xs">' + app.esc(pv.note || '') + '</p>' +
+                (pvRows ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Customer</th><th>Lines</th><th class="num">Indicative Due</th><th>Flags</th></tr></thead><tbody>' + pvRows + '</tbody></table></div>'
+                    : '<p class="m-0 meta-sm">No new invoices would be generated for ' + app.esc(pv.month) + '.</p>') +
+                '</div>';
+        });
+
         app.el('btn-run-inv').addEventListener('click', async function () {
-            if (!window.confirm('Run invoices for ' + month + '? Existing invoices for this month will never be altered.')) return;
+            var confirmMsg = 'Run invoices for ' + month + '? Existing invoices for this month will never be altered.';
+            if (lastPreview && lastPreview.month === month && lastPreview.totals) {
+                confirmMsg = 'Run invoices for ' + month + '?\nExpected total: ' + fmt.formatInr(lastPreview.totals.expected_total) + ' across ' + lastPreview.totals.customer_count + ' customers.\nExisting invoices will never be altered.';
+            }
+            if (!window.confirm(confirmMsg)) return;
             var btn = app.el('btn-run-inv');
             btn.disabled = true;
             var runRes = await app.api('owner.runInvoices', { month: month });
@@ -140,12 +181,12 @@
             var canEdit = !inv.sent_at && Number(inv.amount_received || 0) === 0;
             var canQr = Number(inv.balance) > 0;
             return '<tr>' +
-                '<td><a href="#customer-' + app.esc(inv.customer_id) + '" style="font-weight:600;color:var(--accent);text-decoration:none;">' + app.esc(inv.invoice_ref) + '</a>' +
-                '<br><span style="font-size:12px;color:var(--muted);">' + app.esc(inv.customer_id) + (inv.sent_at ? ' &middot; Sent' : '') + '</span></td>' +
+                '<td><a href="#customer-' + app.esc(inv.customer_id) + '" class="link-accent">' + app.esc(inv.invoice_ref) + '</a>' +
+                '<br><span class="meta-xs">' + app.esc(inv.customer_id) + (inv.sent_at ? ' &middot; Sent' : '') + '</span></td>' +
                 '<td><span class="pill ' + stCls + '">' + app.esc(inv.status) + '</span></td>' +
                 '<td class="num">' + app.esc(fmt.formatInr(inv.amount_due)) + '</td>' +
                 '<td class="num">' + app.esc(fmt.formatInr(inv.balance)) + '</td>' +
-                '<td style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                '<td class="flex-row-6">' +
                 '<button type="button" class="btn btn-ghost btn-sm" data-lines="' + app.esc(inv.invoice_ref) + '">Lines</button>' +
                 (canQr ? '<button type="button" class="btn btn-ghost btn-sm" data-qr="' + app.esc(inv.invoice_ref) + '">QR</button>' : '') +
                 (canEdit ? '<button type="button" class="btn btn-ghost btn-sm" data-edit="' + app.esc(inv.invoice_ref) + '">Edit</button>' : '') +
@@ -154,7 +195,7 @@
         }).join('');
 
         app.el('inv-list').innerHTML =
-            '<div class="card" style="overflow-x:auto;"><table class="data-table">' +
+            '<div class="card table-wrap"><table class="data-table">' +
             '<thead><tr><th>Invoice</th><th>Status</th><th class="num">Due</th><th class="num">Balance</th><th>Actions</th></tr></thead>' +
             '<tbody>' + rowsHtml + '</tbody></table></div>';
 

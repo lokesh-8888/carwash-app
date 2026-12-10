@@ -149,6 +149,7 @@ function buildCalendar(params) {
   var cid = String(customer.customer_id || '');
   var startDate = reportNormalizeYmd_(customer.start_date);
   var endDate = reportNormalizeYmd_(customer.end_date);
+  var loggingStartedOn = reportNormalizeYmd_(params.loggingStartedOn);
   var retentionDays = Number(params.retentionDays || 90);
   var washes = params.washes || [];
 
@@ -214,6 +215,8 @@ function buildCalendar(params) {
         state = 'not_active';
       } else if (ymd > todayYmd) {
         state = 'future';
+      } else if (loggingStartedOn && ymd < loggingStartedOn) {
+        state = 'not_recorded';
       } else {
         state = 'not_washed';
       }
@@ -411,10 +414,12 @@ function shapeReport(params) {
   var todayYmd = reportNormalizeYmd_(params.today);
   var retentionDays = Number(settings.photo_retention_days || 90);
   var billingDay = Number(settings.billing_day || 1);
+  var loggingStartedOn = reportNormalizeYmd_(settings.logging_started_on);
 
   var calendar = buildCalendar({
     month: params.month,
     today: todayYmd,
+    loggingStartedOn: loggingStartedOn,
     customer: customer,
     vehicles: params.vehicles || [],
     washes: params.washes || [],
@@ -464,6 +469,7 @@ function shapeReport(params) {
     },
     retention_days: retentionDays,
     billing_day: billingDay,
+    logging_started_on: loggingStartedOn,
     vehicles: vehiclesOut,
     calendar: calendar,
     dues: dues,
@@ -471,5 +477,53 @@ function shapeReport(params) {
     contact: {
       whatsapp_number_digits: buildWhatsappDigits(settings.whatsapp_number, settings.default_country_code)
     }
+  };
+}
+
+/**
+ * Pure formatter for read-only invoice preview from BillingCore.generateInvoices output (D-59).
+ */
+function buildInvoicePreviewFromRun(gen, customers, month) {
+  var nameById = {};
+  var custList = customers || [];
+  for (var i = 0; i < custList.length; i++) {
+    nameById[String(custList[i].customer_id)] = String(custList[i].name || '');
+  }
+  var totalPaise = 0;
+  var rows = (gen && Array.isArray(gen.newInvoices) ? gen.newInvoices : []).map(function (inv) {
+    var parsed = null;
+    try {
+      parsed = typeof inv.line_items_json === 'string' ? JSON.parse(inv.line_items_json) : inv.line_items_json;
+    } catch (e) {
+      parsed = null;
+    }
+    var lines = (parsed && Array.isArray(parsed.lines) ? parsed.lines : []).map(function (ln) {
+      return {
+        label: String(ln.label || ln.plan_code || ''),
+        unit_price: Number(ln.unit_price || 0),
+        amount: Number(ln.amount || 0),
+        prorated: Boolean(ln.prorated)
+      };
+    });
+    var flags = (parsed && Array.isArray(parsed.flags)) ? parsed.flags.slice() : [];
+    var amt = Number(inv.amount_due || 0);
+    totalPaise += toPaise(amt);
+    return {
+      customer_id: String(inv.customer_id || ''),
+      name: nameById[String(inv.customer_id || '')] || String(inv.customer_id || ''),
+      lines: lines,
+      amount_due_indicative: fromPaise(toPaise(amt)),
+      flags: flags
+    };
+  });
+  return {
+    month: String(month || ''),
+    summary: gen && gen.summary ? gen.summary : {},
+    totals: {
+      expected_total: fromPaise(totalPaise),
+      customer_count: rows.length
+    },
+    rows: rows,
+    note: 'Preview only — nothing saved. Final unique paise are assigned when the invoice run happens.'
   };
 }

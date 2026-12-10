@@ -19,27 +19,27 @@
             return '<option value="' + app.esc(p.plan_code) + '">' + app.esc(p.label) + ' (' + app.esc(p.plan_code) + ' - ' + app.esc(p.price) + ')</option>';
         }).join('');
 
-    app.openModal(
-      '<h3 style="margin:0 0 12px;">Add Customer</h3>' +
-      '<form id="form-add-cust">' +
-      '<label class="field-label">Name *<input name="name" required placeholder="Ramesh Kumar"></label>' +
-      '<label class="field-label">Flat / Address *<input name="flat_or_address" required placeholder="A-101"></label>' +
-      '<label class="field-label">Phone *<input name="phone" required placeholder="9876543210"></label>' +
-      '<label class="field-label">Plan *<select name="plan_code" required>' + planOptions + '</select></label>' +
-      '<label class="field-label">Custom Price (optional)<input name="custom_price" type="number" step="0.01" min="0" placeholder="Leave blank for plan price"></label>' +
-      '<label class="field-label">Start Date<input name="start_date" type="date" value="' + app.esc(fmt.istDayToday()) + '"></label>' +
-      '<hr style="border:none;border-top:1px solid var(--line);margin:12px 0;">' +
-      '<div style="font-weight:700;margin-bottom:8px;">First Vehicle</div>' +
-      '<label class="field-label">Type *<select name="veh_type"><option value="car">Car</option><option value="bike">Bike</option></select></label>' +
-      '<label class="field-label">Number Plate *<input name="number_plate" required placeholder="TS09AB1234"></label>' +
-      '<label class="field-label">Model<input name="model" placeholder="Swift"></label>' +
-      '<label class="field-label">Colour<input name="colour" placeholder="White"></label>' +
-      '<div id="add-cust-err" style="color:var(--bad-ink);font-size:13px;margin:8px 0;"></div>' +
-      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">' +
-      '<button type="button" class="btn btn-ghost" id="btn-cancel-add-cust">Cancel</button>' +
-      '<button type="submit" class="btn" id="btn-save-add-cust">Create Customer</button>' +
-      '</div></form>'
-    );
+        app.openModal(
+            '<h3 class="m-0 mb-12">Add Customer</h3>' +
+            '<form id="form-add-cust">' +
+            '<label class="field-label">Name *<input name="name" required placeholder="Ramesh Kumar"></label>' +
+            '<label class="field-label">Flat / Address *<input name="flat_or_address" required placeholder="A-101"></label>' +
+            '<label class="field-label">Phone *<input name="phone" required placeholder="9876543210"></label>' +
+            '<label class="field-label">Plan *<select name="plan_code" required>' + planOptions + '</select></label>' +
+            '<label class="field-label">Custom Price (optional)<input name="custom_price" type="number" step="0.01" min="0" placeholder="Leave blank for plan price"></label>' +
+            '<label class="field-label">Start Date<input name="start_date" type="date" value="' + app.esc(fmt.istDayToday()) + '"></label>' +
+            '<hr class="divider-line">' +
+            '<div class="font-bold mb-8">First Vehicle</div>' +
+            '<label class="field-label">Type *<select name="veh_type"><option value="car">Car</option><option value="bike">Bike</option></select></label>' +
+            '<label class="field-label">Number Plate *<input name="number_plate" required placeholder="TS09AB1234"></label>' +
+            '<label class="field-label">Model<input name="model" placeholder="Swift"></label>' +
+            '<label class="field-label">Colour<input name="colour" placeholder="White"></label>' +
+            '<div id="add-cust-err" class="form-err"></div>' +
+            '<div class="modal-actions">' +
+            '<button type="button" class="btn btn-ghost" id="btn-cancel-add-cust">Cancel</button>' +
+            '<button type="submit" class="btn" id="btn-save-add-cust">Create Customer</button>' +
+            '</div></form>'
+        );
 
         app.el('btn-cancel-add-cust').onclick = app.closeModal;
         app.el('form-add-cust').onsubmit = async function (e) {
@@ -67,6 +67,34 @@
                     model: f.model.value.trim(),
                     colour: f.colour.value.trim()
                 }]
+            });
+            if (!res.ok) {
+                btn.disabled = false;
+                btn.textContent = 'Create Customer';
+                errEl.textContent = app.plainError(res.error);
+                return;
+            }
+            app.closeModal();
+            onDone();
+        };
+    }
+
+    async function render() {
+        var app = global.OwnerApp;
+        var root = app.el('app-root');
+        app.setRefreshFn(render);
+        root.innerHTML = '<div class="card">Loading customers...</div>';
+        var results = await Promise.all([
+            app.api('owner.listCustomerDirectory', {}),
+            app.api('owner.listPlans', {})
+        ]);
+        var res = results[0];
+        var plansRes = results[1];
+        if (!res.ok) {
+            root.innerHTML = '<div class="card">Could not load customers.</div>';
+            app.showError(app.plainError(res.error), render);
+            return;
+        }
 
         var allCustomers = res.data.customers || [];
                 var plans = (plansRes.ok && plansRes.data && plansRes.data.plans) ? plansRes.data.plans : [];
@@ -91,7 +119,7 @@
                         ? '<span class="pill pill-paid">Active</span>'
                         : '<span class="pill pill-unpaid">Stopped</span>';
                     return '<tr class="clickable" data-cid="' + app.esc(c.customer_id) + '">' +
-                        '<td><strong>' + app.esc(c.name) + '</strong><br><span style="font-size:12px;color:var(--muted);">' + app.esc(c.flat_or_address) + '</span></td>' +
+                        '<td><strong>' + app.esc(c.name) + '</strong><br><span class="meta-xs">' + app.esc(c.flat_or_address) + '</span></td>' +
                         '<td>' + app.esc(c.phone) + '</td>' +
                         '<td>' + app.esc(plates) + '</td>' +
                         '<td>' + statusPill + '</td>' +
@@ -101,13 +129,13 @@
                 var mobHtml = filtered.map(function (c) {
                     var plates = (c.vehicles || []).map(function (v) { return v.number_plate; }).join(', ') || 'No vehicles';
                     return '<button type="button" class="mobile-row" data-cid="' + app.esc(c.customer_id) + '">' +
-                        '<div><strong>' + app.esc(c.name) + '</strong><div style="font-size:13px;color:var(--muted);">' + app.esc(c.flat_or_address) + ' &middot; ' + app.esc(plates) + '</div></div>' +
+                        '<div><strong>' + app.esc(c.name) + '</strong><div class="meta-sm">' + app.esc(c.flat_or_address) + ' &middot; ' + app.esc(plates) + '</div></div>' +
                         '<div>' + (c.active === 'Y' ? '<span class="pill pill-paid">Active</span>' : '<span class="pill pill-unpaid">Stopped</span>') + '</div>' +
                         '</button>';
                 }).join('') || '<div class="card">No customers match.</div>';
 
                 app.el('cust-list-wrap').innerHTML =
-                    '<div class="card desktop-only" style="overflow-x:auto;">' +
+                    '<div class="card desktop-only table-wrap">' +
                     '<table class="data-table"><thead><tr><th>Customer</th><th>Phone</th><th>Vehicles</th><th>Status</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' +
                     '<div class="mobile-list">' + mobHtml + '</div>';
 
@@ -120,13 +148,13 @@
 
         root.innerHTML =
                 '<div class="card">' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
-                '<h1 class="section-title" style="margin:0;">Customers (' + app.esc(allCustomers.length) + ')</h1>' +
+                '<div class="flex-between mb-12">' +
+                '<h1 class="section-title m-0">Customers (' + app.esc(allCustomers.length) + ')</h1>' +
                 '<button type="button" class="btn" id="btn-open-add-cust">+ Add Customer</button>' +
                 '</div>' +
-                '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">' +
-                '<input id="cust-search" type="search" placeholder="Search name, flat, phone, or plate..." value="' + app.esc(searchQuery) + '" style="flex:1;min-width:200px;">' +
-                '<div class="chips" style="margin:0;">' +
+                '<div class="flex-center">' +
+                '<input id="cust-search" type="search" placeholder="Search name, flat, phone, or plate..." value="' + app.esc(searchQuery) + '" class="input-search-flex">' +
+                '<div class="chips m-0">' +
                 '<button type="button" class="chip' + (filterMode === 'active' ? ' active' : '') + '" data-cfilter="active">Active</button>' +
                 '<button type="button" class="chip' + (filterMode === 'inactive' ? ' active' : '') + '" data-cfilter="inactive">Stopped</button>' +
                 '<button type="button" class="chip' + (filterMode === 'all' ? ' active' : '') + '" data-cfilter="all">All</button>' +
