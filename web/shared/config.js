@@ -73,6 +73,7 @@
 
     global.CarWashConfig = {
         resolveOwnerSlug: resolveOwnerSlug,
+        getOwnerSlug: function (loc) { return resolveOwnerSlug(loc) || ''; },
         getApiUrl: getApiUrl
     };
 })(typeof window !== 'undefined' ? window : globalThis);
