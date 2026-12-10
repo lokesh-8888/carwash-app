@@ -55,7 +55,7 @@ function assertPathInPrivate(userPath, repoRoot = REPO_ROOT) {
 }
 
 function parseDelimitedText(text, forcedDelim) {
-  const clean = String(text || '').replace(/^\uFEFF/, '');
+  const clean = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   if (!clean.trim()) return { headers: [], rows: [] };
 
   let delim = forcedDelim || '';

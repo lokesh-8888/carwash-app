@@ -127,30 +127,13 @@
                 : await app.api('owner.addVehicle', {
                     customerId: customerId,
                     requestId: app.newId('veh'),
-                    vehicle: {
+                    fields: {
                         type: f.type.value,
                         number_plate: f.number_plate.value.trim(),
                         model: f.model.value.trim(),
                         colour: f.colour.value.trim()
                     }
                 });
-            if (!res.ok) {
-                btn.disabled = false;
-                btn.textContent = isEdit ? 'Save' : 'Add Vehicle';
-                errEl.textContent = app.plainError(res.error);
-                return;
-            }
-        })
-        : await app.api('owner.addVehicle', {
-            customerId: customerId,
-            requestId: app.newId('veh'),
-            fields: {
-                type: f.type.value,
-                number_plate: f.number_plate.value.trim(),
-                model: f.model.value.trim(),
-                colour: f.colour.value.trim()
-            }
-        });
         if (!res.ok) {
             btn.disabled = false;
             btn.textContent = isEdit ? 'Save' : 'Add Vehicle';

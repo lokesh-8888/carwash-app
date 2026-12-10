@@ -19,27 +19,27 @@
             return '<option value="' + app.esc(p.plan_code) + '">' + app.esc(p.label) + ' (' + app.esc(p.plan_code) + ' - ' + app.esc(p.price) + ')</option>';
         }).join('');
 
-    app.openModal(
-      '<h3 class="m-0 mb-12">Add Customer</h3>' +
-      '<form id="form-add-cust">' +
-      '<label class="field-label">Name *<input name="name" required placeholder="Ramesh Kumar"></label>' +
-      '<label class="field-label">Flat / Address *<input name="flat_or_address" required placeholder="A-101"></label>' +
-      '<label class="field-label">Phone *<input name="phone" required placeholder="9876543210"></label>' +
-      '<label class="field-label">Plan *<select name="plan_code" required>' + planOptions + '</select></label>' +
-      '<label class="field-label">Custom Price (optional)<input name="custom_price" type="number" step="0.01" min="0" placeholder="Leave blank for plan price"></label>' +
-      '<label class="field-label">Start Date<input name="start_date" type="date" value="' + app.esc(fmt.istDayToday()) + '"></label>' +
-      '<hr class="divider-line">' +
-      '<div class="font-bold mb-8">First Vehicle</div>' +
-      '<label class="field-label">Type *<select name="veh_type"><option value="car">Car</option><option value="bike">Bike</option></select></label>' +
-      '<label class="field-label">Number Plate *<input name="number_plate" required placeholder="TS09AB1234"></label>' +
-      '<label class="field-label">Model<input name="model" placeholder="Swift"></label>' +
-      '<label class="field-label">Colour<input name="colour" placeholder="White"></label>' +
-      '<div id="add-cust-err" class="form-err"></div>' +
-      '<div class="modal-actions">' +
-      '<button type="button" class="btn btn-ghost" id="btn-cancel-add-cust">Cancel</button>' +
-      '<button type="submit" class="btn" id="btn-save-add-cust">Create Customer</button>' +
-      '</div></form>'
-    );
+        app.openModal(
+            '<h3 class="m-0 mb-12">Add Customer</h3>' +
+            '<form id="form-add-cust">' +
+            '<label class="field-label">Name *<input name="name" required placeholder="Ramesh Kumar"></label>' +
+            '<label class="field-label">Flat / Address *<input name="flat_or_address" required placeholder="A-101"></label>' +
+            '<label class="field-label">Phone *<input name="phone" required placeholder="9876543210"></label>' +
+            '<label class="field-label">Plan *<select name="plan_code" required>' + planOptions + '</select></label>' +
+            '<label class="field-label">Custom Price (optional)<input name="custom_price" type="number" step="0.01" min="0" placeholder="Leave blank for plan price"></label>' +
+            '<label class="field-label">Start Date<input name="start_date" type="date" value="' + app.esc(fmt.istDayToday()) + '"></label>' +
+            '<hr class="divider-line">' +
+            '<div class="font-bold mb-8">First Vehicle</div>' +
+            '<label class="field-label">Type *<select name="veh_type"><option value="car">Car</option><option value="bike">Bike</option></select></label>' +
+            '<label class="field-label">Number Plate *<input name="number_plate" required placeholder="TS09AB1234"></label>' +
+            '<label class="field-label">Model<input name="model" placeholder="Swift"></label>' +
+            '<label class="field-label">Colour<input name="colour" placeholder="White"></label>' +
+            '<div id="add-cust-err" class="form-err"></div>' +
+            '<div class="modal-actions">' +
+            '<button type="button" class="btn btn-ghost" id="btn-cancel-add-cust">Cancel</button>' +
+            '<button type="submit" class="btn" id="btn-save-add-cust">Create Customer</button>' +
+            '</div></form>'
+        );
 
         app.el('btn-cancel-add-cust').onclick = app.closeModal;
         app.el('form-add-cust').onsubmit = async function (e) {
@@ -67,6 +67,34 @@
                     model: f.model.value.trim(),
                     colour: f.colour.value.trim()
                 }]
+            });
+            if (!res.ok) {
+                btn.disabled = false;
+                btn.textContent = 'Create Customer';
+                errEl.textContent = app.plainError(res.error);
+                return;
+            }
+            app.closeModal();
+            onDone();
+        };
+    }
+
+    async function render() {
+        var app = global.OwnerApp;
+        var root = app.el('app-root');
+        app.setRefreshFn(render);
+        root.innerHTML = '<div class="card">Loading customers...</div>';
+        var results = await Promise.all([
+            app.api('owner.listCustomerDirectory', {}),
+            app.api('owner.listPlans', {})
+        ]);
+        var res = results[0];
+        var plansRes = results[1];
+        if (!res.ok) {
+            root.innerHTML = '<div class="card">Could not load customers.</div>';
+            app.showError(app.plainError(res.error), render);
+            return;
+        }
 
         var allCustomers = res.data.customers || [];
                 var plans = (plansRes.ok && plansRes.data && plansRes.data.plans) ? plansRes.data.plans : [];
