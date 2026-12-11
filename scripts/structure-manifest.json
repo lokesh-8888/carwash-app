@@ -43,6 +43,7 @@
     { "path": "apps-script/Tests.gs", "owner": "P1", "version": "v0.0.2" },
     { "path": "apps-script/WashCore.gs", "owner": "P3", "version": "v0.0.4" },
     { "path": "apps-script/PilotCore.gs", "owner": "P7", "version": "v0.0.8" },
+    { "path": "apps-script/CacheCore.gs", "owner": "perf", "version": "v0.0.9" },
     { "path": "apps-script/Pilot.gs", "owner": "P7", "version": "v0.0.8" },
     { "path": "apps-script/Washes.gs", "owner": "P3", "version": "v0.0.4" },
     { "path": "web/index.html", "owner": "P0", "version": "v0.0.1" },
@@ -54,6 +55,7 @@
     { "path": "web/shared/storage.js", "owner": "P6b", "version": "v0.0.7" },
     { "path": "web/owner/views/import.js", "owner": "P6a", "version": "v0.0.7-a" },
     { "path": "tests/unit/authcore.test.js", "owner": "P1", "version": "v0.0.2" },
+    { "path": "tests/unit/cachecore.test.js", "owner": "perf", "version": "v0.0.9" },
     { "path": "tests/unit/dashboardcore.test.js", "owner": "P4a", "version": "v0.0.5-a" },
     { "path": "tests/unit/importcore.test.js", "owner": "P6a", "version": "v0.0.7-a" },
     { "path": "tests/unit/integritycore.test.js", "owner": "P6b", "version": "v0.0.7" },
@@ -76,6 +78,8 @@
     { "path": "scripts/api-tests-ops.js", "owner": "P6a", "version": "v0.0.7-a" },
     { "path": "scripts/api-tests-owner.js", "owner": "P4a", "version": "v0.0.5-a" },
     { "path": "scripts/api-tests-pilot.js", "owner": "P7", "version": "v0.0.8" },
+    { "path": "scripts/perf-local.js", "owner": "perf", "version": "v0.0.8" },
+    { "path": "scripts/perf-bench.js", "owner": "perf", "version": "v0.0.8" },
     { "path": "scripts/api-tests-report.js", "owner": "P5", "version": "v0.0.6" },
     { "path": "scripts/api-tests-security.js", "owner": "P6b", "version": "v0.0.7" },
     { "path": "scripts/api-tests-worker.js", "owner": "P3", "version": "v0.0.4" },
@@ -111,6 +115,7 @@
     { "path": "docs/handover/reconciliation-log-template.md", "owner": "P7", "version": "v0.0.8" },
     { "path": "docs/handover/telugu-review.md", "owner": "P7", "version": "v0.0.8" },
     { "path": "docs/handover/worker-guide.md", "owner": "P7", "version": "v0.0.8" },
-    { "path": "docs/legal/dpdp-notice-draft.md", "owner": "P5/P6a", "version": "v0.0.7-a" }
+    { "path": "docs/legal/dpdp-notice-draft.md", "owner": "P5/P6a", "version": "v0.0.7-a" },
+    { "path": "docs/perf/findings.md", "owner": "perf", "version": "v0.0.8" }
   ]
 }
