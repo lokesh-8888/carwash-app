@@ -82,7 +82,7 @@
 .container {
     max-width: 720px;
     margin: 0 auto;
-    padding: 12px;
+    padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px));
 }
 
 .nav-bar {
@@ -128,8 +128,13 @@
     background: #ffffff;
     color: #111111;
     border: 2px solid #cbd5e1;
+    border-radius: 10px;
     padding: 12px 14px;
     gap: 10px;
+}
+
+.vehicle-btn:active {
+    background: #f1f5f9;
 }
 
 .vehicle-btn.is-washed {

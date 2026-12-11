@@ -33,8 +33,10 @@ body {
     background: var(--bg);
     color: var(--ink);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
 }
 
 .hidden {
@@ -56,7 +58,7 @@ body {
     background: #0f172a;
     color: #f8fafc;
     padding: 20px 14px;
-    display: flex;
+    display: none;
     flex-direction: column;
     justify-content: space-between;
     flex-shrink: 0;
@@ -111,17 +113,20 @@ body {
     min-width: 0;
     display: flex;
     flex-direction: column;
-    padding-bottom: 72px;
+    padding-bottom: 84px;
 }
 
 .top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 15;
     background: var(--surface);
     border-bottom: 1px solid var(--line);
-    padding: 12px 16px;
+    padding: 12px 14px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
 }
 
 .top-title {
@@ -144,34 +149,39 @@ body {
     max-width: 1040px;
     width: 100%;
     margin: 0 auto;
-    padding: 16px;
+    padding: 12px;
 }
 
 .card {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 16px;
-    margin-bottom: 14px;
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 12px;
-    margin-bottom: 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
 }
 
 .kpi-card {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 14px 16px;
+    border-radius: 12px;
+    padding: 12px 14px;
     text-align: left;
     cursor: pointer;
     width: 100%;
-    min-height: 44px;
-    transition: border-color 120ms ease;
+    min-height: 48px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.kpi-card:active {
+    background: #f1f5f9;
 }
 
 .kpi-card:hover {
@@ -223,8 +233,8 @@ body {
 }
 
 .btn-sm {
-    min-height: 36px;
-    padding: 5px 10px;
+    min-height: 40px;
+    padding: 6px 12px;
     font-size: 13px;
 }
 
@@ -236,11 +246,11 @@ body {
 input,
 select {
     width: 100%;
-    min-height: 44px;
-    padding: 8px 12px;
+    min-height: 46px;
+    padding: 9px 12px;
     border: 1px solid #cbd5e1;
     border-radius: 8px;
-    font-size: 15px;
+    font-size: 16px;
     background: #ffffff;
     color: var(--ink);
 }
@@ -397,19 +407,21 @@ table.data-table tr.clickable:hover {
     background: var(--surface);
     border-top: 1px solid var(--line);
     display: flex;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -2px 8px rgba(15, 23, 42, 0.06);
     z-index: 20;
 }
 
 .bottom-nav a {
     flex: 1;
-    min-height: 52px;
+    min-height: 54px;
     display: flex;
     align-items: center;
     justify-content: center;
     text-decoration: none;
     color: var(--muted);
     font-weight: 600;
-    font-size: 14px;
+    font-size: 13px;
 }
 
 .bottom-nav a.active {
@@ -422,20 +434,32 @@ table.data-table tr.clickable:hover {
     inset: 0;
     background: rgba(15, 23, 42, 0.65);
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
-    padding: 16px;
+    padding: 0;
     z-index: 50;
 }
 
 .modal-card {
     background: var(--surface);
-    border-radius: 12px;
-    max-width: 480px;
+    border-radius: 16px 16px 0 0;
+    max-width: 520px;
     width: 100%;
-    max-height: 90vh;
+    max-height: 88vh;
     overflow-y: auto;
-    padding: 18px;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 640px) {
+    .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+    }
+
+    .modal-card {
+        border-radius: 12px;
+        padding: 18px;
+    }
 }
 
 .desktop-only {
@@ -447,6 +471,15 @@ table.data-table tr.clickable:hover {
 }
 
 @media (min-width: 900px) {
+    .content {
+        padding: 16px;
+    }
+
+    .kpi-grid {
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 12px;
+    }
+
     .side-nav {
         display: flex !important;
     }
@@ -569,7 +602,7 @@ textarea {
 .flex-row-6 { display: flex; gap: 6px; flex-wrap: wrap; }
 .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .flex-between-start { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-.flex-center { display: flex; align-items: center; gap: 10px; }
+.flex-center { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .flex-end { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
 .flex-end-8 { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
 .modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
@@ -579,9 +612,9 @@ textarea {
 .bg-subtle { background: #f8fafc; }
 .divider-line { border: none; border-top: 1px solid var(--line); margin: 12px 0; }
 .list-plain { margin: 8px 0 0; padding-left: 0; list-style: none; }
-.list-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.list-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .followup-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
-.note-row { padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.note-row { padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .link-accent { color: var(--accent); text-decoration: none; font-weight: 600; }
 .link-accent-sm { font-size: 13px; color: var(--accent); text-decoration: none; font-weight: 600; }
 .link-ink { font-weight: 600; color: var(--ink); text-decoration: none; }
