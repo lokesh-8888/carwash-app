@@ -57,10 +57,10 @@ function ownerGetHome() {
   var nowMs = Date.now();
   var todayYmd = dashIstDay_(nowMs);
   var customers = readTable('Customers');
-  var invoices = readTable('Invoices', { useCache: false }).map(function (inv) {
+  var invoices = readTable('Invoices').map(function (inv) {
     return Object.assign({}, inv, { month: normalizeMonth_(inv.month) });
   });
-  var payments = readTable('Payments', { useCache: false }).map(function (p) {
+  var payments = readTable('Payments').map(function (p) {
     return Object.assign({}, p, { paid_on: normalizeYmd_(p.paid_on) });
   });
   var settingsRows = readTable('Settings');
@@ -95,7 +95,7 @@ function ownerGetHome() {
 
 function ownerListDues(payload) {
   var customers = readTable('Customers');
-  var invoices = readTable('Invoices', { useCache: false }).map(function (inv) {
+  var invoices = readTable('Invoices').map(function (inv) {
     return Object.assign({}, inv, { month: normalizeMonth_(inv.month) });
   });
   var plans = readTable('Plans');
@@ -117,7 +117,7 @@ function ownerGetCustomer(payload) {
     throw new AppError_('BAD_REQUEST', 'customerId is required.', false);
   }
 
-  var customers = readTable('Customers', { useCache: false });
+  var customers = readTable('Customers');
   var cust = null;
   for (var i = 0; i < customers.length; i++) {
     if (String(customers[i].customer_id) === customerId) {
@@ -129,12 +129,12 @@ function ownerGetCustomer(payload) {
     throw new AppError_('NOT_FOUND', 'Customer not found.', false);
   }
 
-  var vehicles = readTable('Vehicles', { useCache: false });
-  var plans = readTable('Plans', { useCache: false });
-  var settings = readTable('Settings', { useCache: false });
+  var vehicles = readTable('Vehicles');
+  var plans = readTable('Plans');
+  var settings = readTable('Settings');
   var retentionDays = settings.length && settings[0].photo_retention_days ? Number(settings[0].photo_retention_days) : 90;
 
-  var invoices = readTable('Invoices', { useCache: false }).map(function (inv) {
+  var invoices = readTable('Invoices').map(function (inv) {
     var parsedItems = null;
     try {
       parsedItems = inv.line_items_json ? JSON.parse(String(inv.line_items_json)) : null;
@@ -147,7 +147,7 @@ function ownerGetCustomer(payload) {
     });
   });
 
-  var payments = readTable('Payments', { useCache: false }).map(function (p) {
+  var payments = readTable('Payments').map(function (p) {
     return Object.assign({}, p, {
       paid_on: normalizeYmd_(p.paid_on),
       marked_at: normalizeIso_(p.marked_at)

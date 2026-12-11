@@ -55,7 +55,7 @@ function customerReport(actor, payload) {
     end_date: normalizeYmd_(actor.customer.end_date)
   });
 
-  var invoices = readTable('Invoices', { useCache: false })
+  var invoices = readTable('Invoices')
     .filter(function (inv) { return String(inv.customer_id) === cid; })
     .map(function (inv) {
       return Object.assign({}, inv, {
@@ -64,7 +64,7 @@ function customerReport(actor, payload) {
       });
     });
 
-  var payments = readTable('Payments', { useCache: false })
+  var payments = readTable('Payments')
     .filter(function (p) { return String(p.customer_id) === cid; })
     .map(function (p) {
       return Object.assign({}, p, {

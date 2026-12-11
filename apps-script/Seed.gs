@@ -150,6 +150,7 @@ function resetBillingTestData() {
       if (sheet && sheet.getLastRow() > 1) {
         sheet.deleteRows(2, sheet.getLastRow() - 1);
       }
+      clearTableCache(tabs[i]);
     }
   });
   logAudit('system', 'EDITOR', 'resetBillingTestData', 'Invoices,Payments', 'Cleared test billing rows', '');

@@ -193,12 +193,13 @@ function recomputeAndPersistCustomers_(customerIds) {
       }
     }
     sheet.getRange(2, statusCol, derivedMatrix.length, 4).setValues(derivedMatrix);
+    clearTableCache('Invoices');
     return resultByCust;
   });
 }
 
 function ownerListInvoices(payload) {
-  var rows = readTable('Invoices', { useCache: false });
+  var rows = readTable('Invoices');
   var monthFilter = payload.month ? String(payload.month).trim() : '';
   var statusFilter = payload.status ? String(payload.status).trim() : '';
   var custFilter = payload.customerId ? String(payload.customerId).trim() : '';
@@ -338,6 +339,7 @@ function ownerUpdateInvoiceAmount(actor, payload) {
         rowCopy[snapIdx] = sanitizeCellForSheet_('Invoices', 'line_items_json', JSON.stringify(snap));
         applyTextFormatToRange_(sheet, 'Invoices', r + 1, 1);
         sheet.getRange(r + 1, 1, 1, headers.length).setValues([rowCopy]);
+        clearTableCache('Invoices');
         break;
       }
     }

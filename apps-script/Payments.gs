@@ -55,6 +55,7 @@ function ownerRecordPayment(actor, payload) {
     var startRow = Math.max(sheet.getLastRow() + 1, 2);
     applyTextFormatToRange_(sheet, 'Payments', startRow, 1);
     sheet.getRange(startRow, 1, 1, headers.length).setValues([matrixRow]);
+    clearTableCache('Payments');
 
     return { duplicate: false, payment: row, customerId: row.customer_id };
   });
@@ -122,6 +123,7 @@ function ownerReversePayment(actor, payload) {
     var startRow = Math.max(sheet.getLastRow() + 1, 2);
     applyTextFormatToRange_(sheet, 'Payments', startRow, 1);
     sheet.getRange(startRow, 1, 1, headers.length).setValues([matrixRow]);
+    clearTableCache('Payments');
 
     return revRow;
   });
