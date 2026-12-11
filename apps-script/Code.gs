@@ -5,7 +5,7 @@
  * Rule: Keep routing thin; delegate actions to Api.gs; never leak stack traces or internal errors.
  */
 
-var VERSION = '0.0.8';
+var VERSION = '0.0.9';
 var MAX_BODY_CHARS = 700000;
 
 function doGet() {

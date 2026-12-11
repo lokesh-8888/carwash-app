@@ -398,6 +398,8 @@ table.data-table tr.clickable:hover {
     text-align: left;
     cursor: pointer;
     min-height: 56px;
+    content-visibility: auto;
+    contain-intrinsic-size: 64px;
 }
 
 .bottom-nav {

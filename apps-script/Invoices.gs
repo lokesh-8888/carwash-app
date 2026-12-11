@@ -25,7 +25,14 @@ function normalizeYmd_(val) {
   if (Object.prototype.toString.call(val) === '[object Date]') {
     return Utilities.formatDate(val, 'Asia/Kolkata', 'yyyy-MM-dd');
   }
-  return String(val).trim();
+  var s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}T.*Z$/.test(s)) {
+    var d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      return Utilities.formatDate(d, 'Asia/Kolkata', 'yyyy-MM-dd');
+    }
+  }
+  return s;
 }
 
 function normalizeMonth_(val) {
@@ -33,7 +40,14 @@ function normalizeMonth_(val) {
   if (Object.prototype.toString.call(val) === '[object Date]') {
     return Utilities.formatDate(val, 'Asia/Kolkata', 'yyyy-MM');
   }
-  return String(val).trim();
+  var s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}T.*Z$/.test(s)) {
+    var d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      return Utilities.formatDate(d, 'Asia/Kolkata', 'yyyy-MM');
+    }
+  }
+  return s;
 }
 
 function normalizeIso_(val) {
@@ -193,12 +207,13 @@ function recomputeAndPersistCustomers_(customerIds) {
       }
     }
     sheet.getRange(2, statusCol, derivedMatrix.length, 4).setValues(derivedMatrix);
+    clearTableCache('Invoices');
     return resultByCust;
   });
 }
 
 function ownerListInvoices(payload) {
-  var rows = readTable('Invoices', { useCache: false });
+  var rows = readTable('Invoices');
   var monthFilter = payload.month ? String(payload.month).trim() : '';
   var statusFilter = payload.status ? String(payload.status).trim() : '';
   var custFilter = payload.customerId ? String(payload.customerId).trim() : '';
@@ -338,6 +353,7 @@ function ownerUpdateInvoiceAmount(actor, payload) {
         rowCopy[snapIdx] = sanitizeCellForSheet_('Invoices', 'line_items_json', JSON.stringify(snap));
         applyTextFormatToRange_(sheet, 'Invoices', r + 1, 1);
         sheet.getRange(r + 1, 1, 1, headers.length).setValues([rowCopy]);
+        clearTableCache('Invoices');
         break;
       }
     }

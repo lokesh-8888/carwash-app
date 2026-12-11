@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.0.9 — Performance engineering pass
+- **Chunked Versioned Server Cache (`D-PERF-1`):** Added pure `CacheCore.gs` + `cachecore.test.js` (`<=60s` TTL, 90k-char chunks, all-or-nothing reads) and wired `CACHE_VER_<tab>` invalidation across `Sheet.gs`, `Invoices.gs`, `Payments.gs`, `Seed.gs`, `Dashboard.gs`, `Report.gs`, and `Auth.gs`.
+- **Single-Call Startup & Bundles:** Added additive `owner.bootstrap` and `owner.getCustomerBundle` endpoints (`AuthCore.gs`, `Api.gs`, `Dashboard.gs`) and wired `web/owner/` views.
+- **Client & Camera Responsiveness:** Deferred all `<script>` tags, debounced search inputs (`120 ms`), added `content-visibility: auto` on long lists, downscaled `createImageBitmap` decode in `web/worker/camera.js`, and bumped `sw.js` cache to `cw-worker-v0.0.9`.
+
 ## v0.0.8 — Phase 7: Pilot build
 - **Enforced CSP & Public Site Hygiene (`D-57`, `D-63`):** Removed all inline styles across `/owner` and `/worker` into CSS classes, enforced `Content-Security-Policy` on `/owner/*` and `/worker/*` in `web/_headers` (with rollback comment), deleted `web/spikes/`, made `web/index.html` a neutral `noindex,nofollow` static page, and added `web/robots.txt`. Updated `check-security-static.js` and `check-headers.js` to fail on CSP regressions or spike references.
 - **Customer Calendar `logging_started_on` (`D-58`):** Added `Settings.logging_started_on` (`YYYY-MM-DD`, blank = no restriction) with `owner.updateSettings` validation, settings UI field, `not_recorded` day state & legend/note on `/r/`, `GoLive.gs` blank warning, and `ReportCore`/`Tests.gs` coverage.

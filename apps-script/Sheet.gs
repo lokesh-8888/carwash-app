@@ -7,6 +7,7 @@
 
 var TABLE_CACHE_TTL_SEC = 300;
 var LOCK_WAIT_MS = 10000;
+var MONEY_CACHEABLE_TABS = ['Invoices', 'Payments'];
 var _cachedSS = null;
 var _cachedSSId = '';
 
@@ -39,7 +40,20 @@ function tableCacheKey_(name, sheetIdOpt) {
   return 'table_v2_' + getSheetIdHash_(sheetIdOpt) + '_' + name;
 }
 
+function getTableCacheVersion_(name) {
+  var val = getScriptProp('CACHE_VER_' + name);
+  return val ? parseInt(val, 10) || 0 : 0;
+}
+
+function bumpTableCacheVersion_(name) {
+  if (!name) return 0;
+  var next = getTableCacheVersion_(name) + 1;
+  setScriptProp('CACHE_VER_' + name, String(next));
+  return next;
+}
+
 function clearTableCache(name) {
+  bumpTableCacheVersion_(name);
   var cache = CacheService.getScriptCache();
   cache.remove(tableCacheKey_(name));
   cache.remove('table_v1_' + name);
@@ -50,8 +64,10 @@ function clearAllTableCaches(extraSheetId) {
   _cachedSSId = '';
   var cache = CacheService.getScriptCache();
   var keys = [];
-  for (var i = 0; i < CACHEABLE_TABS.length; i++) {
-    var tab = CACHEABLE_TABS[i];
+  var allCached = CACHEABLE_TABS.concat(MONEY_CACHEABLE_TABS);
+  for (var i = 0; i < allCached.length; i++) {
+    var tab = allCached[i];
+    bumpTableCacheVersion_(tab);
     keys.push(tableCacheKey_(tab));
     keys.push('table_v1_' + tab);
     if (extraSheetId) {
@@ -110,16 +126,15 @@ function readTable(name, options) {
   if (!headers) {
     throw new AppError_('SERVER_ERROR', 'Unknown table: ' + name, false);
   }
-  var useCache = (!options || options.useCache !== false) && CACHEABLE_TABS.indexOf(name) !== -1;
+  var isMetaTab = CACHEABLE_TABS.indexOf(name) !== -1;
+  var isMoneyTab = MONEY_CACHEABLE_TABS.indexOf(name) !== -1;
+  var useCache = (!options || options.useCache !== false) && (isMetaTab || isMoneyTab);
   var cache = CacheService.getScriptCache();
+  var baseKey = useCache ? buildVersionedTableKey(getSheetIdHash_(), name, getTableCacheVersion_(name)) : '';
   if (useCache) {
-    var cached = cache.get(tableCacheKey_(name));
-    if (cached) {
-      try {
-        return JSON.parse(cached);
-      } catch (e) {
-        // Fall through to sheet read
-      }
+    var cachedRows = getChunkedFromCache(cache, baseKey);
+    if (cachedRows) {
+      return cachedRows;
     }
   }
 
@@ -131,7 +146,8 @@ function readTable(name, options) {
   if (lastRow < 2) {
     return [];
   }
-  var values = sheet.getDataRange().getValues();
+  var lastCol = Math.max(sheet.getLastColumn(), headers.length);
+  var values = sheet.getRange(1, 1, lastRow, lastCol).getValues();
   var sheetHeaders = values[0];
   var rows = [];
   for (var r = 1; r < values.length; r++) {
@@ -146,10 +162,8 @@ function readTable(name, options) {
 
   if (useCache) {
     try {
-      var serialized = JSON.stringify(rows);
-      if (serialized.length < 95000) {
-        cache.put(tableCacheKey_(name), serialized, TABLE_CACHE_TTL_SEC);
-      }
+      var ttlSec = isMoneyTab ? MONEY_CACHE_TTL_SEC : TABLE_CACHE_TTL_SEC;
+      putChunkedToCache(cache, baseKey, JSON.stringify(rows), ttlSec, CACHE_CHUNK_MAX_CHARS);
     } catch (e2) {
       // Ignore cache size overflow
     }

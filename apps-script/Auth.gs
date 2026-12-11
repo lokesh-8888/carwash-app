@@ -204,7 +204,7 @@ function resolveCustomerForReport(token, today) {
 
   if (String(found.active) !== 'Y') {
     var cid = String(found.customer_id);
-    var custInvoices = readTable('Invoices', { useCache: false }).filter(function (inv) {
+    var custInvoices = readTable('Invoices').filter(function (inv) {
       return String(inv.customer_id) === cid;
     });
     var normCust = Object.assign({}, found, { end_date: normalizeYmd_(found.end_date) });

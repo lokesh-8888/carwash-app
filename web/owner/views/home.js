@@ -15,19 +15,18 @@
         app.setRefreshFn(render);
         root.innerHTML = '<div class="card">Loading home summary...</div>';
 
-        var results = await Promise.all([
-            app.api('owner.getHome', {}),
-            app.api('owner.listFollowups', {})
-        ]);
-        var res = results[0];
-        var folRes = results[1];
-        if (!res.ok) {
+        var bootRes = await app.api('owner.bootstrap', {});
+        if (!bootRes.ok) {
             root.innerHTML = '<div class="card">Could not load home summary.</div>';
-            app.showError(app.plainError(res.error), render);
+            app.showError(app.plainError(bootRes.error), render);
             return;
         }
-        var followups = (folRes.ok && folRes.data && folRes.data.followups) ? folRes.data.followups : [];
-        var today = (folRes.ok && folRes.data && folRes.data.today) ? folRes.data.today : fmt.istDayToday();
+        if (bootRes.data && bootRes.data.settings && typeof app.applySettings === 'function') {
+            app.applySettings(bootRes.data.settings);
+        }
+        var folData = (bootRes.data && bootRes.data.followups) ? bootRes.data.followups : {};
+        var followups = folData.followups || [];
+        var today = folData.today || fmt.istDayToday();
         var dueFollowups = followups.filter(function (f) {
             return f.next_followup_date && f.next_followup_date <= today;
         });
@@ -60,7 +59,7 @@
                 '</div>';
         }
 
-        var d = res.data;
+        var d = bootRes.data.home;
         app.setLastUpdated(d.as_of);
 
         var ops = d.ops || {};
