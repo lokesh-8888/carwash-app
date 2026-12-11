@@ -24,6 +24,18 @@
 
   async function decodeImage(file) {
     if (typeof createImageBitmap === 'function') {
+      if (file && file.size > 150 * 1024) {
+        try {
+          var resizedBmp = await createImageBitmap(file, {
+            imageOrientation: 'from-image',
+            resizeWidth: MAX_SIDE,
+            resizeQuality: 'medium'
+          });
+          return { source: resizedBmp, width: resizedBmp.width, height: resizedBmp.height, isBitmap: true };
+        } catch (eResize) {
+          // Fallback to unresized createImageBitmap
+        }
+      }
       try {
         var bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
         return { source: bmp, width: bmp.width, height: bmp.height, isBitmap: true };
