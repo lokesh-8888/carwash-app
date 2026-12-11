@@ -24,6 +24,9 @@
         if (bootRes.data && bootRes.data.settings && typeof app.applySettings === 'function') {
             app.applySettings(bootRes.data.settings);
         }
+        if (typeof app.prefetchTabs === 'function') {
+            app.prefetchTabs();
+        }
         var folData = (bootRes.data && bootRes.data.followups) ? bootRes.data.followups : {};
         var followups = folData.followups || [];
         var today = folData.today || fmt.istDayToday();

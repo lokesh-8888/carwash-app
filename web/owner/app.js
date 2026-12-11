@@ -87,9 +87,26 @@
     var readCache = {};
     var inflightReads = {};
 
+    var lastPrefetchAt = 0;
+
     function clearReadCache() {
         readCache = {};
         inflightReads = {};
+        lastPrefetchAt = 0;
+    }
+
+    function prefetchTabs() {
+        if (!state.session) return;
+        var now = Date.now();
+        if (now - lastPrefetchAt < 45000) return;
+        lastPrefetchAt = now;
+        setTimeout(function () {
+            if (!state.session) return;
+            api('owner.listDues', { filter: state.duesFilter || 'all' });
+            api('owner.listCustomerDirectory', {});
+            api('owner.listPlans', {});
+            api('owner.listWorkers', {});
+        }, 150);
     }
 
     function clearSession() {
@@ -392,6 +409,7 @@ global.OwnerApp = {
     requestWakeLock: requestWakeLock,
     ensureSettings: ensureSettings,
     applySettings: applySettings,
+    prefetchTabs: prefetchTabs,
     setRefreshFn: function (fn) { state.lastRefreshFn = fn; },
     navigate: function (h) { window.location.hash = h; }
 };
