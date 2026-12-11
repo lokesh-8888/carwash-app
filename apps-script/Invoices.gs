@@ -25,7 +25,14 @@ function normalizeYmd_(val) {
   if (Object.prototype.toString.call(val) === '[object Date]') {
     return Utilities.formatDate(val, 'Asia/Kolkata', 'yyyy-MM-dd');
   }
-  return String(val).trim();
+  var s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}T.*Z$/.test(s)) {
+    var d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      return Utilities.formatDate(d, 'Asia/Kolkata', 'yyyy-MM-dd');
+    }
+  }
+  return s;
 }
 
 function normalizeMonth_(val) {
@@ -33,7 +40,14 @@ function normalizeMonth_(val) {
   if (Object.prototype.toString.call(val) === '[object Date]') {
     return Utilities.formatDate(val, 'Asia/Kolkata', 'yyyy-MM');
   }
-  return String(val).trim();
+  var s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}T.*Z$/.test(s)) {
+    var d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      return Utilities.formatDate(d, 'Asia/Kolkata', 'yyyy-MM');
+    }
+  }
+  return s;
 }
 
 function normalizeIso_(val) {
