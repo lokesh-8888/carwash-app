@@ -71,8 +71,10 @@ function runAllTests() {
   // 7. Cache / batching helper
   clearTableCache('Plans');
   var p1 = readTable('Plans');
-  var cachedRaw = CacheService.getScriptCache().get(tableCacheKey_('Plans'));
-  assert('readTable_caches_plans', Array.isArray(p1) && Boolean(cachedRaw));
+  var planCacheKey = buildVersionedTableKey(getSheetIdHash_(), 'Plans', getTableCacheVersion_('Plans'));
+  var cachedMeta = CacheService.getScriptCache().get(planCacheKey + '_meta');
+  var cachedRows = getChunkedFromCache(CacheService.getScriptCache(), planCacheKey);
+  assert('readTable_caches_plans', Array.isArray(p1) && Boolean(cachedMeta) && Array.isArray(cachedRows) && cachedRows.length === p1.length);
 
   // 8. Phase 2: Payments tab has reverses_payment_id and setup() stays idempotent
   var paySheet = ss.getSheetByName('Payments');
