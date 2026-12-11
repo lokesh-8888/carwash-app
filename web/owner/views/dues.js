@@ -94,8 +94,11 @@
             render();
         });
 
+        var searchTimer = null;
         app.el('dues-search').addEventListener('input', function (e) {
-            renderList(e.target.value);
+            var val = e.target.value;
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () { renderList(val); }, 120);
         });
 
         app.el('dues-list-wrap').addEventListener('click', function (e) {

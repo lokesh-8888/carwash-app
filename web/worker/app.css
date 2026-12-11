@@ -116,6 +116,8 @@
 
 .vehicle-item {
     margin-bottom: 10px;
+    content-visibility: auto;
+    contain-intrinsic-size: 68px;
 }
 
 .vehicle-btn {

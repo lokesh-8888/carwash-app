@@ -463,7 +463,11 @@
         el('btn-nav-late').addEventListener('click', function () { navigate('#/late'); });
         el('btn-refresh').addEventListener('click', function () { fetchList(true); });
         el('btn-retry-now').addEventListener('click', function () { flushQueue(); });
-        el('search-input').addEventListener('input', renderVehicles);
+        var workerSearchTimer = null;
+        el('search-input').addEventListener('input', function () {
+            clearTimeout(workerSearchTimer);
+            workerSearchTimer = setTimeout(renderVehicles, 120);
+        });
 
         el('vehicle-list').addEventListener('click', function (e) {
             var btn = e.target.closest('button[data-vid]');

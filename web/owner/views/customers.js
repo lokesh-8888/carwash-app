@@ -162,7 +162,12 @@
                 '<div id="cust-list-wrap"></div>';
 
             app.el('btn-open-add-cust').onclick = function () { openAddCustomerModal(plans, render); };
-            app.el('cust-search').oninput = function (e) { searchQuery = e.target.value; drawList(); };
+            var custSearchTimer = null;
+            app.el('cust-search').oninput = function (e) {
+                searchQuery = e.target.value;
+                clearTimeout(custSearchTimer);
+                custSearchTimer = setTimeout(drawList, 120);
+            };
             root.querySelectorAll('[data-cfilter]').forEach(function (btn) {
                 btn.onclick = function () {
                     filterMode = btn.getAttribute('data-cfilter');
