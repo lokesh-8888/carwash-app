@@ -62,9 +62,38 @@
         state.session = obj;
     }
 
+    var READ_CACHE_TTL_MS = 60000;
+    var READ_ACTIONS = {
+        'owner.getHome': true,
+        'owner.listFollowups': true,
+        'owner.listDues': true,
+        'owner.listCustomerDirectory': true,
+        'owner.listCustomers': true,
+        'owner.listPlans': true,
+        'owner.listWorkers': true,
+        'owner.getSettings': true,
+        'owner.getCustomer': true,
+        'owner.customerNotes': true,
+        'owner.getReportLink': true,
+        'owner.listInvoices': true,
+        'owner.getInvoice': true,
+        'owner.listPayments': true,
+        'owner.getReminderQueue': true,
+        'owner.getWelcomeQueue': true,
+        'owner.workerWashCounts': true
+    };
+    var readCache = {};
+    var inflightReads = {};
+
+    function clearReadCache() {
+        readCache = {};
+        inflightReads = {};
+    }
+
     function clearSession() {
         global.CarWashStorage.remove(state.slug, 'owner_session');
         state.session = null;
+        clearReadCache();
     }
 
     function showError(msg, retryFn) {
@@ -91,16 +120,44 @@
     }
 
     async function api(action, payload) {
+        var isRead = Object.prototype.hasOwnProperty.call(READ_ACTIONS, action);
+        var cacheKey = isRead ? (action + '|' + JSON.stringify(payload || {})) : '';
+        if (isRead) {
+            var cached = readCache[cacheKey];
+            if (cached && (Date.now() - cached.at) < READ_CACHE_TTL_MS) {
+                return cached.res;
+            }
+            if (inflightReads[cacheKey]) {
+                return inflightReads[cacheKey];
+            }
+        }
+
         var body = Object.assign({}, payload || {});
         if (state.session && state.session.token) {
             body.token = state.session.token;
         }
-        var res = await global.CarWashApi.call(action, body, state.apiUrl ? { apiUrl: state.apiUrl } : undefined);
+        var reqPromise = global.CarWashApi.call(action, body, state.apiUrl ? { apiUrl: state.apiUrl } : undefined);
+        if (isRead) {
+            inflightReads[cacheKey] = reqPromise;
+        }
+        var res;
+        try {
+            res = await reqPromise;
+        } finally {
+            if (isRead) delete inflightReads[cacheKey];
+        }
         if (!res.ok && res.error && res.error.code === 'UNAUTHENTICATED' && action !== 'login.owner') {
             clearSession();
             showError(plainError(res.error));
             renderRoute();
             return res;
+        }
+        if (res.ok) {
+            if (isRead) {
+                readCache[cacheKey] = { at: Date.now(), res: res };
+            } else {
+                clearReadCache();
+            }
         }
         return res;
     }
@@ -291,6 +348,7 @@
         state.session = loadSession();
 
         el('btn-refresh').addEventListener('click', function () {
+            clearReadCache();
             if (state.lastRefreshFn) state.lastRefreshFn();
         });
 function doLogout() {

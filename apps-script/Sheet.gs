@@ -7,13 +7,20 @@
 
 var TABLE_CACHE_TTL_SEC = 300;
 var LOCK_WAIT_MS = 10000;
+var _cachedSS = null;
+var _cachedSSId = '';
 
 function getSS() {
   var sheetId = getScriptProp('SHEET_ID');
   if (!sheetId) {
     throw new AppError_('SERVER_ERROR', 'SHEET_ID is not configured in Script Properties.', false);
   }
-  return SpreadsheetApp.openById(sheetId);
+  if (_cachedSS && _cachedSSId === sheetId) {
+    return _cachedSS;
+  }
+  _cachedSS = SpreadsheetApp.openById(sheetId);
+  _cachedSSId = sheetId;
+  return _cachedSS;
 }
 
 function getSheetIdHash_(sheetIdOpt) {
@@ -39,6 +46,8 @@ function clearTableCache(name) {
 }
 
 function clearAllTableCaches(extraSheetId) {
+  _cachedSS = null;
+  _cachedSSId = '';
   var cache = CacheService.getScriptCache();
   var keys = [];
   for (var i = 0; i < CACHEABLE_TABS.length; i++) {
