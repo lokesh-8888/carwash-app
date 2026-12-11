@@ -25,6 +25,8 @@ var ROLE_PERMISSIONS = {
   'customer.report': ['customer'],
   'customer.washPhoto': ['customer'],
   'owner.getSettings': ['owner'],
+  'owner.bootstrap': ['owner'],
+  'owner.getCustomerBundle': ['owner'],
   'owner.listCustomers': ['owner'],
   'owner.listWorkers': ['owner'],
   'owner.changePin': ['owner'],

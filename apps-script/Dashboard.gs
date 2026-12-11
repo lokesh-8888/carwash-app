@@ -93,6 +93,22 @@ function ownerGetHome() {
   });
 }
 
+function ownerBootstrap() {
+  return {
+    settings: handleOwnerGetSettings_().settings,
+    home: ownerGetHome(),
+    followups: ownerListFollowups()
+  };
+}
+
+function ownerGetCustomerBundle(actor, payload) {
+  return {
+    customer: ownerGetCustomer(payload),
+    notes: ownerCustomerNotes(payload).notes || [],
+    link: ownerGetReportLink(actor, payload)
+  };
+}
+
 function ownerListDues(payload) {
   var customers = readTable('Customers');
   var invoices = readTable('Invoices').map(function (inv) {

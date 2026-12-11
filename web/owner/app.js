@@ -64,6 +64,8 @@
 
     var READ_CACHE_TTL_MS = 60000;
     var READ_ACTIONS = {
+        'owner.bootstrap': true,
+        'owner.getCustomerBundle': true,
         'owner.getHome': true,
         'owner.listFollowups': true,
         'owner.listDues': true,
@@ -229,14 +231,19 @@
         });
     }
 
+    function applySettings(s) {
+        if (!s) return;
+        state.settings = s;
+        var biz = s.business_name || 'Car Wash Owner';
+        el('side-biz-name').textContent = biz;
+        el('top-biz-name').textContent = biz;
+    }
+
     async function ensureSettings() {
         if (state.settings) return state.settings;
         var res = await api('owner.getSettings', {});
         if (res.ok && res.data && res.data.settings) {
-            state.settings = res.data.settings;
-            var biz = state.settings.business_name || 'Car Wash Owner';
-            el('side-biz-name').textContent = biz;
-            el('top-biz-name').textContent = biz;
+            applySettings(res.data.settings);
         }
         return state.settings;
     }
@@ -281,9 +288,11 @@
         el('side-nav').classList.remove('hidden');
         el('top-bar').classList.remove('hidden');
         el('bottom-nav').classList.remove('hidden');
-        ensureSettings();
 
         var hash = (window.location.hash || '#home').replace(/^#/, '');
+        if (hash !== 'home' && hash !== '') {
+            ensureSettings();
+        }
         if (hash.indexOf('customer-') === 0) {
             var cid = hash.slice('customer-'.length);
             updateNavHighlight('dues');
@@ -382,6 +391,7 @@ global.OwnerApp = {
     closeModal: closeModal,
     requestWakeLock: requestWakeLock,
     ensureSettings: ensureSettings,
+    applySettings: applySettings,
     setRefreshFn: function (fn) { state.lastRefreshFn = fn; },
     navigate: function (h) { window.location.hash = h; }
 };

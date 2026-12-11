@@ -45,6 +45,10 @@ function dispatchAction(payload) {
       return workerMyCount(actor);
     case 'owner.getSettings':
       return handleOwnerGetSettings_();
+    case 'owner.bootstrap':
+      return ownerBootstrap();
+    case 'owner.getCustomerBundle':
+      return ownerGetCustomerBundle(actor, payload);
     case 'owner.listCustomers':
       return handleOwnerListCustomers_();
     case 'owner.listWorkers':

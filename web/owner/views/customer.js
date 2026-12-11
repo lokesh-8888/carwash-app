@@ -153,14 +153,7 @@
     app.setRefreshFn(reload);
     root.innerHTML = '<div class="card">Loading customer...</div>';
 
-    var results = await Promise.all([
-        app.api('owner.getCustomer', { customerId: customerId }),
-        app.api('owner.customerNotes', { customerId: customerId }),
-        app.api('owner.getReportLink', { customerId: customerId })
-    ]);
-    var res = results[0];
-    var notesRes = results[1];
-    var linkRes = results[2];
+    var res = await app.api('owner.getCustomerBundle', { customerId: customerId });
 
     if (!res.ok) {
         root.innerHTML = '<div class="card">Could not load customer.</div>';
@@ -168,10 +161,10 @@
         return;
     }
 
-    var d = res.data;
+    var d = res.data.customer;
     var c = d.customer;
-    var notes = (notesRes.ok && notesRes.data && notesRes.data.notes) ? notesRes.data.notes : [];
-    var linkData = (linkRes.ok && linkRes.data) ? linkRes.data : {};
+    var notes = res.data.notes || [];
+    var linkData = res.data.link || {};
     app.setLastUpdated(d.as_of);
 
     var openTotal = 0;
