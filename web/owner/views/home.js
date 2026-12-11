@@ -15,14 +15,17 @@
         app.setRefreshFn(render);
         root.innerHTML = '<div class="card">Loading home summary...</div>';
 
-        var res = await app.api('owner.getHome', {});
+        var results = await Promise.all([
+            app.api('owner.getHome', {}),
+            app.api('owner.listFollowups', {})
+        ]);
+        var res = results[0];
+        var folRes = results[1];
         if (!res.ok) {
             root.innerHTML = '<div class="card">Could not load home summary.</div>';
             app.showError(app.plainError(res.error), render);
             return;
         }
-
-        var folRes = await app.api('owner.listFollowups', {});
         var followups = (folRes.ok && folRes.data && folRes.data.followups) ? folRes.data.followups : [];
         var today = (folRes.ok && folRes.data && folRes.data.today) ? folRes.data.today : fmt.istDayToday();
         var dueFollowups = followups.filter(function (f) {

@@ -56,14 +56,14 @@ function countWashesTodayIst_(todayYmd) {
 function ownerGetHome() {
   var nowMs = Date.now();
   var todayYmd = dashIstDay_(nowMs);
-  var customers = readTable('Customers', { useCache: false });
+  var customers = readTable('Customers');
   var invoices = readTable('Invoices', { useCache: false }).map(function (inv) {
     return Object.assign({}, inv, { month: normalizeMonth_(inv.month) });
   });
   var payments = readTable('Payments', { useCache: false }).map(function (p) {
     return Object.assign({}, p, { paid_on: normalizeYmd_(p.paid_on) });
   });
-  var settingsRows = readTable('Settings', { useCache: false });
+  var settingsRows = readTable('Settings');
   var settings = settingsRows[0] || {};
   var washesToday = countWashesTodayIst_(todayYmd);
 
@@ -94,11 +94,11 @@ function ownerGetHome() {
 }
 
 function ownerListDues(payload) {
-  var customers = readTable('Customers', { useCache: false });
+  var customers = readTable('Customers');
   var invoices = readTable('Invoices', { useCache: false }).map(function (inv) {
     return Object.assign({}, inv, { month: normalizeMonth_(inv.month) });
   });
-  var plans = readTable('Plans', { useCache: false });
+  var plans = readTable('Plans');
 
   var allRows = buildDuesRows({ customers: customers, invoices: invoices, plans: plans });
   var filter = payload && payload.filter ? String(payload.filter) : 'all';
