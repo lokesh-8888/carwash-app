@@ -116,6 +116,7 @@
     { "path": "docs/handover/telugu-review.md", "owner": "P7", "version": "v0.0.8" },
     { "path": "docs/handover/worker-guide.md", "owner": "P7", "version": "v0.0.8" },
     { "path": "docs/legal/dpdp-notice-draft.md", "owner": "P5/P6a", "version": "v0.0.7-a" },
-    { "path": "docs/perf/findings.md", "owner": "perf", "version": "v0.0.8" }
+    { "path": "docs/perf/findings.md", "owner": "perf", "version": "v0.0.8" },
+    { "path": "docs/perf/perf-report.md", "owner": "perf", "version": "v0.0.9" }
   ]
 }
