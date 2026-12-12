@@ -230,7 +230,7 @@ function authenticateRequest(payload, allowedRoles) {
     return resolveCustomerForReport(payload && payload.customerToken, todayIstYmd_());
   }
 
-  if (payload.customerToken && allowedRoles.indexOf('customer') !== -1) {
+  if (payload.customerToken) {
     return resolveCustomerForReport(payload.customerToken, todayIstYmd_());
   }
 
