@@ -2,6 +2,8 @@
  * Web Crypto helpers for Cloudflare Workers (compatible with AuthCore.gs).
  */
 
+import * as Core from './core.js';
+
 const enc = new TextEncoder();
 const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
@@ -10,72 +12,8 @@ export const DEVICE_MAX_FAILURES = 5;
 export const ACCOUNT_MAX_FAILURES = 20;
 export const LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
 
-export const ROLE_PERMISSIONS = {
-  'ping': ['public'],
-  'login.worker': ['public'],
-  'login.owner': ['public'],
-  'session.whoami': ['worker', 'owner'],
-  'worker.listVehicles': ['worker', 'owner'],
-  'worker.listToday': ['worker', 'owner'],
-  'worker.logWash': ['worker', 'owner'],
-  'worker.myCount': ['worker'],
-  'uploadPhoto': ['worker', 'owner'],
-  'getPhoto': ['owner', 'customer'],
-  'customer.report': ['customer'],
-  'customer.washPhoto': ['customer'],
-  'owner.bootstrap': ['owner'],
-  'owner.getCustomerBundle': ['owner'],
-  'owner.getSettings': ['owner'],
-  'owner.listCustomers': ['owner'],
-  'owner.listCustomerDirectory': ['owner'],
-  'owner.listWorkers': ['owner'],
-  'owner.listPlans': ['owner'],
-  'owner.getHome': ['owner'],
-  'owner.listDues': ['owner'],
-  'owner.getCustomer': ['owner'],
-  'owner.listInvoices': ['owner'],
-  'owner.getInvoice': ['owner'],
-  'owner.previewInvoices': ['owner'],
-  'owner.runInvoices': ['owner'],
-  'owner.updateInvoiceAmount': ['owner'],
-  'owner.markInvoiceSent': ['owner'],
-  'owner.recordPayment': ['owner'],
-  'owner.reversePayment': ['owner'],
-  'owner.listPayments': ['owner'],
-  'owner.createPlan': ['owner'],
-  'owner.updatePlan': ['owner'],
-  'owner.createCustomer': ['owner'],
-  'owner.updateCustomer': ['owner'],
-  'owner.stopCustomer': ['owner'],
-  'owner.reactivateCustomer': ['owner'],
-  'owner.addVehicle': ['owner'],
-  'owner.updateVehicle': ['owner'],
-  'owner.deactivateVehicle': ['owner'],
-  'owner.reactivateVehicle': ['owner'],
-  'owner.addFollowup': ['owner'],
-  'owner.completeFollowup': ['owner'],
-  'owner.listFollowups': ['owner'],
-  'owner.customerNotes': ['owner'],
-  'owner.getReminderQueue': ['owner'],
-  'owner.buildReminder': ['owner'],
-  'owner.logReminder': ['owner'],
-  'owner.getReportLink': ['owner'],
-  'owner.regenerateReportLink': ['owner'],
-  'owner.createWorker': ['owner'],
-  'owner.resetWorkerPin': ['owner'],
-  'owner.deactivateWorker': ['owner'],
-  'owner.reactivateWorker': ['owner'],
-  'owner.workerWashCounts': ['owner'],
-  'owner.updateSettings': ['owner'],
-  'owner.changeVpa': ['owner'],
-  'owner.changePin': ['owner'],
-  'owner.exportCsv': ['owner'],
-  'owner.importDryRun': ['owner'],
-  'owner.importCommit': ['owner'],
-  'owner.getWelcomeQueue': ['owner'],
-  'owner.buildWelcome': ['owner'],
-  'owner.logWelcome': ['owner']
-};
+// Single source of truth for permissions: AuthCore.gs ROLE_PERMISSIONS (bundled into core.js).
+export const ROLE_PERMISSIONS = Core.ROLE_PERMISSIONS;
 
 export function canRoleAccess(action, role) {
   if (!Object.prototype.hasOwnProperty.call(ROLE_PERMISSIONS, action)) return false;

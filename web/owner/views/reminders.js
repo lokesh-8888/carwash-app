@@ -26,7 +26,7 @@
 
     var res = await app.api('owner.buildReminder', {
       customerId: item.customer_id,
-      invoiceRef: item.latest_invoice_ref || '',
+      invoiceRef: item.oldest_invoice_ref || item.latest_invoice_ref || '',
       origin: window.location.origin,
       slug: global.CarWashConfig ? global.CarWashConfig.getOwnerSlug() : ''
     });
@@ -99,16 +99,17 @@
         app.setLastUpdated(res.data.as_of);
 
         var filtered = queue.filter(function (q) {
-            return showMode === 'due' ? q.due_for_reminder : true;
+            return showMode === 'due' ? Boolean(q.due || q.due_for_reminder) : true;
         });
 
     var rowsHtml = filtered.map(function (q) {
-      var remBadge = q.reminded_at
-        ? '<span class="pill pill-credit">Reminded ' + app.esc(formatShortDayMonth(q.reminded_at, fmt)) + '</span>'
+      var remindedAt = q.last_reminded_at || q.reminded_at;
+      var remBadge = remindedAt
+        ? '<span class="pill pill-credit">Reminded ' + app.esc(formatShortDayMonth(remindedAt, fmt)) + '</span>'
         : '<span class="pill pill-unpaid">Not reminded</span>';
       return '<tr>' +
         '<td><a href="#customer-' + app.esc(q.customer_id) + '" class="link-ink">' + app.esc(q.name) + '</a><br>' +
-        '<span class="meta-xs">' + app.esc(q.flat_or_address) + ' &middot; ' + app.esc(q.days_overdue) + 'd overdue</span></td>' +
+        '<span class="meta-xs">' + (q.flat_or_address ? app.esc(q.flat_or_address) + ' &middot; ' : '') + app.esc(q.days_overdue) + 'd overdue</span></td>' +
         '<td class="num">' + app.esc(fmt.formatInr(q.total_due)) + '</td>' +
         '<td>' + remBadge + '</td>' +
         '<td><button type="button" class="btn btn-sm" data-rem-cid="' + app.esc(q.customer_id) + '">Remind</button></td>' +
@@ -116,12 +117,13 @@
     }).join('') || '<tr><td colspan="4">No customers in this view.</td></tr>';
 
     var mobHtml = filtered.map(function (q) {
-      var remBadge = q.reminded_at
-        ? '<span class="pill pill-credit">Reminded ' + app.esc(formatShortDayMonth(q.reminded_at, fmt)) + '</span>'
+      var remindedAt = q.last_reminded_at || q.reminded_at;
+      var remBadge = remindedAt
+        ? '<span class="pill pill-credit">Reminded ' + app.esc(formatShortDayMonth(remindedAt, fmt)) + '</span>'
         : '<span class="pill pill-unpaid">Not reminded</span>';
       return '<div class="card mb-8">' +
         '<div class="flex-between"><div><a href="#customer-' + app.esc(q.customer_id) + '" class="link-ink">' + app.esc(q.name) + '</a>' +
-        '<div class="meta-xs">' + app.esc(q.flat_or_address) + ' &middot; ' + app.esc(q.days_overdue) + 'd overdue</div></div>' +
+        '<div class="meta-xs">' + (q.flat_or_address ? app.esc(q.flat_or_address) + ' &middot; ' : '') + app.esc(q.days_overdue) + 'd overdue</div></div>' +
         '<strong class="num">' + app.esc(fmt.formatInr(q.total_due)) + '</strong></div>' +
         '<div class="flex-between mt-8">' + remBadge +
         '<button type="button" class="btn btn-sm" data-rem-cid="' + app.esc(q.customer_id) + '">Remind</button>' +

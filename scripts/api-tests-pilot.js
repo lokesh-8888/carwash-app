@@ -162,7 +162,12 @@ async function runTest(name, fn) {
 
       const repAfter = await postAction('customer.report', { customerToken: CUSTOMER_TOKEN_1, month: curMonth });
       assert.equal(repAfter.ok, true);
-      assert.equal(repAfter.data.logging_started_on, origLoggingStart);
+      if (origLoggingStart) {
+        assert.equal(repAfter.data.logging_started_on, origLoggingStart);
+      } else {
+        // Unset: Apps Script reports ''; the Cloudflare Worker falls back to the owner's first recorded wash date.
+        assert.ok(repAfter.data.logging_started_on === '' || /^\d{4}-\d{2}-\d{2}$/.test(repAfter.data.logging_started_on));
+      }
     });
 
     // 5. Editor-only functions (pilotSummary + all earlier ones) return NOT_ALLOWED over HTTP

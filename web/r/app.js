@@ -94,7 +94,7 @@
     async function callWithBackoff(action, payload) {
         var lastRes = null;
         for (var attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            var res = await global.CarWashApi.call(action, payload, { apiUrl: state.apiUrl });
+            var res = await global.CarWashApi.call(action, Object.assign({ slug: state.slug }, payload), { apiUrl: state.apiUrl });
             if (res && res.ok) return res;
             lastRes = res;
             var retryable = Boolean(res && res.error && res.error.retryable);
@@ -404,6 +404,7 @@
         slotEl.appendChild(loading);
 
         global.CarWashApi.call('customer.washPhoto', {
+            slug: state.slug,
             customerToken: state.token,
             washId: washId
         }, { apiUrl: state.apiUrl }).then(function (res) {

@@ -12,6 +12,11 @@
 
   async function call(action, payload, options) {
     var body = Object.assign({}, payload || {}, { action: action });
+    // Multi-owner backends (Cloudflare Worker) need to know which owner this request is for.
+    if (!body.slug && global.CarWashConfig && typeof global.CarWashConfig.getOwnerSlug === 'function') {
+      var slug = global.CarWashConfig.getOwnerSlug(options && options.location);
+      if (slug) body.slug = slug;
+    }
     var apiUrl;
     try {
       apiUrl = (options && options.apiUrl) || await global.CarWashConfig.getApiUrl(options);

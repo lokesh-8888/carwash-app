@@ -42,6 +42,23 @@
     return null;
   }
 
+  // owners.json is fetched once per page load (it used to be re-fetched before every API call,
+  // adding a full extra round trip to each request).
+  var ownersCache = {};
+
+  function loadOwners(ownersUrl) {
+    if (!ownersCache[ownersUrl]) {
+      ownersCache[ownersUrl] = fetch(ownersUrl, { cache: 'no-cache' }).then(function (res) {
+        if (!res.ok) throw new Error('Could not load owner configuration.');
+        return res.json();
+      }).catch(function (err) {
+        delete ownersCache[ownersUrl];
+        throw err;
+      });
+    }
+    return ownersCache[ownersUrl];
+  }
+
   async function getApiUrl(options) {
     var loc = (options && options.location) || global.location;
     var explicitInfo = readExplicitSlugInfo(loc);
@@ -50,11 +67,7 @@
     }
 
     var ownersUrl = (options && options.ownersUrl) || '/owners.json';
-    var res = await fetch(ownersUrl, { cache: 'no-cache' });
-    if (!res.ok) {
-      throw new Error('Could not load owner configuration.');
-    }
-    var data = await res.json();
+    var data = await loadOwners(ownersUrl);
     var owners = Array.isArray(data && data.owners) ? data.owners : [];
     if (owners.length === 0) {
       throw new Error('No owners configured.');

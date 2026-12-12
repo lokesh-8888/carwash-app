@@ -108,7 +108,8 @@
                 '<div id="drive-bar-fill" class="' + (drive.warn ? 'drive-bar-fill-warn' : 'drive-bar-fill') + '"></div></div>' +
                 warnBanner + '</div>';
         } else {
-            driveHtml = '<div class="card"><strong>Google Drive Storage:</strong> <span class="text-muted">not available</span></div>';
+            // v2 (Cloudflare) stores photos in D1, not Google Drive: nothing to show.
+            driveHtml = '';
         }
 
         root.innerHTML =

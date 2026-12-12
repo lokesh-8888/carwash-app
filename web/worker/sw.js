@@ -7,7 +7,7 @@
 
 'use strict';
 
-var CACHE_NAME = 'cw-worker-v0.0.9';
+var CACHE_NAME = 'cw-worker-v0.1.0';
 var SHELL_ASSETS = [
     '/worker/',
     '/worker/index.html',

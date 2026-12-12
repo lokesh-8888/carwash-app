@@ -2,7 +2,7 @@
   "owners": [
     {
       "slug": "test1",
-      "apiUrl": "https://carwash-api.omglokesh.workers.dev"
+      "apiUrl": "https://carwash-api.omglokesh.workers.dev/?o=test1"
     },
     {
       "slug": "test2",

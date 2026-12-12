@@ -1,236 +1,167 @@
 /**
- * End-to-end integration tests for worker-api (Cloudflare Worker + D1 SQLite + R2)
- * Uses Node's built-in node:sqlite DatabaseSync wrapped in a D1-compatible adapter.
+ * Regression tests for the Cloudflare Worker backend (worker-api/), run against node:sqlite through the
+ * D1 adapter in worker-api/scripts/local-server.mjs. The full Apps Script contract suites
+ * (scripts/api-tests-*.js) can also be run against `node worker-api/scripts/local-server.mjs`.
  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import worker from '../../worker-api/src/index.js';
 import { hashSecret } from '../../worker-api/src/crypto.js';
+import { createLocalEnv } from '../../worker-api/scripts/local-server.mjs';
 
-function createD1FromSqlite(db) {
-  function wrapStmt(sql, params = []) {
-    return {
-      bind(...args) { return wrapStmt(sql, args); },
-      async all() {
-        const stmt = db.prepare(sql);
-        const results = stmt.all(...params);
-        return { results };
-      },
-      async first() {
-        const stmt = db.prepare(sql);
-        const row = stmt.get(...params);
-        return row || null;
-      },
-      async run() {
-        const stmt = db.prepare(sql);
-        const info = stmt.run(...params);
-        return { meta: { changes: info.changes } };
-      },
-      _execRaw() {
-        return db.prepare(sql).run(...params);
-      }
-    };
-  }
-  return {
-    prepare(sql) { return wrapStmt(sql, []); },
-    async batch(stmts) {
-      db.exec('BEGIN');
-      try {
-        const out = [];
-        for (const s of stmts) {
-          const info = s._execRaw();
-          out.push({ meta: { changes: info.changes } });
-        }
-        db.exec('COMMIT');
-        return out;
-      } catch (e) {
-        db.exec('ROLLBACK');
-        throw e;
-      }
-    }
+const TINY_JPEG = 'data:image/jpeg;base64,' + Buffer.from('fake-jpeg-bytes-for-test').toString('base64');
+
+async function setup() {
+  const local = await createLocalEnv();
+  // Second owner in the same database, to prove tenant isolation.
+  local.sqlite.prepare(`INSERT INTO settings (owner_slug, business_name, owner_name, owner_pin_hash, invoice_prefix, billing_day, env)
+    VALUES ('test2', 'Second Wash', 'Second Owner', ?, 'SW', 1, 'test')`).run(await hashSecret(local.env.SALT, 'owner', '777777'));
+  const call = async (action, payload = {}, slug = 'test1') => {
+    const res = await worker.fetch(new Request('https://api.test/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, slug, ...payload })
+    }), local.env);
+    return res.json();
   };
+  const owner = (await call('login.owner', { pin: '654321', deviceId: 'dev-owner-1' })).data.token;
+  const workerTok = (await call('login.worker', { name: 'Ramesh', pin: '1111', deviceId: 'dev-worker-1' })).data.token;
+  return { ...local, call, owner, workerTok };
 }
 
-function createR2Mock() {
-  const store = new Map();
-  return {
-    async put(key, bytes, opts) {
-      store.set(key, { bytes: new Uint8Array(bytes), httpMetadata: (opts && opts.httpMetadata) || {} });
-    },
-    async get(key) {
-      const item = store.get(key);
-      if (!item) return null;
-      return {
-        httpMetadata: item.httpMetadata,
-        async arrayBuffer() { return item.bytes.buffer.slice(item.bytes.byteOffset, item.bytes.byteOffset + item.bytes.byteLength); }
-      };
-    },
-    async delete(key) { store.delete(key); },
-    _size() { return store.size; }
-  };
-}
+const washId = (n) => `wash-regression-${String(n).padStart(6, '0')}`;
 
-async function setupTestEnv() {
-  const sqlite = new DatabaseSync(':memory:');
-  const migrationSql = fs.readFileSync(path.resolve('worker-api/migrations/0001_init.sql'), 'utf8');
-  const photosSql = fs.readFileSync(path.resolve('worker-api/migrations/0002_photos.sql'), 'utf8');
-  sqlite.exec(migrationSql);
-  sqlite.exec(photosSql);
-  const DB = createD1FromSqlite(sqlite);
-  const env = {
-    DB,
-    SALT: 'test-salt-zzv2',
-    SIGNING_SECRET: 'test-signing-secret-zzv2',
-    DEFAULT_OWNER_SLUG: 'test1'
-  };
+test('requests must name a valid owner; tokens are bound to their owner', async () => {
+  const { call, owner, env } = await setup();
+  const noSlug = await worker.fetch(new Request('https://api.test/', { method: 'POST', body: JSON.stringify({ action: 'ping' }) }), env);
+  assert.equal((await noSlug.json()).error.code, 'BAD_REQUEST');
 
-  const ownerPinHash = await hashSecret(env.SALT, 'owner', '654321');
-  await DB.prepare(
-    'INSERT INTO settings (owner_slug, business_name, owner_name, owner_pin_hash, owner_vpa, invoice_prefix, first_billing_month, worker_language) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind('test1', 'ZZTEST Wash', 'ZZTEST Owner', ownerPinHash, 'owner@upi', 'CW', '2026-11', 'te').run();
+  // test1's PIN does not open test2, and a test1 token cannot read test2.
+  assert.equal((await call('login.owner', { pin: '654321', deviceId: 'd2' }, 'test2')).ok, false);
+  const cross = await call('owner.getSettings', { token: owner }, 'test2');
+  assert.equal(cross.error.code, 'UNAUTHENTICATED');
+  const own2 = (await call('login.owner', { pin: '777777', deviceId: 'd3' }, 'test2')).data.token;
+  const s2 = await call('owner.getSettings', { token: own2 }, 'test2');
+  assert.equal(s2.data.settings.business_name, 'Second Wash');
+  const dues2 = await call('owner.listDues', { token: own2 }, 'test2');
+  assert.equal(dues2.data.rows.length, 0, 'test2 must not see test1 customers');
+});
 
-  return env;
-}
+test('same vehicle cannot be logged twice on one day without confirmAgain', async () => {
+  const { call, workerTok } = await setup();
+  const first = await call('worker.logWash', { token: workerTok, washId: washId(1), vehicleId: 'V001', photoBase64: TINY_JPEG, day: 'today' });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(first.data.my_count, 1);
 
-async function callApi(env, body) {
-  const req = new Request('https://api.example.com/?o=test1', {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain' },
-    body: JSON.stringify(body)
+  const second = await call('worker.logWash', { token: workerTok, washId: washId(2), vehicleId: 'V001', photoBase64: TINY_JPEG, day: 'today' });
+  assert.equal(second.ok, false);
+  assert.equal(second.error.code, 'ALREADY_WASHED');
+
+  const again = await call('worker.logWash', { token: workerTok, washId: washId(3), vehicleId: 'V001', photoBase64: TINY_JPEG, day: 'today', confirmAgain: true });
+  assert.equal(again.ok, true);
+
+  const retry = await call('worker.logWash', { token: workerTok, washId: washId(1), vehicleId: 'V001', photoBase64: TINY_JPEG, day: 'today' });
+  assert.equal(retry.data.duplicate, true, 'offline retry of the same washId is idempotent');
+
+  const list = await call('worker.listToday', { token: workerTok });
+  assert.equal(list.data.my_count, 2);
+  assert.ok(list.data.day && list.data.server_time);
+});
+
+test('owner home counts today\'s washes; photos come back as dataUrl', async () => {
+  const { call, owner, workerTok, tokens } = await setup();
+  await call('worker.logWash', { token: workerTok, washId: washId(10), vehicleId: 'V002', photoBase64: TINY_JPEG });
+  const boot = await call('owner.bootstrap', { token: owner });
+  assert.equal(boot.data.home.washes_today, 1);
+  assert.equal(typeof boot.data.home.collected_this_month, 'number');
+  assert.ok(!Number.isNaN(boot.data.home.collected_this_month));
+
+  const cust = await call('owner.getCustomerBundle', { token: owner, customerId: 'CW002' });
+  assert.equal(cust.ok, true);
+  const wash = cust.data.customer.washes.find((w) => w.wash_id === washId(10));
+  assert.ok(wash, 'wash listed on customer page');
+  assert.equal(cust.data.link.matches, true);
+
+  const photo = await call('customer.washPhoto', { customerToken: tokens.CW002, washId: washId(10) });
+  assert.ok(photo.data.dataUrl.startsWith('data:image/jpeg;base64,'));
+  const otherCust = await call('customer.washPhoto', { customerToken: tokens.CW001, washId: washId(10) });
+  assert.equal(otherCust.error.code, 'NOT_FOUND');
+});
+
+test('owner create flows accept the web app payloads (fields/patch/amount/base64)', async () => {
+  const { call, owner } = await setup();
+  const plan = await call('owner.createPlan', { token: owner, requestId: 'plan_regress_1', fields: { plan_code: 'SUV', label: 'SUV', price: 600, active: 'Y' } });
+  assert.equal(plan.ok, true, JSON.stringify(plan));
+
+  const created = await call('owner.createCustomer', {
+    token: owner, requestId: 'cust_regress_1',
+    fields: { name: 'Regression Person', phone: '9123456780', flat_or_address: 'Z-9', plan_code: 'SUV', start_date: '2026-11-01', notes: 'gate code 12' },
+    vehicles: [{ type: 'car', number_plate: 'TS01ZZ9999' }]
   });
-  const res = await worker.fetch(req, env);
-  assert.equal(res.status, 200);
-  return res.json();
-}
+  assert.equal(created.ok, true, JSON.stringify(created));
+  assert.equal(created.data.customer.notes, 'gate code 12');
+  const dup = await call('owner.createCustomer', { token: owner, requestId: 'cust_regress_1', fields: {} });
+  assert.equal(dup.data.duplicate, true, 'double-tap returns the first result');
 
-test('Cloudflare Worker + D1 + R2 full end-to-end flow', async () => {
-  const env = await setupTestEnv();
+  const wk = await call('owner.createWorker', { token: owner, requestId: 'wrk_regress_1', fields: { name: 'Mahesh', phone: '', pin: '' } });
+  assert.equal(wk.ok, true, JSON.stringify(wk));
+  assert.match(wk.data.pin, /^\d{4}$/);
+  const wl = await call('login.worker', { name: 'Mahesh', pin: wk.data.pin, deviceId: 'dev-m' });
+  assert.equal(wl.ok, true);
 
-  // 1. Ping
-  const ping = await callApi(env, { action: 'ping' });
-  assert.equal(ping.ok, true);
-  assert.equal(ping.data.backend, 'cloudflare-workers-d1-r2');
+  // Reset in the same millisecond window must still revoke the old session.
+  const reset = await call('owner.resetWorkerPin', { token: owner, workerId: wk.data.worker.worker_id, pin: '5862' });
+  assert.equal(reset.ok, true);
+  const stale = await call('worker.listToday', { token: wl.data.token });
+  assert.equal(stale.error.code, 'UNAUTHENTICATED');
 
-  // 2. Owner login & lockout
-  const badOwner = await callApi(env, { action: 'login.owner', pin: '000000', deviceId: 'dev_1' });
-  assert.equal(badOwner.ok, false);
-  assert.equal(badOwner.error.code, 'UNAUTHENTICATED');
+  const up = await call('uploadPhoto', { token: owner, base64: TINY_JPEG, fileName: 'pay.jpg', folderMonth: '2026-12' });
+  assert.equal(up.ok, true, JSON.stringify(up));
 
-  const ownerLogin = await callApi(env, { action: 'login.owner', pin: '654321', deviceId: 'dev_1' });
-  assert.equal(ownerLogin.ok, true);
-  const ownerTok = ownerLogin.data.token;
+  const settings = await call('owner.updateSettings', { token: owner, patch: { logo_url: '', whatsapp_number: '9876543210' } });
+  assert.equal(settings.ok, true, JSON.stringify(settings));
 
-  // 3. Create Plan + Customer + Worker
-  const pRes = await callApi(env, { action: 'owner.createPlan', token: ownerTok, plan_code: 'CAR', label: 'Car Wash', price: 400, active: 'Y' });
-  assert.equal(pRes.ok, true);
+  const csv = await call('owner.exportMonth', { token: owner, month: '2026-11' });
+  assert.ok(csv.data.invoicesCsv.startsWith('﻿'));
+});
 
-  const cRes = await callApi(env, {
-    action: 'owner.createCustomer',
-    token: ownerTok,
-    name: 'ZZTEST-Ravi',
-    phone: '9876543210',
-    flat_or_address: 'Flat 101',
-    plan_code: 'CAR',
-    start_date: '2026-11-01',
-    vehicles: [{ number_plate: 'TS09ZZ1234', type: 'car', model: 'Swift', colour: 'White' }]
-  });
-  assert.equal(cRes.ok, true);
-  const cid = cRes.data.customer.customer_id;
-  const vid = cRes.data.vehicles[0].vehicle_id;
-  const custTok = cRes.data.report_token;
+test('invoice amount edit, payment, reversal and re-use of UTR after reversal', async () => {
+  const { call, owner } = await setup();
+  const run = await call('owner.runInvoices', { token: owner, month: '2026-11' });
+  assert.equal(run.ok, true, JSON.stringify(run));
+  const inv = (await call('owner.listInvoices', { token: owner, month: '2026-11' })).data.invoices.find((i) => i.customer_id === 'CW001');
+  const edit = await call('owner.updateInvoiceAmount', { token: owner, invoiceRef: inv.invoice_ref, amount: 380.21, reason: 'discount' });
+  assert.equal(edit.ok, true, JSON.stringify(edit));
+  const pay = await call('owner.recordPayment', { token: owner, customerId: 'CW001', amount: 380.21, mode: 'UPI', utr: '123456789012', requestId: 'pay_regress_1' });
+  assert.equal(pay.ok, true, JSON.stringify(pay));
+  assert.equal(pay.data.invoices[0].status, 'Paid');
+  const rev = await call('owner.reversePayment', { token: owner, paymentId: pay.data.payment.payment_id, reason: 'bounced' });
+  assert.equal(rev.ok, true, JSON.stringify(rev));
+  const again = await call('owner.recordPayment', { token: owner, customerId: 'CW001', amount: 380.21, mode: 'UPI', utr: '123456789012', requestId: 'pay_regress_2' });
+  assert.equal(again.ok, true, JSON.stringify(again));
+});
 
-  const wCreate = await callApi(env, { action: 'owner.createWorker', token: ownerTok, name: 'ZZTEST-Ramesh', phone: '9876543211', pin: '2468' });
-  assert.equal(wCreate.ok, true);
+test('cron: one failing owner does not stop the others; cleanup stamps last_cleanup_at', async () => {
+  const { env, sqlite } = await setup();
+  sqlite.prepare("UPDATE settings SET first_billing_month = '2099-01' WHERE owner_slug = 'test1'").run();
+  await worker.scheduled({ cron: '30 20 * * *' }, env);
+  const rows = sqlite.prepare('SELECT owner_slug, last_cleanup_at FROM settings ORDER BY owner_slug').all();
+  assert.ok(rows.every((r) => r.last_cleanup_at), JSON.stringify(rows));
+  await worker.scheduled({ cron: '0 0 * * *' }, env); // must not throw even if test1 billing is refused
+});
 
-  // 4. Worker login + listToday + logWash (R2 photo) + getPhoto
-  const wLogin = await callApi(env, { action: 'login.worker', name: 'ZZTEST-Ramesh', pin: '2468', deviceId: 'dev_w1' });
-  assert.equal(wLogin.ok, true);
-  const workerTok = wLogin.data.token;
+test('fresh install: no false cleanup alarm; report marks days before first wash as not recorded', async () => {
+  const { call, owner, tokens, sqlite } = await setup();
+  const home = await call('owner.getHome', { token: owner });
+  assert.equal(home.data.ops.cleanup_stale, false, 'no photo is past retention, so no cleanup warning before the first cron run');
 
-  const listRes = await callApi(env, { action: 'worker.listToday', token: workerTok });
-  assert.equal(listRes.ok, true);
-  assert.equal(listRes.data.vehicles.length, 1);
-
-  const dummyJpgB64 = Buffer.from('FFD8FFE000104A464946', 'hex').toString('base64');
-  const washRes = await callApi(env, {
-    action: 'worker.logWash',
-    token: workerTok,
-    washId: 'wash_test_00000001',
-    vehicleId: vid,
-    photoBase64: dummyJpgB64,
-    capturedAt: new Date().toISOString(),
-    day: 'today'
-  });
-  assert.equal(washRes.ok, true);
-  assert.equal(washRes.data.my_count, 1);
-
-  const photoRes = await callApi(env, { action: 'getPhoto', token: ownerTok, fileId: washRes.data.wash.photo_file_id });
-  assert.equal(photoRes.ok, true);
-  assert.equal(photoRes.data.base64, dummyJpgB64);
-
-  // 5. Invoices + Payment + Reversal + Re-record same UTR
-  const runInv = await callApi(env, { action: 'owner.runInvoices', token: ownerTok, month: '2026-11' });
-  assert.equal(runInv.ok, true);
-  assert.equal(runInv.data.summary.created, 1);
-
-  const listInv = await callApi(env, { action: 'owner.listInvoices', token: ownerTok, month: '2026-11' });
-  const inv = listInv.data.invoices[0];
-
-  const pay1 = await callApi(env, {
-    action: 'owner.recordPayment',
-    token: ownerTok,
-    customerId: cid,
-    invoiceRef: inv.invoice_ref,
-    amount: inv.amount_due,
-    mode: 'UPI',
-    utr: 'UTR123456',
-    requestId: 'req_pay_000001'
-  });
-  assert.equal(pay1.ok, true);
-  assert.equal(pay1.data.invoices[0].status, 'Paid');
-
-  const rev1 = await callApi(env, {
-    action: 'owner.reversePayment',
-    token: ownerTok,
-    paymentId: pay1.data.payment.payment_id,
-    reason: 'Wrong customer'
-  });
-  assert.equal(rev1.ok, true);
-  assert.equal(rev1.data.invoices[0].status, 'Unpaid');
-
-  // Re-record same UTR after reversal must succeed
-  const pay2 = await callApi(env, {
-    action: 'owner.recordPayment',
-    token: ownerTok,
-    customerId: cid,
-    invoiceRef: inv.invoice_ref,
-    amount: inv.amount_due,
-    mode: 'UPI',
-    utr: 'UTR123456',
-    requestId: 'req_pay_000002'
-  });
-  assert.equal(pay2.ok, true);
-  assert.equal(pay2.data.invoices[0].status, 'Paid');
-
-  // 6. Customer report + role denial checks (S-10)
-  const rep = await callApi(env, { action: 'customer.report', customerToken: custTok, month: '2026-11' });
-  assert.equal(rep.ok, true);
-  assert.equal(rep.data.customer.name, 'ZZTEST-Ravi');
-
-  const deniedCustOnOwner = await callApi(env, { action: 'owner.getHome', customerToken: custTok });
-  assert.equal(deniedCustOnOwner.ok, false);
-  assert.equal(deniedCustOnOwner.error.code, 'NOT_ALLOWED');
-
-  const deniedWorkerOnOwner = await callApi(env, { action: 'owner.getHome', token: workerTok });
-  assert.equal(deniedWorkerOnOwner.ok, false);
-  assert.equal(deniedWorkerOnOwner.error.code, 'NOT_ALLOWED');
-
-  // 7. Export CSV
-  const exp = await callApi(env, { action: 'owner.exportCsv', token: ownerTok, month: '2026-11', type: 'invoices' });
-  assert.equal(exp.ok, true);
-  assert.ok(exp.data.csv.includes(inv.invoice_ref));
+  // Remove the 2026-10 seed washes so the first recorded wash is today's.
+  sqlite.prepare("DELETE FROM washes WHERE wash_id LIKE 'TEST_WASH_%'").run();
+  const workerTok = (await call('login.worker', { name: 'Ramesh', pin: '1111', deviceId: 'dev-w9' })).data.token;
+  await call('worker.logWash', { token: workerTok, washId: washId(50), vehicleId: 'V001', photoBase64: TINY_JPEG });
+  const rep = await call('customer.report', { customerToken: tokens.CW001 });
+  assert.equal(rep.ok, true, JSON.stringify(rep));
+  const json = JSON.stringify(rep.data);
+  assert.ok(json.includes('not_recorded'), 'earlier days are not_recorded, not missed');
 });

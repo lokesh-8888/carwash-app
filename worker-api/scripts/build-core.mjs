@@ -18,7 +18,8 @@ const CORE_FILES = [
   'ReportCore.gs',
   'WashCore.gs',
   'ImportCore.gs',
-  'PilotCore.gs'
+  'PilotCore.gs',
+  'RetentionCore.gs'
 ];
 
 // Explicit exports needed by worker-api handlers
@@ -37,7 +38,9 @@ const EXPORTS = [
   'istDay', 'yesterdayIst', 'isValidWashId', 'resolveWashedAt', 'decideDuplicate',
   'buildTodayList', 'validateLogWash',
   'parseImportDate', 'validateImportBatch', 'buildWelcomeMessage', 'isMonthBeforeFirstBilling',
-  'buildPilotSummary'
+  'buildPilotSummary',
+  'ROLE_PERMISSIONS', 'isRoleAllowed', 'validateWorkerInput', 'canEditStartDate', 'latestReminder',
+  'backupStale', 'cleanupStale', 'buildImportAuditDetail', 'addDaysYmd_'
 ];
 
 let out = '// AUTO-GENERATED from apps-script/*Core.gs via worker-api/scripts/build-core.mjs\n';

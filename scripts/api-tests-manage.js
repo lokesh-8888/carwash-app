@@ -242,7 +242,8 @@ async function main() {
       token: ownerToken,
       customerId: testCustId,
       origin: 'https://example.pages.dev',
-      slug: 'test'
+      // On the multi-owner Worker `slug` selects the owner, so it must match the API_URL owner (?o=).
+      slug: new URL(API_URL).searchParams.get('o') || 'test'
     });
     assert.equal(built.ok, true, built.error && built.error.message);
     assert.ok(built.data.message.includes('verify') || built.data.message.includes('UPI') || built.data.message.includes('report'));

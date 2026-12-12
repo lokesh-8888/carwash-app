@@ -20,13 +20,19 @@ export function rethrowCoreError(err) {
   const msg = String((err && err.message) || err || 'Unknown error');
   const m = msg.match(/^(BAD_REQUEST|NOT_FOUND|NOT_ALLOWED|UNAUTHENTICATED|ALREADY_WASHED|BUSY|LOCKED|SERVER_ERROR):\s*(.*)$/);
   if (m) throw new ApiError(m[1], m[2], m[1] === 'BUSY');
-  throw new ApiError('BAD_REQUEST', msg, false);
+  throw err;
 }
 
 export function nowIstIso(nowMs = Date.now()) {
   const d = new Date(nowMs + 330 * 60 * 1000);
   const pad = (n) => (n < 10 ? '0' + n : String(n));
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}+05:30`;
+}
+
+/** Like nowIstIso but with milliseconds: used for pin_changed_at so token revocation is exact. */
+export function nowIstIsoMs(nowMs = Date.now()) {
+  const base = nowIstIso(nowMs);
+  return `${base.slice(0, 19)}.${String(nowMs % 1000).padStart(3, '0')}${base.slice(19)}`;
 }
 
 export function todayIstYmd(nowMs = Date.now()) {
@@ -129,4 +135,55 @@ export function bytesToBase64(bytes) {
   let bin = '';
   for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
   return btoa(bin);
+}
+
+/** Washes with washed_at >= sinceIso (IST ISO strings sort lexically). */
+export async function readWashesSince(db, slug, sinceIso) {
+  const res = await db.prepare('SELECT * FROM washes WHERE owner_slug = ? AND washed_at >= ?').bind(slug, sinceIso).all();
+  return res.results || [];
+}
+
+export function checkRequestIdFormat(requestId) {
+  const rid = requestId ? String(requestId).trim() : '';
+  if (rid && !/^[A-Za-z0-9_-]{8,64}$/.test(rid)) {
+    throw new ApiError('BAD_REQUEST', 'requestId must be 8-64 chars (A-Za-z0-9_-).', false);
+  }
+  return rid;
+}
+
+/** requestId idempotency (Apps Script used CacheService with a 10-minute TTL; D1 rows are pruned daily). */
+export async function getIdempotent(db, slug, action, rid) {
+  if (!rid) return null;
+  const row = await db.prepare('SELECT response_json FROM idempotency WHERE owner_slug = ? AND idem_key = ?')
+    .bind(slug, `${action}:${rid}`).first();
+  if (!row) return null;
+  try { return JSON.parse(row.response_json); } catch { return null; }
+}
+
+export async function putIdempotent(db, slug, action, rid, obj) {
+  if (!rid) return;
+  try {
+    await db.prepare('INSERT OR REPLACE INTO idempotency (owner_slug, idem_key, response_json, created_at_ms) VALUES (?, ?, ?, ?)')
+      .bind(slug, `${action}:${rid}`, JSON.stringify(obj), Date.now()).run();
+  } catch (e) {
+    console.error(JSON.stringify({ event: 'idempotency_write_failed', error: String(e) }));
+  }
+}
+
+export function isUniqueConstraintError(err) {
+  return /UNIQUE constraint failed|PRIMARY KEY/i.test(String((err && err.message) || err));
+}
+
+/** Build a parameterised single-row UPDATE from a {column: value} patch. Columns must come from validated code paths. */
+export async function updateRow(db, table, slug, keyCol, keyVal, patch) {
+  const cols = Object.keys(patch || {});
+  if (cols.length === 0) return 0;
+  for (const c of cols) {
+    if (!/^[a-z_]+$/.test(c)) throw new ApiError('BAD_REQUEST', 'Invalid field.', false);
+  }
+  const sets = cols.map((c) => `${c} = ?`).join(', ');
+  const vals = cols.map((c) => (patch[c] === undefined || patch[c] === null ? '' : patch[c]));
+  const res = await db.prepare(`UPDATE ${table} SET ${sets} WHERE owner_slug = ? AND ${keyCol} = ?`)
+    .bind(...vals, slug, keyVal).run();
+  return (res.meta && res.meta.changes) || 0;
 }
