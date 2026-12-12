@@ -37,12 +37,15 @@ export async function workerMyCount(db, slug, actor, payload) {
 
 export async function uploadPhotoToR2(env, slug, prefix, base64Data, contentType = 'image/jpeg') {
   if (!base64Data) throw new ApiError('BAD_REQUEST', 'photoBase64 is required.', false);
-  const bytes = base64ToBytes(base64Data);
+  const cleanB64 = String(base64Data).replace(/^data:[^;]+;base64,/, '').trim();
+  const bytes = base64ToBytes(cleanB64);
   if (bytes.byteLength > PHOTO_MAX_BYTES) {
     throw new ApiError('BAD_REQUEST', 'Photo exceeds 300 KB limit.', false);
   }
   const fileId = `${slug}/${prefix}/${generateId('ph')}.jpg`;
-  await env.PHOTOS.put(fileId, bytes, { httpMetadata: { contentType } });
+  await env.DB.prepare(
+    'INSERT INTO photos (file_id, owner_slug, content_type, data_b64, created_at) VALUES (?, ?, ?, ?, ?)'
+  ).bind(fileId, slug, contentType, cleanB64, nowIstIso()).run();
   return fileId;
 }
 
@@ -65,13 +68,12 @@ export async function getPhotoFromR2(db, env, slug, actor, payload) {
     throw new ApiError('NOT_FOUND', 'Photo not found.', false);
   }
 
-  const obj = await env.PHOTOS.get(fileId);
-  if (!obj) throw new ApiError('NOT_FOUND', 'Photo not found.', false);
-  const buf = await obj.arrayBuffer();
+  const row = await db.prepare('SELECT content_type, data_b64 FROM photos WHERE owner_slug = ? AND file_id = ?').bind(slug, fileId).first();
+  if (!row) throw new ApiError('NOT_FOUND', 'Photo not found.', false);
   return {
     fileId,
-    contentType: (obj.httpMetadata && obj.httpMetadata.contentType) || 'image/jpeg',
-    base64: bytesToBase64(buf)
+    contentType: row.content_type || 'image/jpeg',
+    base64: row.data_b64
   };
 }
 

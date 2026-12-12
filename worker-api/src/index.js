@@ -174,7 +174,7 @@ export default {
         w.photo_file_id && Core.photoState({ wash: w, retentionDays: retention, today: todayYmd }) === 'removed'
       );
       for (const w of toDelete) {
-        await env.PHOTOS.delete(w.photo_file_id);
+        await env.DB.prepare('DELETE FROM photos WHERE owner_slug = ? AND file_id = ?').bind(slug, w.photo_file_id).run();
         await env.DB.prepare('UPDATE washes SET photo_deleted = ? WHERE owner_slug = ? AND wash_id = ?').bind('Y', slug, w.wash_id).run();
       }
       // 2. Monthly billing check

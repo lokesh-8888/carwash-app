@@ -77,12 +77,12 @@ function createR2Mock() {
 async function setupTestEnv() {
   const sqlite = new DatabaseSync(':memory:');
   const migrationSql = fs.readFileSync(path.resolve('worker-api/migrations/0001_init.sql'), 'utf8');
+  const photosSql = fs.readFileSync(path.resolve('worker-api/migrations/0002_photos.sql'), 'utf8');
   sqlite.exec(migrationSql);
+  sqlite.exec(photosSql);
   const DB = createD1FromSqlite(sqlite);
-  const PHOTOS = createR2Mock();
   const env = {
     DB,
-    PHOTOS,
     SALT: 'test-salt-zzv2',
     SIGNING_SECRET: 'test-signing-secret-zzv2',
     DEFAULT_OWNER_SLUG: 'test1'
@@ -167,7 +167,6 @@ test('Cloudflare Worker + D1 + R2 full end-to-end flow', async () => {
   });
   assert.equal(washRes.ok, true);
   assert.equal(washRes.data.my_count, 1);
-  assert.equal(env.PHOTOS._size(), 1);
 
   const photoRes = await callApi(env, { action: 'getPhoto', token: ownerTok, fileId: washRes.data.wash.photo_file_id });
   assert.equal(photoRes.ok, true);
