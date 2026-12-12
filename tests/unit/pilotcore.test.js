@@ -1,6 +1,6 @@
 /**
  * File: tests/unit/pilotcore.test.js
- * Purpose: Unit tests for pure PilotCore.gs daily pilot summary (D-60)
+ * Purpose: Unit tests for pure PilotCore.js daily pilot summary (D-60)
  * Owning phase: Phase 7 (v0.0.8)
  */
 
@@ -15,7 +15,7 @@ const vm = require('node:vm');
 function loadPilotCore() {
   const sandbox = { console, Math, JSON, Date, RegExp, Error, String, Number, Array, Object, Set, Map };
   vm.createContext(sandbox);
-  for (const rel of ['../../apps-script/ReportCore.gs', '../../apps-script/PilotCore.gs']) {
+  for (const rel of ['../../worker-api/core/ReportCore.js', '../../worker-api/core/PilotCore.js']) {
     const code = fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
     vm.runInContext(code, sandbox, { filename: path.basename(rel) });
   }

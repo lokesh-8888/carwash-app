@@ -2,7 +2,7 @@
  * Local dev server: runs the real Worker fetch() handler on Node's http module,
  * backed by node:sqlite (D1-compatible adapter), seeded with a ZZTEST owner.
  *
- * Seed mirrors apps-script/Seed.gs (owner PIN 654321; workers Ramesh/1111, Venkat/2222, Srinu/3333).
+ * Seed data (owner PIN 654321; workers Ramesh/1111, Venkat/2222, Srinu/3333).
  *
  * Usage:
  *   node worker-api/scripts/local-server.mjs            # port 8787, in-memory DB
@@ -62,7 +62,7 @@ export async function createLocalEnv({ dbFile = ':memory:', slug = 'test1' } = {
     SALT: 'local-salt',
     SIGNING_SECRET: 'local-signer'
   };
-  // Mirrors apps-script/Seed.gs seedTestData() so scripts/api-tests-*.js run unchanged.
+  // Same test data as the v1 seed, so scripts/api-tests-*.js run unchanged.
   const pins = { owner: '654321', worker: '1111' };
   const tokens = {};
   const customerIds = ['CW001', 'CW002', 'CW003', 'CW004', 'CW005', 'CW006'];

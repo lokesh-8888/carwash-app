@@ -1,5 +1,5 @@
 /**
- * File: apps-script/WashCore.gs
+ * File: worker-api/core/WashCore.js
  * Purpose: Pure wash-logging logic (IST day/yesterday, washId validation, D-15 washed_at, D-16 duplicate rules, today list)
  * Owning phase: Phase 3 (v0.0.4)
  * Rule: Pure functions only, no Apps Script services, so Node can test it. Time ("now") is always passed in.

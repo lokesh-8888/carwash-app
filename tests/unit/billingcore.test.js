@@ -1,6 +1,6 @@
 /**
  * File: tests/unit/billingcore.test.js
- * Purpose: Unit tests for apps-script/BillingCore.gs (money, D-7, D-8, D-12, golden set)
+ * Purpose: Unit tests for worker-api/core/BillingCore.js (money, D-7, D-8, D-12, golden set)
  * Owning phase: Phase 2 (v0.0.3)
  * Rule: Pure unit tests only; never read real clock (pass "now").
  */
@@ -14,11 +14,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 function loadBillingCore() {
-  const filePath = path.resolve(__dirname, '../../apps-script/BillingCore.gs');
+  const filePath = path.resolve(__dirname, '../../worker-api/core/BillingCore.js');
   const code = fs.readFileSync(filePath, 'utf8');
   const sandbox = { console, Math, JSON, Date, RegExp, Error, String, Number, Array, Object, Set, Map };
   vm.createContext(sandbox);
-  vm.runInContext(code, sandbox, { filename: 'BillingCore.gs' });
+  vm.runInContext(code, sandbox, { filename: 'BillingCore.js' });
   return sandbox;
 }
 

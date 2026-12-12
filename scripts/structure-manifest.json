@@ -1,131 +1,580 @@
 {
   "version": "0.0.2",
   "files": [
-    { "path": ".env.example", "owner": "tooling", "version": "v0.0.2" },
-    { "path": ".gitignore", "owner": "P0", "version": "v0.0.1" },
-    { "path": "CHANGELOG.md", "owner": "P0", "version": "v0.0.1" },
-    { "path": "GEMINI.md", "owner": "P0", "version": "v0.0.1" },
-    { "path": "README.md", "owner": "P0", "version": "v0.0.1" },
-    { "path": "VERSION", "owner": "P0", "version": "v0.0.1" },
-    { "path": "private/README.md", "owner": "P0", "version": "v0.0.1" },
-    { "path": "apps-script/.claspignore", "owner": "P0", "version": "v0.0.1" },
-    { "path": "apps-script/appsscript.json", "owner": "P0", "version": "v0.0.1" },
-    { "path": "apps-script/Code.gs", "owner": "P0", "version": "v0.0.1" },
-    { "path": "apps-script/DashboardCore.gs", "owner": "P4a", "version": "v0.0.5-a" },
-    { "path": "apps-script/Dashboard.gs", "owner": "P4a", "version": "v0.0.5-a" },
-    { "path": "apps-script/ManageCore.gs", "owner": "P4b", "version": "v0.0.5" },
-    { "path": "apps-script/Manage.gs", "owner": "P4b", "version": "v0.0.5" },
-    { "path": "apps-script/Followups.gs", "owner": "P4b", "version": "v0.0.5" },
-    { "path": "apps-script/Export.gs", "owner": "P4b", "version": "v0.0.5" },
-    { "path": "apps-script/ReportCore.gs", "owner": "P5", "version": "v0.0.6" },
-    { "path": "apps-script/Report.gs", "owner": "P5", "version": "v0.0.6" },
-    { "path": "apps-script/RetentionCore.gs", "owner": "P6a", "version": "v0.0.7-a" },
-    { "path": "apps-script/Retention.gs", "owner": "P6a", "version": "v0.0.7-a" },
-    { "path": "apps-script/ImportCore.gs", "owner": "P6a", "version": "v0.0.7-a" },
-    { "path": "apps-script/Import.gs", "owner": "P6a", "version": "v0.0.7-a" },
-    { "path": "apps-script/Backup.gs", "owner": "P0/P6a", "version": "v0.0.7-a" },
-    { "path": "apps-script/Triggers.gs", "owner": "P0/P6a", "version": "v0.0.7-a" },
-    { "path": "apps-script/Archive.gs", "owner": "P0/P6a", "version": "v0.0.7-a" },
-    { "path": "apps-script/IntegrityCore.gs", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "apps-script/Integrity.gs", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "apps-script/Restore.gs", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "apps-script/GoLive.gs", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "apps-script/Util.gs", "owner": "P0", "version": "v0.0.1" },
-    { "path": "apps-script/Schema.gs", "owner": "P1", "version": "v0.0.2" },
-    { "path": "apps-script/Sheet.gs", "owner": "P1", "version": "v0.0.2" },
-    { "path": "apps-script/Audit.gs", "owner": "P1", "version": "v0.0.2" },
-    { "path": "apps-script/AuthCore.gs", "owner": "P1", "version": "v0.0.2" },
-    { "path": "apps-script/Auth.gs", "owner": "P1", "version": "v0.0.2" },
-    { "path": "apps-script/Api.gs", "owner": "P1", "version": "v0.0.2" },
-    { "path": "apps-script/Photos.gs", "owner": "P0/P1/P6", "version": "v0.0.1" },
-    { "path": "apps-script/Setup.gs", "owner": "P1", "version": "v0.0.2" },
-    { "path": "apps-script/Seed.gs", "owner": "P1", "version": "v0.0.2" },
-    { "path": "apps-script/Tests.gs", "owner": "P1", "version": "v0.0.2" },
-    { "path": "apps-script/WashCore.gs", "owner": "P3", "version": "v0.0.4" },
-    { "path": "apps-script/PilotCore.gs", "owner": "P7", "version": "v0.0.8" },
-    { "path": "apps-script/CacheCore.gs", "owner": "perf", "version": "v0.0.9" },
-    { "path": "apps-script/Pilot.gs", "owner": "P7", "version": "v0.0.8" },
-    { "path": "apps-script/Washes.gs", "owner": "P3", "version": "v0.0.4" },
-    { "path": "web/index.html", "owner": "P0", "version": "v0.0.1" },
-    { "path": "web/robots.txt", "owner": "P7", "version": "v0.0.8" },
-    { "path": "web/icons/icon-192.png", "owner": "P3/P7", "version": "v0.0.9" },
-    { "path": "web/icons/icon-512.png", "owner": "P3/P7", "version": "v0.0.9" },
-    { "path": "web/owners.json", "owner": "P0", "version": "v0.0.1" },
-    { "path": "web/_headers", "owner": "P0", "version": "v0.0.1" },
-    { "path": "web/shared/config.js", "owner": "P1", "version": "v0.0.2" },
-    { "path": "web/shared/api.js", "owner": "P1", "version": "v0.0.2" },
-    { "path": "web/shared/storage.js", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "web/owner/views/import.js", "owner": "P6a", "version": "v0.0.7-a" },
-    { "path": "tests/unit/authcore.test.js", "owner": "P1", "version": "v0.0.2" },
-    { "path": "tests/unit/cachecore.test.js", "owner": "perf", "version": "v0.0.9" },
-    { "path": "tests/unit/dashboardcore.test.js", "owner": "P4a", "version": "v0.0.5-a" },
-    { "path": "tests/unit/importcore.test.js", "owner": "P6a", "version": "v0.0.7-a" },
-    { "path": "tests/unit/integritycore.test.js", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "tests/unit/managecore.test.js", "owner": "P4b", "version": "v0.0.5" },
-    { "path": "tests/unit/pilotcore.test.js", "owner": "P7", "version": "v0.0.8" },
-    { "path": "tests/unit/prepareimport.test.js", "owner": "P7", "version": "v0.0.8" },
-    { "path": "tests/unit/reportcore.test.js", "owner": "P5", "version": "v0.0.6" },
-    { "path": "tests/unit/retentioncore.test.js", "owner": "P6a", "version": "v0.0.7-a" },
-    { "path": "tests/unit/safewrite.test.js", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "tests/unit/storage.test.js", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "tests/unit/washcore.test.js", "owner": "P3", "version": "v0.0.4" },
-    { "path": "tests/bughunt/core-bugs.test.js", "owner": "bughunt", "version": "v0.0.9" },
-    { "path": "tests/fixtures/import-sample.csv", "owner": "P6a", "version": "v0.0.7-a" },
-    { "path": "tests/fixtures/import-bad.csv", "owner": "P6a", "version": "v0.0.7-a" },
-    { "path": "tests/fixtures/prepare-import-raw.csv", "owner": "P7", "version": "v0.0.8" },
-    { "path": "tests/fixtures/prepare-import-map.json", "owner": "P7", "version": "v0.0.8" },
-    { "path": "scripts/api-tests.js", "owner": "P1", "version": "v0.0.2" },
-    { "path": "scripts/api-tests-billing.js", "owner": "P2", "version": "v0.0.3" },
-    { "path": "scripts/api-tests-isolation.js", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "scripts/api-tests-manage.js", "owner": "P4b", "version": "v0.0.5" },
-    { "path": "scripts/api-tests-ops.js", "owner": "P6a", "version": "v0.0.7-a" },
-    { "path": "scripts/api-tests-owner.js", "owner": "P4a", "version": "v0.0.5-a" },
-    { "path": "scripts/api-tests-pilot.js", "owner": "P7", "version": "v0.0.8" },
-    { "path": "scripts/perf-local.js", "owner": "perf", "version": "v0.0.8" },
-    { "path": "scripts/perf-bench.js", "owner": "perf", "version": "v0.0.8" },
-    { "path": "scripts/bughunt-sim.js", "owner": "bughunt", "version": "v0.0.9" },
-    { "path": "scripts/bughunt-fuzz.js", "owner": "bughunt", "version": "v0.0.9" },
-    { "path": "scripts/api-tests-report.js", "owner": "P5", "version": "v0.0.6" },
-    { "path": "scripts/api-tests-security.js", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "scripts/api-tests-worker.js", "owner": "P3", "version": "v0.0.4" },
-    { "path": "scripts/check-config.js", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "scripts/check-headers.js", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "scripts/check-security-static.js", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "scripts/check-structure.js", "owner": "P0", "version": "v0.0.1" },
-    { "path": "scripts/export-i18n-review.js", "owner": "P7", "version": "v0.0.8" },
-    { "path": "scripts/prepare-import.js", "owner": "P7", "version": "v0.0.8" },
-    { "path": "scripts/scan-secrets.js", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "scripts/security-baseline.json", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "scripts/structure-manifest.json", "owner": "P0", "version": "v0.0.1" },
-    { "path": "docs/STRUCTURE.md", "owner": "P0", "version": "v0.0.1" },
-    { "path": "docs/MANUAL_STEPS.md", "owner": "P0", "version": "v0.0.1" },
-    { "path": "docs/decisions.md", "owner": "P0", "version": "v0.0.1" },
-    { "path": "docs/phase0-report.md", "owner": "P0", "version": "v0.0.1" },
-    { "path": "docs/phase1-report.md", "owner": "P1", "version": "v0.0.2" },
-    { "path": "docs/phase4b-report.md", "owner": "P4b", "version": "v0.0.5" },
-    { "path": "docs/phase5-report.md", "owner": "P5", "version": "v0.0.6" },
-    { "path": "docs/phase6a-report.md", "owner": "P6a", "version": "v0.0.7-a" },
-    { "path": "docs/phase6b-report.md", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "docs/phase7-report.md", "owner": "P7", "version": "v0.0.8" },
-    { "path": "docs/go-live-signoff.md", "owner": "P7", "version": "v0.0.8" },
-    { "path": "docs/requirements-fixes.md", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "docs/security-matrix.md", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "docs/traceability.md", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "docs/handover/access-log.md", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "docs/handover/admin-runbook.md", "owner": "P6a/P6b", "version": "v0.0.7" },
-    { "path": "docs/handover/day0-checklist.md", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "docs/handover/new-owner-setup.md", "owner": "P6b", "version": "v0.0.7" },
-    { "path": "docs/handover/owner-handover.md", "owner": "P7", "version": "v0.0.8" },
-    { "path": "docs/handover/pilot-plan.md", "owner": "P7", "version": "v0.0.8" },
-    { "path": "docs/handover/reconciliation-log-template.md", "owner": "P7", "version": "v0.0.8" },
-    { "path": "docs/handover/telugu-review.md", "owner": "P7", "version": "v0.0.8" },
-    { "path": "docs/handover/worker-guide.md", "owner": "P7", "version": "v0.0.8" },
-    { "path": "docs/legal/dpdp-notice-draft.md", "owner": "P5/P6a", "version": "v0.0.7-a" },
-    { "path": "docs/bughunt/bug-report.md", "owner": "bughunt", "version": "v0.0.9" },
-    { "path": "docs/bughunt/bug-register.csv", "owner": "bughunt", "version": "v0.0.9" },
-    { "path": "docs/bughunt/live-probes.md", "owner": "bughunt", "version": "v0.0.9" },
-    { "path": "docs/bughunt/commands-log.md", "owner": "bughunt", "version": "v0.0.9" },
-    { "path": "docs/perf/findings.md", "owner": "perf", "version": "v0.0.8" },
-    { "path": "docs/perf/perf-report.md", "owner": "perf", "version": "v0.0.9" }
+    {
+      "path": ".env.example",
+      "owner": "tooling",
+      "version": "v0.0.2"
+    },
+    {
+      "path": ".gitignore",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "GEMINI.md",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "README.md",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "VERSION",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "private/README.md",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "web/index.html",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "web/robots.txt",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "web/icons/icon-192.png",
+      "owner": "P3/P7",
+      "version": "v0.0.9"
+    },
+    {
+      "path": "web/icons/icon-512.png",
+      "owner": "P3/P7",
+      "version": "v0.0.9"
+    },
+    {
+      "path": "web/owners.json",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "web/_headers",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "web/shared/config.js",
+      "owner": "P1",
+      "version": "v0.0.2"
+    },
+    {
+      "path": "web/shared/api.js",
+      "owner": "P1",
+      "version": "v0.0.2"
+    },
+    {
+      "path": "web/shared/storage.js",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "web/owner/views/import.js",
+      "owner": "P6a",
+      "version": "v0.0.7-a"
+    },
+    {
+      "path": "tests/unit/authcore.test.js",
+      "owner": "P1",
+      "version": "v0.0.2"
+    },
+    {
+      "path": "tests/unit/dashboardcore.test.js",
+      "owner": "P4a",
+      "version": "v0.0.5-a"
+    },
+    {
+      "path": "tests/unit/importcore.test.js",
+      "owner": "P6a",
+      "version": "v0.0.7-a"
+    },
+    {
+      "path": "tests/unit/managecore.test.js",
+      "owner": "P4b",
+      "version": "v0.0.5"
+    },
+    {
+      "path": "tests/unit/pilotcore.test.js",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "tests/unit/prepareimport.test.js",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "tests/unit/reportcore.test.js",
+      "owner": "P5",
+      "version": "v0.0.6"
+    },
+    {
+      "path": "tests/unit/retentioncore.test.js",
+      "owner": "P6a",
+      "version": "v0.0.7-a"
+    },
+    {
+      "path": "tests/unit/storage.test.js",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "tests/unit/washcore.test.js",
+      "owner": "P3",
+      "version": "v0.0.4"
+    },
+    {
+      "path": "tests/bughunt/core-bugs.test.js",
+      "owner": "bughunt",
+      "version": "v0.0.9"
+    },
+    {
+      "path": "tests/fixtures/import-sample.csv",
+      "owner": "P6a",
+      "version": "v0.0.7-a"
+    },
+    {
+      "path": "tests/fixtures/import-bad.csv",
+      "owner": "P6a",
+      "version": "v0.0.7-a"
+    },
+    {
+      "path": "tests/fixtures/prepare-import-raw.csv",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "tests/fixtures/prepare-import-map.json",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "scripts/api-tests.js",
+      "owner": "P1",
+      "version": "v0.0.2"
+    },
+    {
+      "path": "scripts/api-tests-billing.js",
+      "owner": "P2",
+      "version": "v0.0.3"
+    },
+    {
+      "path": "scripts/api-tests-isolation.js",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "scripts/api-tests-manage.js",
+      "owner": "P4b",
+      "version": "v0.0.5"
+    },
+    {
+      "path": "scripts/api-tests-ops.js",
+      "owner": "P6a",
+      "version": "v0.0.7-a"
+    },
+    {
+      "path": "scripts/api-tests-owner.js",
+      "owner": "P4a",
+      "version": "v0.0.5-a"
+    },
+    {
+      "path": "scripts/api-tests-pilot.js",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "scripts/perf-local.js",
+      "owner": "perf",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "scripts/perf-bench.js",
+      "owner": "perf",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "scripts/bughunt-sim.js",
+      "owner": "bughunt",
+      "version": "v0.0.9"
+    },
+    {
+      "path": "scripts/bughunt-fuzz.js",
+      "owner": "bughunt",
+      "version": "v0.0.9"
+    },
+    {
+      "path": "scripts/api-tests-report.js",
+      "owner": "P5",
+      "version": "v0.0.6"
+    },
+    {
+      "path": "scripts/api-tests-security.js",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "scripts/api-tests-worker.js",
+      "owner": "P3",
+      "version": "v0.0.4"
+    },
+    {
+      "path": "scripts/check-config.js",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "scripts/check-headers.js",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "scripts/check-security-static.js",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "scripts/check-structure.js",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "scripts/export-i18n-review.js",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "scripts/prepare-import.js",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "scripts/scan-secrets.js",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "scripts/security-baseline.json",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "scripts/structure-manifest.json",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "docs/STRUCTURE.md",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "docs/MANUAL_STEPS.md",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "docs/decisions.md",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "docs/phase0-report.md",
+      "owner": "P0",
+      "version": "v0.0.1"
+    },
+    {
+      "path": "docs/phase1-report.md",
+      "owner": "P1",
+      "version": "v0.0.2"
+    },
+    {
+      "path": "docs/phase4b-report.md",
+      "owner": "P4b",
+      "version": "v0.0.5"
+    },
+    {
+      "path": "docs/phase5-report.md",
+      "owner": "P5",
+      "version": "v0.0.6"
+    },
+    {
+      "path": "docs/phase6a-report.md",
+      "owner": "P6a",
+      "version": "v0.0.7-a"
+    },
+    {
+      "path": "docs/phase6b-report.md",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "docs/phase7-report.md",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "docs/go-live-signoff.md",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "docs/requirements-fixes.md",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "docs/security-matrix.md",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "docs/traceability.md",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "docs/handover/access-log.md",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "docs/handover/admin-runbook.md",
+      "owner": "P6a/P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "docs/handover/day0-checklist.md",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "docs/handover/new-owner-setup.md",
+      "owner": "P6b",
+      "version": "v0.0.7"
+    },
+    {
+      "path": "docs/handover/owner-handover.md",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "docs/handover/pilot-plan.md",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "docs/handover/reconciliation-log-template.md",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "docs/handover/telugu-review.md",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "docs/handover/worker-guide.md",
+      "owner": "P7",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "docs/legal/dpdp-notice-draft.md",
+      "owner": "P5/P6a",
+      "version": "v0.0.7-a"
+    },
+    {
+      "path": "docs/bughunt/bug-report.md",
+      "owner": "bughunt",
+      "version": "v0.0.9"
+    },
+    {
+      "path": "docs/bughunt/bug-register.csv",
+      "owner": "bughunt",
+      "version": "v0.0.9"
+    },
+    {
+      "path": "docs/bughunt/live-probes.md",
+      "owner": "bughunt",
+      "version": "v0.0.9"
+    },
+    {
+      "path": "docs/bughunt/commands-log.md",
+      "owner": "bughunt",
+      "version": "v0.0.9"
+    },
+    {
+      "path": "docs/perf/findings.md",
+      "owner": "perf",
+      "version": "v0.0.8"
+    },
+    {
+      "path": "docs/perf/perf-report.md",
+      "owner": "perf",
+      "version": "v0.0.9"
+    },
+    {
+      "path": "tests/worker-api/drive.test.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "tests/worker-api/worker-api.test.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/README.md",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/core/AuthCore.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/core/BillingCore.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/core/DashboardCore.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/core/ImportCore.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/core/ManageCore.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/core/PilotCore.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/core/ReportCore.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/core/RetentionCore.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/core/WashCore.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/migrations/0001_init.sql",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/migrations/0002_photos.sql",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/migrations/0003_parity.sql",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/migrations/0004_drive.sql",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/scripts/build-core.mjs",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/scripts/google-auth.mjs",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/scripts/local-server.mjs",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/scripts/seed-d1-test.mjs",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/src/auth.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/src/core.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/src/crypto.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/src/db.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/src/drive.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/src/handlers/customer.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/src/handlers/owner.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/src/handlers/worker.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/src/index.js",
+      "owner": "v2",
+      "version": "v0.1.0"
+    },
+    {
+      "path": "worker-api/wrangler.jsonc",
+      "owner": "v2",
+      "version": "v0.1.0"
+    }
   ]
 }

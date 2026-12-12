@@ -32,7 +32,8 @@ function walk(dirRel, exts) {
 }
 
 const files = [
-  ...walk('apps-script', ['.gs']),
+  ...walk('worker-api/core', ['.js']),
+  ...walk('worker-api/src', ['.js']).filter((f) => f !== 'worker-api/src/core.js'),
   ...walk('web', ['.js', '.html', '.json'])
 ];
 

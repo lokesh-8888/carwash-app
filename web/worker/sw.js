@@ -68,7 +68,7 @@ self.addEventListener('fetch', function (event) {
 
     var url = new URL(req.url);
     if (url.origin !== self.location.origin) {
-        // Never intercept cross-origin requests (Apps Script API)
+        // Never intercept cross-origin requests (the Worker API)
         return;
     }
 

@@ -1,5 +1,5 @@
 /**
- * File: apps-script/AuthCore.gs
+ * File: worker-api/core/AuthCore.js
  * Purpose: Pure authentication and authorization logic (hashing, token make/verify, lockout logic, role matrix)
  * Owning phase: Phase 1 (v0.0.2)
  * Rule: Pure functions only, no Apps Script services, so Node can test it.

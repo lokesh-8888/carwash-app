@@ -1,6 +1,6 @@
 /**
  * File: tests/unit/retentioncore.test.js
- * Purpose: Unit tests for RetentionCore.gs & windowed Washes reads (D-32, D-39, D-41, D-42, D-46)
+ * Purpose: Unit tests for RetentionCore.js & windowed Washes reads (D-32, D-39, D-41, D-42, D-46)
  * Owning phase: Phase 6a (v0.0.7-a)
  * Rule: Pure unit tests only; never read real clock.
  */
@@ -17,11 +17,11 @@ function loadRetentionStack() {
   const sandbox = { console, Math, JSON, Date, RegExp, Error, String, Number, Array, Object, Set, Map };
   vm.createContext(sandbox);
   const files = [
-    '../../apps-script/BillingCore.gs',
-    '../../apps-script/DashboardCore.gs',
-    '../../apps-script/ManageCore.gs',
-    '../../apps-script/ReportCore.gs',
-    '../../apps-script/RetentionCore.gs'
+    '../../worker-api/core/BillingCore.js',
+    '../../worker-api/core/DashboardCore.js',
+    '../../worker-api/core/ManageCore.js',
+    '../../worker-api/core/ReportCore.js',
+    '../../worker-api/core/RetentionCore.js'
   ];
   for (const rel of files) {
     const code = fs.readFileSync(path.resolve(__dirname, rel), 'utf8');

@@ -1,6 +1,6 @@
 /**
  * File: tests/unit/importcore.test.js
- * Purpose: Unit tests for ImportCore.gs, welcome template, and first_billing_month (D-43, D-44, D-45)
+ * Purpose: Unit tests for ImportCore.js, welcome template, and first_billing_month (D-43, D-44, D-45)
  * Owning phase: Phase 6a (v0.0.7-a)
  * Rule: Pure unit tests only; fake ZZIMPORT- data only.
  */
@@ -17,10 +17,10 @@ function loadImportStack() {
   const sandbox = { console, Math, JSON, Date, RegExp, Error, String, Number, Array, Object, Set, Map };
   vm.createContext(sandbox);
   const files = [
-    '../../apps-script/AuthCore.gs',
-    '../../apps-script/BillingCore.gs',
-    '../../apps-script/ManageCore.gs',
-    '../../apps-script/ImportCore.gs'
+    '../../worker-api/core/AuthCore.js',
+    '../../worker-api/core/BillingCore.js',
+    '../../worker-api/core/ManageCore.js',
+    '../../worker-api/core/ImportCore.js'
   ];
   for (const rel of files) {
     const code = fs.readFileSync(path.resolve(__dirname, rel), 'utf8');

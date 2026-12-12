@@ -66,10 +66,11 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ---
 
-## Car Wash App (v1) � Non-Negotiable Rules
-- **Stack:** Vanilla HTML, CSS, and JS only (no React, Vite, Tailwind, or build tools). Backend is a single Google Apps Script Web App + Google Sheet (8 tabs) + Google Drive.
-- **No hardcoding (CFG-1, S-16):** Never hardcode owner names, UPI VPAs, prices, phone numbers, salts, or Apps Script URLs. Read per-owner config from `owners.json` + Sheet `Settings` / `Plans` tabs.
-- **Apps Script API:** Always send `POST` requests with `Content-Type: text/plain` (to avoid CORS preflight). Batch Sheet reads/writes (`getValues`/`setValues`), use `LockService.getScriptLock()` on writes, and enforce role/token checks (`S-10`) on every endpoint.
+## Car Wash App (v2) - Non-Negotiable Rules
+- **Stack:** Vanilla HTML, CSS, and JS only (no React, Vite, Tailwind, or build tools) for `web/`. Backend is a Cloudflare Worker (`worker-api/src`) + Cloudflare D1 (`worker-api/migrations`), with photos in the owner's Google Drive (`worker-api/src/drive.js`, `drive.file` scope). Google Apps Script / Sheets are retired; do not reintroduce them.
+- **Business rules:** Pure logic lives in `worker-api/core/*Core.js`; run `node worker-api/scripts/build-core.mjs` after editing, never edit `worker-api/src/core.js` by hand.
+- **No hardcoding (CFG-1, S-16):** Never hardcode owner names, UPI VPAs, prices, phone numbers, salts, or secrets. Read per-owner config from `owners.json` + the D1 `settings` / `plans` tables; secrets are Wrangler secrets.
+- **Worker API:** Always send `POST` requests with `Content-Type: text/plain` (to avoid CORS preflight) and the owner `slug`. Every D1 query is scoped by `owner_slug`; enforce role/token checks (`S-10`) via `ROLE_PERMISSIONS` on every endpoint. Keep the request/response contract that `scripts/api-tests-*.js` checks.
 - **Immutable ledger (BR-11, S-5):** `Washes` and `Payments` are append-only. Never edit or delete payment rows; fix mistakes with a negative-amount reversing row + reason.
 - **UI scoping:** Apply `taste-skill` styling to `/owner` and `/r/<token>` only. Keep `/worker` ultra-lightweight and utilitarian for ?6,000 720p Android phones (Telugu default, 16-18px font, 1.6 line-height, >=48px tap targets, IndexedDB offline queue).
 

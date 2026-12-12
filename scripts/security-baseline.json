@@ -1,9 +1,7 @@
 {
   "version": "0.0.8",
   "oauthScopes": [
-    "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive",
-    "https://www.googleapis.com/auth/script.scriptapp"
+    "https://www.googleapis.com/auth/drive.file"
   ],
   "vendoredHashes": {
     "web/vendor/qrcode.js": "55427af126a7fd46b83b7a9557b7ad6a48850b31f2b4a1b32e2289e376dc80b4"
@@ -19,9 +17,9 @@
       "owner.updateSettings"
     ],
     "statusWriters": {
-      "apps-script/BillingCore.gs": "Pure billing engine deriving Paid/Partial/Unpaid/Overpaid from Payments ledger (S-3)",
-      "apps-script/Invoices.gs": "Persists BillingCore-derived status during owner mark-paid/invoice run",
-      "apps-script/ReportCore.gs": "Pure read-only report builder matching Paid date/status label for customer view"
+      "worker-api/core/BillingCore.js": "Pure billing engine deriving Paid/Partial/Unpaid/Overpaid from Payments ledger (S-3)",
+      "worker-api/core/ReportCore.js": "Pure read-only report builder matching Paid date/status label for customer view",
+      "worker-api/src/handlers/owner.js": "Reads derived status only (skips Paid/Overpaid when checking paise collisions); never writes status"
     },
     "serviceWorkerAndCachesAllowed": {
       "web/worker/app.js": "Registers /worker/sw.js for worker offline PWA (N-5)",
@@ -49,20 +47,17 @@
       "web/worker/app.js": "Utilitarian worker vehicle list & failed-queue box; static i18n strings and esc()-escaped API/queue fields"
     },
     "testPinFilesAllowed": [
-      "apps-script/AuthCore.gs",
-      "apps-script/GoLive.gs",
-      "apps-script/ManageCore.gs",
-      "apps-script/Seed.gs",
-      "apps-script/Setup.gs",
-      "apps-script/Tests.gs"
+      "worker-api/core/AuthCore.js",
+      "worker-api/core/ManageCore.js",
+      "worker-api/scripts/local-server.mjs",
+      "worker-api/scripts/seed-d1-test.mjs",
+      "worker-api/src/core.js"
     ],
     "configCheckExcludedFiles": [
-      "apps-script/Seed.gs",
-      "apps-script/Setup.gs",
-      "apps-script/GoLive.gs",
-      "apps-script/RetentionCore.gs",
-      "apps-script/ManageCore.gs",
-      "apps-script/Tests.gs"
+      "worker-api/core/RetentionCore.js",
+      "worker-api/core/ManageCore.js",
+      "worker-api/scripts/local-server.mjs",
+      "worker-api/scripts/seed-d1-test.mjs"
     ],
     "configCheckJustifiedSubstrings": {
       "web/owner/views/import.js": "C01,Ravi Kumar,9876543210,A-101 Sunrise Apts,CAR,,01/12/2026,,Morning wash,car,TS09EA4521,Swift,White",

@@ -1,11 +1,12 @@
 /**
  * Owner handlers for Cloudflare Workers + D1.
- * Faithful port of apps-script/{Dashboard,Invoices,Payments,Manage,Followups,Export,Import}.gs:
- * same payload fields and same response shapes, so web/owner/* works unchanged.
+ * Owner API (dashboard, billing, payments, customers, workers, follow-ups, export, import). It keeps the v1
+ * payload fields and response shapes, so web/owner/* works unchanged.
  */
 
 import * as Core from '../core.js';
 import { constantTimeEqual, deriveReportToken, generateId, hashSecret } from '../crypto.js';
+import { driveUsage } from '../drive.js';
 import { checkLockout, clearDeviceLock, clearWorkerLockouts, recordFailure, requireSecrets, workerPinScope } from '../auth.js';
 import {
   ApiError,
@@ -47,10 +48,10 @@ export async function ownerGetSettings(db, slug) {
   return { settings: s ? stripHashFields(s) : null };
 }
 
-export async function ownerGetHome(db, slug) {
+export async function ownerGetHome(db, env, slug) {
   const nowMs = Date.now();
   const todayYmd = todayIstYmd(nowMs);
-  const [customers, invoices, payments, settings, washCount, overduePhoto] = await Promise.all([
+  const [customers, invoices, payments, settings, washCount, overduePhoto, drive] = await Promise.all([
     readAll(db, 'customers', slug),
     readAll(db, 'invoices', slug),
     readAll(db, 'payments', slug),
@@ -59,7 +60,8 @@ export async function ownerGetHome(db, slug) {
       .bind(slug, `${todayYmd}T00:00:00+05:30`, `${todayYmd}T99`).first(),
     // Any photo still stored 3+ days past its retention date means the nightly cleanup is not running.
     db.prepare("SELECT 1 AS x FROM washes w JOIN settings s ON s.owner_slug = w.owner_slug WHERE w.owner_slug = ? AND w.photo_deleted = 'N' AND w.photo_file_id != '' AND substr(w.washed_at, 1, 10) < date(?, '-' || (COALESCE(s.photo_retention_days, 90) + 3) || ' days') LIMIT 1")
-      .bind(slug, todayYmd).first()
+      .bind(slug, todayYmd).first(),
+    driveUsage(env)
   ]);
   const home = Core.computeHome({
     customers,
@@ -72,7 +74,7 @@ export async function ownerGetHome(db, slug) {
   const lastCleanupAt = s.last_cleanup_at || '';
   return Object.assign(home, {
     as_of: nowIstIso(nowMs),
-    drive: { available: false },
+    drive,
     ops: {
       // D1 keeps continuous point-in-time backups (Time Travel, 30 days), so there is no backup job to go stale.
       last_backup_at: nowIstIso(nowMs),
@@ -85,10 +87,10 @@ export async function ownerGetHome(db, slug) {
   });
 }
 
-export async function ownerBootstrap(db, slug) {
+export async function ownerBootstrap(db, env, slug) {
   const [settings, home, followups] = await Promise.all([
     ownerGetSettings(db, slug),
-    ownerGetHome(db, slug),
+    ownerGetHome(db, env, slug),
     ownerListFollowups(db, slug)
   ]);
   return { settings: settings.settings, home, followups };

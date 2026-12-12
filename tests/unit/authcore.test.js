@@ -1,6 +1,6 @@
 /**
  * File: tests/unit/authcore.test.js
- * Purpose: Unit tests for apps-script/AuthCore.gs (run with node --test)
+ * Purpose: Unit tests for worker-api/core/AuthCore.js (run with node --test)
  * Owning phase: Phase 1 (v0.0.2)
  * Rule: Pure unit tests only; no network or Apps Script services.
  */
@@ -14,11 +14,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 function loadAuthCore() {
-    const filePath = path.resolve(__dirname, '../../apps-script/AuthCore.gs');
+    const filePath = path.resolve(__dirname, '../../worker-api/core/AuthCore.js');
     const code = fs.readFileSync(filePath, 'utf8');
     const sandbox = { console, Math, JSON, Date, RegExp, Error, String, Number, Array, Object, Uint8Array, Buffer };
     vm.createContext(sandbox);
-    vm.runInContext(code, sandbox, { filename: 'AuthCore.gs' });
+    vm.runInContext(code, sandbox, { filename: 'AuthCore.js' });
     return sandbox;
 }
 

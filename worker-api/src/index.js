@@ -6,7 +6,7 @@ import * as Core from './core.js';
 import { canRoleAccess } from './crypto.js';
 import { authenticateRequest, loginOwner, loginWorker, ownerChangePin } from './auth.js';
 import { ApiError, VERSION, nowIstIso, rethrowCoreError, todayIstYmd } from './db.js';
-import { getPhoto, uploadPhoto, workerListToday, workerListVehicles, workerLogWash, workerMyCount } from './handlers/worker.js';
+import { deleteStoredPhoto, getPhoto, uploadPhoto, workerListToday, workerListVehicles, workerLogWash, workerMyCount } from './handlers/worker.js';
 import { customerReport, customerWashPhoto } from './handlers/customer.js';
 import * as Owner from './handlers/owner.js';
 
@@ -57,16 +57,16 @@ async function dispatch(db, env, slug, action, payload) {
 
     case 'worker.listVehicles': return workerListVehicles(db, slug);
     case 'worker.listToday': return workerListToday(db, slug, actor, payload);
-    case 'worker.logWash': return workerLogWash(db, slug, actor, payload);
+    case 'worker.logWash': return workerLogWash(db, env, slug, actor, payload);
     case 'worker.myCount': return workerMyCount(db, slug, actor);
-    case 'uploadPhoto': return uploadPhoto(db, slug, payload);
-    case 'getPhoto': return getPhoto(db, slug, actor, payload);
+    case 'uploadPhoto': return uploadPhoto(db, env, slug, payload);
+    case 'getPhoto': return getPhoto(db, env, slug, actor, payload);
 
     case 'customer.report': return customerReport(db, slug, actor, payload);
-    case 'customer.washPhoto': return customerWashPhoto(db, slug, actor, payload);
+    case 'customer.washPhoto': return customerWashPhoto(db, env, slug, actor, payload);
 
     case 'owner.getSettings': return Owner.ownerGetSettings(db, slug);
-    case 'owner.bootstrap': return Owner.ownerBootstrap(db, slug);
+    case 'owner.bootstrap': return Owner.ownerBootstrap(db, env, slug);
     case 'owner.getCustomerBundle': return Owner.ownerGetCustomerBundle(db, env, slug, payload);
     case 'owner.listCustomers': return Owner.ownerListCustomers(db, slug);
     case 'owner.listWorkers': return Owner.ownerListWorkers(db, slug);
@@ -82,7 +82,7 @@ async function dispatch(db, env, slug, action, payload) {
     case 'owner.recordPayment': return Owner.ownerRecordPayment(db, slug, actor, payload);
     case 'owner.reversePayment': return Owner.ownerReversePayment(db, slug, actor, payload);
     case 'owner.listPayments': return Owner.ownerListPayments(db, slug, payload);
-    case 'owner.getHome': return Owner.ownerGetHome(db, slug);
+    case 'owner.getHome': return Owner.ownerGetHome(db, env, slug);
     case 'owner.listDues': return Owner.ownerListDues(db, slug, payload);
     case 'owner.getCustomer': return Owner.ownerGetCustomer(db, slug, payload);
     case 'owner.listCustomerDirectory': return Owner.ownerListCustomerDirectory(db, slug);
@@ -132,17 +132,20 @@ async function runPhotoCleanup(env, s, todayYmd) {
   const toDelete = (res.results || []).filter((w) =>
     w.photo_file_id && Core.photoState({ wash: { ...w, washed_at: String(w.washed_at).slice(0, 10) }, retentionDays: retention, today: todayYmd }) === 'removed'
   );
-  for (let i = 0; i < toDelete.length; i += 50) {
-    const stmts = [];
-    for (const w of toDelete.slice(i, i + 50)) {
-      stmts.push(env.DB.prepare('DELETE FROM photos WHERE owner_slug = ? AND file_id = ?').bind(slug, w.photo_file_id));
-      stmts.push(env.DB.prepare("UPDATE washes SET photo_deleted = 'Y' WHERE owner_slug = ? AND wash_id = ?").bind(slug, w.wash_id));
+  let removed = 0;
+  for (const w of toDelete) {
+    try {
+      // Drive (or D1) delete first; mark the wash only once the photo is really gone, so a failure retries tomorrow.
+      await deleteStoredPhoto(env.DB, env, slug, w.photo_file_id);
+      await env.DB.prepare("UPDATE washes SET photo_deleted = 'Y' WHERE owner_slug = ? AND wash_id = ?").bind(slug, w.wash_id).run();
+      removed++;
+    } catch (err) {
+      console.error(JSON.stringify({ event: 'photo_delete_failed', slug, wash_id: w.wash_id, message: String((err && err.message) || err) }));
     }
-    await env.DB.batch(stmts);
   }
   await env.DB.prepare('UPDATE settings SET last_cleanup_at = ? WHERE owner_slug = ?').bind(nowIstIso(), slug).run();
   await env.DB.prepare('DELETE FROM idempotency WHERE owner_slug = ? AND created_at_ms < ?').bind(slug, Date.now() - 86400000).run();
-  return toDelete.length;
+  return removed;
 }
 
 export default {

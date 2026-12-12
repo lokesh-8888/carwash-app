@@ -1,7 +1,7 @@
 /**
  * File: scripts/bughunt-sim.js
  * Purpose: Seeded 14-month multi-customer ledger invariant simulation (Section 2)
- * Rule: Read-only QA harness; loads real apps-script/*Core.gs files via node:vm.
+ * Rule: Read-only QA harness; loads real worker-api/core/*Core.js files via node:vm.
  */
 
 'use strict';
@@ -28,15 +28,15 @@ function loadCoreStack() {
   };
   vm.createContext(sandbox);
   const files = [
-    'BillingCore.gs',
-    'ManageCore.gs',
-    'DashboardCore.gs',
-    'ReportCore.gs',
-    'WashCore.gs',
-    'RetentionCore.gs'
+    'BillingCore.js',
+    'ManageCore.js',
+    'DashboardCore.js',
+    'ReportCore.js',
+    'WashCore.js',
+    'RetentionCore.js'
   ];
   for (const f of files) {
-    const code = fs.readFileSync(path.resolve(__dirname, '../apps-script', f), 'utf8');
+    const code = fs.readFileSync(path.resolve(__dirname, '../worker-api/core', f), 'utf8');
     vm.runInContext(code, sandbox, { filename: f });
   }
   return sandbox;

@@ -1,6 +1,6 @@
 /**
  * File: tests/unit/managecore.test.js
- * Purpose: Unit tests for apps-script/ManageCore.gs (run with node --test)
+ * Purpose: Unit tests for worker-api/core/ManageCore.js (run with node --test)
  * Owning phase: Phase 4b (v0.0.5)
  * Rule: Pure unit tests only; never read real clock (pass "today"/"now").
  */
@@ -15,10 +15,10 @@ const vm = require('node:vm');
 const crypto = require('node:crypto');
 
 function loadManageCore() {
-  const code = fs.readFileSync(path.resolve(__dirname, '../../apps-script/ManageCore.gs'), 'utf8');
+  const code = fs.readFileSync(path.resolve(__dirname, '../../worker-api/core/ManageCore.js'), 'utf8');
   const sandbox = { console, Math, JSON, Date, RegExp, Error, String, Number, Array, Object, Set, Map };
   vm.createContext(sandbox);
-  vm.runInContext(code, sandbox, { filename: 'ManageCore.gs' });
+  vm.runInContext(code, sandbox, { filename: 'ManageCore.js' });
   return sandbox;
 }
 

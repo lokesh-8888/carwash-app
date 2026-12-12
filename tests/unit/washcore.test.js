@@ -1,6 +1,6 @@
 /**
  * File: tests/unit/washcore.test.js
- * Purpose: Unit tests for apps-script/WashCore.gs (run with node --test)
+ * Purpose: Unit tests for worker-api/core/WashCore.js (run with node --test)
  * Owning phase: Phase 3 (v0.0.4)
  * Rule: Pure unit tests only; never read real clock (pass "now").
  */
@@ -14,11 +14,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 function loadWashCore() {
-  const filePath = path.resolve(__dirname, '../../apps-script/WashCore.gs');
+  const filePath = path.resolve(__dirname, '../../worker-api/core/WashCore.js');
   const code = fs.readFileSync(filePath, 'utf8');
   const sandbox = { console, Math, JSON, Date, RegExp, Error, String, Number, Array, Object, Set, Map };
   vm.createContext(sandbox);
-  vm.runInContext(code, sandbox, { filename: 'WashCore.gs' });
+  vm.runInContext(code, sandbox, { filename: 'WashCore.js' });
   return sandbox;
 }
 

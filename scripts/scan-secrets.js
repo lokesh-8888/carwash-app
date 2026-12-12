@@ -75,7 +75,7 @@ function checkLine(rel, commitLabel, ln, line) {
   }
 
   // Allowed test PIN leakage check in runtime code outside test/seed allowlists
-  if (rel.startsWith('apps-script/') && !allowedPinFiles.has(rel)) {
+  if (rel.startsWith('worker-api/') && !allowedPinFiles.has(rel)) {
     if (/['"](1111|2222|3333|4444|123456|654321)['"]/.test(line)) {
       hits.push(`${commitLabel} ${rel}:${ln} [test-pin-outside-allowlist]`);
     }

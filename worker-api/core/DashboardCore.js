@@ -1,5 +1,5 @@
 /**
- * File: apps-script/DashboardCore.gs
+ * File: worker-api/core/DashboardCore.js
  * Purpose: Pure owner-dashboard aggregation logic (D-17 Home, D-18 Dues, D-19 Customer summary & photoState)
  * Owning phase: Phase 4a (v0.0.5-a)
  * Rule: Pure functions only, no Apps Script services, so Node can test it. All money math in integer paise.

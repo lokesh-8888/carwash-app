@@ -1,5 +1,5 @@
 /**
- * File: apps-script/ImportCore.gs
+ * File: worker-api/core/ImportCore.js
  * Purpose: Pure CSV import validation/grouping/keying, welcome template, and first_billing_month guard (D-43, D-44, D-45)
  * Owning phase: Phase 6a (v0.0.7-a)
  * Rule: Pure functions only, no Apps Script services, time passed in. Reuse ManageCore & AuthCore.

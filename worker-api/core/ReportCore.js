@@ -1,5 +1,5 @@
 /**
- * File: apps-script/ReportCore.gs
+ * File: worker-api/core/ReportCore.js
  * Purpose: Pure customer report shaping, calendar, dues/paid_on, window scan, and stopped-customer access rules
  * Owning phase: Phase 5 (v0.0.6)
  * Rule: Pure functions only, no Apps Script services, time passed in. Reuse BillingCore, DashboardCore.photoState, ManageCore.normalisePhone.

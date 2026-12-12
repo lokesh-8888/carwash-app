@@ -1,6 +1,6 @@
 /**
  * File: tests/unit/reportcore.test.js
- * Purpose: Unit tests for ReportCore.gs, BillingCore.recomputeCustomerWithTrace, and web/r/pay.js helpers
+ * Purpose: Unit tests for ReportCore.js, BillingCore.recomputeCustomerWithTrace, and web/r/pay.js helpers
  * Owning phase: Phase 5 (v0.0.6)
  * Rule: Pure unit tests only; never read real clock (pass "today").
  */
@@ -17,10 +17,10 @@ function loadReportCore() {
   const sandbox = { console, Math, JSON, Date, RegExp, Error, String, Number, Array, Object, Set, Map };
   vm.createContext(sandbox);
   const files = [
-    '../../apps-script/BillingCore.gs',
-    '../../apps-script/DashboardCore.gs',
-    '../../apps-script/ManageCore.gs',
-    '../../apps-script/ReportCore.gs'
+    '../../worker-api/core/BillingCore.js',
+    '../../worker-api/core/DashboardCore.js',
+    '../../worker-api/core/ManageCore.js',
+    '../../worker-api/core/ReportCore.js'
   ];
   for (const rel of files) {
     const code = fs.readFileSync(path.resolve(__dirname, rel), 'utf8');

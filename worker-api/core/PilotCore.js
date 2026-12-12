@@ -1,5 +1,5 @@
 /**
- * File: apps-script/PilotCore.gs
+ * File: worker-api/core/PilotCore.js
  * Purpose: Pure daily pilot wash summary (counts and IDs only, zero PII) (D-60)
  * Owning phase: Phase 7 (v0.0.8)
  * Rule: Pure functions only, no Apps Script services, time passed in via todayYmd.

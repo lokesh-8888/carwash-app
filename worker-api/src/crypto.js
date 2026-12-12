@@ -1,5 +1,5 @@
 /**
- * Web Crypto helpers for Cloudflare Workers (compatible with AuthCore.gs).
+ * Web Crypto helpers for Cloudflare Workers (token/hash formats match worker-api/core/AuthCore.js).
  */
 
 import * as Core from './core.js';
@@ -12,7 +12,7 @@ export const DEVICE_MAX_FAILURES = 5;
 export const ACCOUNT_MAX_FAILURES = 20;
 export const LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
 
-// Single source of truth for permissions: AuthCore.gs ROLE_PERMISSIONS (bundled into core.js).
+// Single source of truth for permissions: worker-api/core/AuthCore.js ROLE_PERMISSIONS (bundled into core.js).
 export const ROLE_PERMISSIONS = Core.ROLE_PERMISSIONS;
 
 export function canRoleAccess(action, role) {

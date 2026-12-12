@@ -19,15 +19,15 @@ function loadStack(files) {
   };
   vm.createContext(sandbox);
   for (const f of files) {
-    const code = fs.readFileSync(path.resolve(__dirname, '../../apps-script', f), 'utf8');
+    const code = fs.readFileSync(path.resolve(__dirname, '../../worker-api/core', f), 'utf8');
     vm.runInContext(code, sandbox, { filename: f });
   }
   return sandbox;
 }
 
-const R = loadStack(['BillingCore.gs', 'DashboardCore.gs', 'ReportCore.gs']);
-const M = loadStack(['ManageCore.gs']);
-const W = loadStack(['WashCore.gs']);
+const R = loadStack(['BillingCore.js', 'DashboardCore.js', 'ReportCore.js']);
+const M = loadStack(['ManageCore.js']);
+const W = loadStack(['WashCore.js']);
 
 test('BUG-001: findWindowStartRow must not drop newer December rows when a single older row sits at the bottom', () => {
   const washedAtCol = [

@@ -1,6 +1,6 @@
 /**
  * File: tests/unit/dashboardcore.test.js
- * Purpose: Unit tests for apps-script/DashboardCore.gs (run with node --test)
+ * Purpose: Unit tests for worker-api/core/DashboardCore.js (run with node --test)
  * Owning phase: Phase 4a (v0.0.5-a)
  * Rule: Pure unit tests only; never read real clock (pass "now").
  */
@@ -14,10 +14,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 function loadDashboardCore() {
-  const code = fs.readFileSync(path.resolve(__dirname, '../../apps-script/DashboardCore.gs'), 'utf8');
+  const code = fs.readFileSync(path.resolve(__dirname, '../../worker-api/core/DashboardCore.js'), 'utf8');
   const sandbox = { console, Math, JSON, Date, RegExp, Error, String, Number, Array, Object, Set, Map };
   vm.createContext(sandbox);
-  vm.runInContext(code, sandbox, { filename: 'DashboardCore.gs' });
+  vm.runInContext(code, sandbox, { filename: 'DashboardCore.js' });
   return sandbox;
 }
 

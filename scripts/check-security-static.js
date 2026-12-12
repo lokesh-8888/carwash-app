@@ -42,14 +42,14 @@ function readRel(rel) {
   return fs.readFileSync(path.join(ROOT, rel), 'utf8');
 }
 
-// 1. Parse ROLE_PERMISSIONS from AuthCore.gs and switch cases from Api.gs
+// 1. Parse ROLE_PERMISSIONS from worker-api/core/AuthCore.js and switch cases from the Worker router
 (function checkPermissionsAndRouter() {
-  const authCore = readRel('apps-script/AuthCore.gs');
-  const apiGs = readRel('apps-script/Api.gs');
+  const authCore = readRel('worker-api/core/AuthCore.js');
+  const apiGs = readRel('worker-api/src/index.js');
 
   const permBlockMatch = authCore.match(/var\s+ROLE_PERMISSIONS\s*=\s*\{([\s\S]*?)\};/);
   if (!permBlockMatch) {
-    failures.push('Could not parse ROLE_PERMISSIONS in apps-script/AuthCore.gs');
+    failures.push('Could not parse ROLE_PERMISSIONS in worker-api/core/AuthCore.js');
     return;
   }
   const permActions = [];
@@ -69,7 +69,7 @@ function readRel(rel) {
     if (!permSet.has(r)) failures.push(`Routed action '${r}' missing from ROLE_PERMISSIONS`);
   }
   for (const p of permActions) {
-    if (!routeSet.has(p)) failures.push(`Permission '${p}' has no switch case in Api.gs`);
+    if (!routeSet.has(p)) failures.push(`Permission '${p}' has no switch case in worker-api/src/index.js`);
     if (/(delete|remove|edit|set)(Payment|Wash|Followup|Audit|Status|Vpa)|update(Payment|Wash|Followup)/i.test(p)) {
       failures.push(`Forbidden mutation action name in permission table: ${p}`);
     }
@@ -80,14 +80,14 @@ function readRel(rel) {
 
   for (const edFn of allow.editorOnlyFunctions || []) {
     if (permSet.has(edFn) || routeSet.has(edFn)) {
-      failures.push(`Editor-only function '${edFn}' must NOT be in ROLE_PERMISSIONS or Api.gs router`);
+      failures.push(`Editor-only function '${edFn}' must NOT be in ROLE_PERMISSIONS or the Worker router`);
     }
   }
 })();
 
 // 2. S-3: Only baseline statusWriters may write invoice status or 'Paid'
 (function checkStatusWriters() {
-  const gsFiles = walk('apps-script', ['.gs']);
+  const gsFiles = [...walk('worker-api/core', ['.js']), ...walk('worker-api/src', ['.js'])].filter((f) => f !== 'worker-api/src/core.js');
   const allowedWriters = allow.statusWriters || {};
   for (const rel of gsFiles) {
     if (Object.prototype.hasOwnProperty.call(allowedWriters, rel)) continue;
@@ -101,7 +101,7 @@ function readRel(rel) {
 // 3. No eval / new Function / document.write, and no http:// in web/
 (function checkUnsafeConstructsAndHttp() {
   const webFiles = walk('web', ['.js', '.html']);
-  const gsFiles = walk('apps-script', ['.gs']);
+  const gsFiles = [...walk('worker-api/core', ['.js']), ...walk('worker-api/src', ['.js'])];
   for (const rel of [...webFiles, ...gsFiles]) {
     if (rel === 'web/vendor/qrcode.js') continue;
     const raw = readRel(rel);
@@ -159,21 +159,13 @@ function readRel(rel) {
   }
 })();
 
-// 7. appsscript.json oauthScopes exact match + forbidden Apps Script services
-(function checkScopesAndServices() {
-  const manifest = JSON.parse(readRel('apps-script/appsscript.json'));
-  const actualScopes = Array.isArray(manifest.oauthScopes) ? manifest.oauthScopes.slice().sort() : [];
-  const expectedScopes = (baseline.oauthScopes || []).slice().sort();
-  if (JSON.stringify(actualScopes) !== JSON.stringify(expectedScopes)) {
-    failures.push(`appsscript.json oauthScopes mismatch.\nExpected: ${JSON.stringify(expectedScopes)}\nActual:   ${JSON.stringify(actualScopes)}`);
-  }
-
-  const allowedNet = new Set(allow.appsScriptNetworkServicesAllowed || []);
-  for (const rel of walk('apps-script', ['.gs'])) {
-    if (allowedNet.has(rel)) continue;
-    const stripped = stripJsComments(readRel(rel));
-    if (/\b(UrlFetchApp|HtmlService|MailApp|GmailApp)\b/.test(stripped)) {
-      failures.push(`Forbidden Apps Script service used in ${rel}`);
+// 7. Worker outbound network: only Google OAuth/Drive (photo storage) may be called with fetch()
+(function checkWorkerNetwork() {
+  const allowedFetch = new Set(['worker-api/src/drive.js']);
+  for (const rel of walk('worker-api/src', ['.js'])) {
+    if (allowedFetch.has(rel)) continue;
+    if (/(?:await|return|=|\()\s*fetch\s*\(/.test(stripJsComments(readRel(rel)))) {
+      failures.push(`Unexpected outbound fetch() in ${rel} (only drive.js may call external services)`);
     }
   }
 })();

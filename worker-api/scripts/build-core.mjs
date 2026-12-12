@@ -1,6 +1,6 @@
 /**
- * Bundles pure apps-script/*Core.gs modules into worker-api/src/core.js (ES module)
- * so v2 Cloudflare Workers reuses the exact tested v1 business logic with zero duplication.
+ * Bundles the pure business-logic modules in worker-api/core/*Core.js (plain functions, unit-tested in
+ * tests/unit via node:vm) into worker-api/src/core.js as one ES module for the Worker.
  */
 
 import fs from 'node:fs';
@@ -11,15 +11,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '../..');
 
 const CORE_FILES = [
-  'AuthCore.gs',
-  'BillingCore.gs',
-  'ManageCore.gs',
-  'DashboardCore.gs',
-  'ReportCore.gs',
-  'WashCore.gs',
-  'ImportCore.gs',
-  'PilotCore.gs',
-  'RetentionCore.gs'
+  'AuthCore.js',
+  'BillingCore.js',
+  'ManageCore.js',
+  'DashboardCore.js',
+  'ReportCore.js',
+  'WashCore.js',
+  'ImportCore.js',
+  'PilotCore.js',
+  'RetentionCore.js'
 ];
 
 // Explicit exports needed by worker-api handlers
@@ -43,11 +43,11 @@ const EXPORTS = [
   'backupStale', 'cleanupStale', 'buildImportAuditDetail', 'addDaysYmd_'
 ];
 
-let out = '// AUTO-GENERATED from apps-script/*Core.gs via worker-api/scripts/build-core.mjs\n';
-out += '// Do not edit by hand; edit apps-script/*Core.gs and re-run build-core.mjs.\n\n';
+let out = '// AUTO-GENERATED from worker-api/core/*Core.js via worker-api/scripts/build-core.mjs\n';
+out += '// Do not edit by hand; edit worker-api/core/*Core.js and re-run build-core.mjs.\n\n';
 
 for (const file of CORE_FILES) {
-  const code = fs.readFileSync(path.join(rootDir, 'apps-script', file), 'utf8');
+  const code = fs.readFileSync(path.join(rootDir, 'worker-api', 'core', file), 'utf8');
   out += `// === ${file} ===\n`;
   out += code + '\n\n';
 }

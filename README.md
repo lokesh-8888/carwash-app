@@ -1,6 +1,8 @@
 # Car Wash App (`v0.0.8`)
 
-Static HTML/CSS/vanilla JS web app backed by Google Apps Script, Google Sheets, and Google Drive, hosted on Cloudflare Pages (`cw.datastrivelabs.in`). Phase 0 `web/spikes/` pages were removed in `v0.0.8` (`D-63`).
+Static HTML/CSS/vanilla JS web app hosted on Cloudflare Pages (`cw.datastrivelabs.in`), backed by a **Cloudflare Worker + D1** API (`worker-api/`) with wash/payment photos stored privately in the owner's **Google Drive**. See [worker-api/README.md](worker-api/README.md) for setup and deploy.
+
+> v2 replaced the original Google Apps Script + Google Sheets backend. The pure business rules (billing, dues, reports, auth) live in `worker-api/core/*Core.js` and are bundled into the Worker by `worker-api/scripts/build-core.mjs`.
 
 ## Run Locally
 
@@ -12,24 +14,15 @@ Then open the URL printed by `serve` (for example `http://localhost:3000`).
 
 ## Running API tests
 
-1. Copy `.env.example` to `.env` and fill in your test `API_URL` and the `CW001`/`CW002` tokens from `seedTestData()`.
-2. Run (requires Node 20.6+):
-   ```powershell
-   node --env-file=.env scripts/api-tests.js
-   ```
-3. On older Node versions, set the variables manually in PowerShell before running `node scripts/api-tests.js`:
-   ```powershell
-   $env:API_URL = "<your-exec-url>"
-   $env:WORKER_PIN = "1111"
-   $env:OWNER_PIN = "123456"
-   $env:CUSTOMER_TOKEN_1 = "<CW001-token>"
-   $env:CUSTOMER_TOKEN_2 = "<CW002-token>"
-   node scripts/api-tests.js
-   ```
+The contract suites in `scripts/api-tests-*.js` run against any deployment of the API. Locally:
+```bash
+node worker-api/scripts/local-server.mjs   # real Worker on node:sqlite, seeded test owner; prints the env vars to export
+node scripts/api-tests.js                  # and api-tests-worker/-owner/-billing/-report/-manage/-ops/-security/-pilot
+```
 
 ### Verification & Ops Scripts (`scripts/`)
-- `node --test tests/unit` — Fast offline pure-JS unit tests (`AuthCore`, `BillingCore`, `WashCore`, `DashboardCore`, `ManageCore`, `ReportCore`, `RetentionCore`, `ImportCore`, `IntegrityCore`, `storage.js`, `Schema.gs`).
-- `node scripts/check-security-static.js` — Permission-table/router parity, `S-3` status writers, storage/SW rules, scopes, vendored SHA-256, and `D-53` inline CSP list.
+- `node --test tests/unit/*.test.js tests/worker-api/*.test.js` — Offline unit tests for `worker-api/core/*Core.js` and `storage.js`, plus Worker regression and Google Drive tests.
+- `node scripts/check-security-static.js` — Permission-table/Worker-router parity, `S-3` status writers, storage/SW rules, Worker outbound-network rule, vendored SHA-256, and `D-53` inline CSP list.
 - `node scripts/check-config.js` — `CFG-1` scan for hard-coded VPAs, phones, prices, sample names, or slugs outside `owners.json`.
 - `node scripts/scan-secrets.js` — `S-16` secret/ID scan across working tree and full git commit history.
 - `node scripts/check-structure.js` — Verifies manifest structure against [`scripts/structure-manifest.json`](scripts/structure-manifest.json).
@@ -41,5 +34,5 @@ Then open the URL printed by `serve` (for example `http://localhost:3000`).
 ## Deploy
 
 Pushing to `main` deploys `web/` directly to Cloudflare Pages with no build command (output directory: `web`).
-For Apps Script deployment and manual setup steps, see [docs/MANUAL_STEPS.md](docs/MANUAL_STEPS.md).
+The API is deployed separately with Wrangler; see [worker-api/README.md](worker-api/README.md). (`docs/` still describes the v1 Apps Script setup for historical reference.)
 

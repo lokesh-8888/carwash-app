@@ -1,9 +1,9 @@
-// AUTO-GENERATED from apps-script/*Core.gs via worker-api/scripts/build-core.mjs
-// Do not edit by hand; edit apps-script/*Core.gs and re-run build-core.mjs.
+// AUTO-GENERATED from worker-api/core/*Core.js via worker-api/scripts/build-core.mjs
+// Do not edit by hand; edit worker-api/core/*Core.js and re-run build-core.mjs.
 
-// === AuthCore.gs ===
+// === AuthCore.js ===
 /**
- * File: apps-script/AuthCore.gs
+ * File: worker-api/core/AuthCore.js
  * Purpose: Pure authentication and authorization logic (hashing, token make/verify, lockout logic, role matrix)
  * Owning phase: Phase 1 (v0.0.2)
  * Rule: Pure functions only, no Apps Script services, so Node can test it.
@@ -483,9 +483,9 @@ function hmacSha256Bytes_(keyBytes, msgBytes) {
 
 
 
-// === BillingCore.gs ===
+// === BillingCore.js ===
 /**
- * File: apps-script/BillingCore.gs
+ * File: worker-api/core/BillingCore.js
  * Purpose: Pure billing logic (pro-rating, unique paise, status, allocation, credit carry-over)
  * Owning phase: Phase 2 (v0.0.3)
  * Rule: Pure functions only, no Apps Script services, so Node can test it. All money math in integer paise.
@@ -1073,9 +1073,9 @@ function buildReversal(original, existingPayments, reason, todayYmd) {
 
 
 
-// === ManageCore.gs ===
+// === ManageCore.js ===
 /**
- * File: apps-script/ManageCore.gs
+ * File: worker-api/core/ManageCore.js
  * Purpose: Pure management, validation, derived report-token, reminder, follow-up, and CSV export logic
  * Owning phase: Phase 4b (v0.0.5)
  * Rule: Pure functions only, no Apps Script services, time and HMAC/randomness passed in.
@@ -1593,9 +1593,9 @@ function buildCsv(headers, rows, numericCols) {
 }
 
 
-// === DashboardCore.gs ===
+// === DashboardCore.js ===
 /**
- * File: apps-script/DashboardCore.gs
+ * File: worker-api/core/DashboardCore.js
  * Purpose: Pure owner-dashboard aggregation logic (D-17 Home, D-18 Dues, D-19 Customer summary & photoState)
  * Owning phase: Phase 4a (v0.0.5-a)
  * Rule: Pure functions only, no Apps Script services, so Node can test it. All money math in integer paise.
@@ -1870,9 +1870,9 @@ function summariseCustomer(params) {
 }
 
 
-// === ReportCore.gs ===
+// === ReportCore.js ===
 /**
- * File: apps-script/ReportCore.gs
+ * File: worker-api/core/ReportCore.js
  * Purpose: Pure customer report shaping, calendar, dues/paid_on, window scan, and stopped-customer access rules
  * Owning phase: Phase 5 (v0.0.6)
  * Rule: Pure functions only, no Apps Script services, time passed in. Reuse BillingCore, DashboardCore.photoState, ManageCore.normalisePhone.
@@ -2408,9 +2408,9 @@ function buildInvoicePreviewFromRun(gen, customers, month) {
 }
 
 
-// === WashCore.gs ===
+// === WashCore.js ===
 /**
- * File: apps-script/WashCore.gs
+ * File: worker-api/core/WashCore.js
  * Purpose: Pure wash-logging logic (IST day/yesterday, washId validation, D-15 washed_at, D-16 duplicate rules, today list)
  * Owning phase: Phase 3 (v0.0.4)
  * Rule: Pure functions only, no Apps Script services, so Node can test it. Time ("now") is always passed in.
@@ -2598,9 +2598,9 @@ function validateLogWash(input) {
 }
 
 
-// === ImportCore.gs ===
+// === ImportCore.js ===
 /**
- * File: apps-script/ImportCore.gs
+ * File: worker-api/core/ImportCore.js
  * Purpose: Pure CSV import validation/grouping/keying, welcome template, and first_billing_month guard (D-43, D-44, D-45)
  * Owning phase: Phase 6a (v0.0.7-a)
  * Rule: Pure functions only, no Apps Script services, time passed in. Reuse ManageCore & AuthCore.
@@ -2912,9 +2912,9 @@ function validateImportBatch(params) {
 }
 
 
-// === PilotCore.gs ===
+// === PilotCore.js ===
 /**
- * File: apps-script/PilotCore.gs
+ * File: worker-api/core/PilotCore.js
  * Purpose: Pure daily pilot wash summary (counts and IDs only, zero PII) (D-60)
  * Owning phase: Phase 7 (v0.0.8)
  * Rule: Pure functions only, no Apps Script services, time passed in via todayYmd.
@@ -3066,9 +3066,9 @@ function buildPilotSummary(params) {
 }
 
 
-// === RetentionCore.gs ===
+// === RetentionCore.js ===
 /**
- * File: apps-script/RetentionCore.gs
+ * File: worker-api/core/RetentionCore.js
  * Purpose: Pure photo retention candidate selection, cursor math, backup pruning, staleness, windowed schedule, and DPDP erasure planning
  * Owning phase: Phase 6a (v0.0.7-a)
  * Rule: Pure functions only, no Apps Script services, time passed in. Reuse photoState, BillingCore, ReportCore, ManageCore.

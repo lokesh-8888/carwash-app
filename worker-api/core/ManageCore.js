@@ -1,5 +1,5 @@
 /**
- * File: apps-script/ManageCore.gs
+ * File: worker-api/core/ManageCore.js
  * Purpose: Pure management, validation, derived report-token, reminder, follow-up, and CSV export logic
  * Owning phase: Phase 4b (v0.0.5)
  * Rule: Pure functions only, no Apps Script services, time and HMAC/randomness passed in.

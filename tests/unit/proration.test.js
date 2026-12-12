@@ -14,11 +14,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 function loadBillingCore() {
-  const filePath = path.resolve(__dirname, '../../apps-script/BillingCore.gs');
+  const filePath = path.resolve(__dirname, '../../worker-api/core/BillingCore.js');
   const code = fs.readFileSync(filePath, 'utf8');
   const sandbox = { console, Math, JSON, Date, RegExp, Error, String, Number, Array, Object, Set, Map };
   vm.createContext(sandbox);
-  vm.runInContext(code, sandbox, { filename: 'BillingCore.gs' });
+  vm.runInContext(code, sandbox, { filename: 'BillingCore.js' });
   return sandbox;
 }
 

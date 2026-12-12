@@ -1,5 +1,5 @@
 /**
- * Customer report handler for Cloudflare Workers (parity with apps-script/Report.gs).
+ * Customer report handler for Cloudflare Workers (same contract as the v1 report API, checked by scripts/api-tests-report.js).
  */
 
 import * as Core from '../core.js';

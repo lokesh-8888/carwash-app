@@ -76,10 +76,10 @@ async function runTest(name, fn) {
 }
 
 function parsePermissionMatrixFromRepo() {
-  const authCode = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'AuthCore.gs'), 'utf8');
-  const apiCode = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Api.gs'), 'utf8');
+  const authCode = fs.readFileSync(path.join(__dirname, '..', 'worker-api', 'core', 'AuthCore.js'), 'utf8');
+  const apiCode = fs.readFileSync(path.join(__dirname, '..', 'worker-api', 'src', 'index.js'), 'utf8');
   const blockMatch = authCode.match(/var\s+ROLE_PERMISSIONS\s*=\s*\{([\s\S]*?)\};/);
-  assert.ok(blockMatch, 'Could not find ROLE_PERMISSIONS in AuthCore.gs');
+  assert.ok(blockMatch, 'Could not find ROLE_PERMISSIONS in AuthCore.js');
 
   const matrix = {};
   for (const m of blockMatch[1].matchAll(/'([^']+)'\s*:\s*\[([^\]]*)\]/g)) {
@@ -89,7 +89,7 @@ function parsePermissionMatrixFromRepo() {
   }
   const apiCases = new Set(Array.from(apiCode.matchAll(/case\s+'([^']+)'\s*:/g)).map((m) => m[1]));
   for (const act of Object.keys(matrix)) {
-    assert.ok(apiCases.has(act), `Permission action ${act} missing from Api.gs`);
+    assert.ok(apiCases.has(act), `Permission action ${act} missing from worker-api/src/index.js`);
   }
   return matrix;
 }

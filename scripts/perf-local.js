@@ -16,20 +16,20 @@ function loadCore(files) {
   const sandbox = { console, Math, JSON, Date, RegExp, Error, String, Number, Array, Object, Set, Map };
   vm.createContext(sandbox);
   for (const f of files) {
-    const code = fs.readFileSync(path.resolve(__dirname, '../apps-script', f), 'utf8');
+    const code = fs.readFileSync(path.resolve(__dirname, '../worker-api/core', f), 'utf8');
     vm.runInContext(code, sandbox, { filename: f });
   }
   return sandbox;
 }
 
 const core = loadCore([
-  'AuthCore.gs',
-  'BillingCore.gs',
-  'DashboardCore.gs',
-  'ReportCore.gs',
-  'WashCore.gs',
-  'ManageCore.gs',
-  'ImportCore.gs'
+  'AuthCore.js',
+  'BillingCore.js',
+  'DashboardCore.js',
+  'ReportCore.js',
+  'WashCore.js',
+  'ManageCore.js',
+  'ImportCore.js'
 ]);
 
 function percentile(sorted, p) {

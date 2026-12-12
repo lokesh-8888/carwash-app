@@ -1,7 +1,7 @@
 /**
  * File: scripts/bughunt-fuzz.js
  * Purpose: Seeded property-based fuzzing of all pure validators, parsers, and formatters (Section 3)
- * Rule: Read-only QA harness; loads real apps-script/*Core.gs files via node:vm.
+ * Rule: Read-only QA harness; loads real worker-api/core/*Core.js files via node:vm.
  */
 
 'use strict';
@@ -34,8 +34,8 @@ function loadAllCores() {
     }
   };
   vm.createContext(sandbox);
-  for (const f of ['AuthCore.gs', 'BillingCore.gs', 'ManageCore.gs', 'ImportCore.gs', 'ReportCore.gs', 'WashCore.gs']) {
-    const code = fs.readFileSync(path.resolve(__dirname, '../apps-script', f), 'utf8');
+  for (const f of ['AuthCore.js', 'BillingCore.js', 'ManageCore.js', 'ImportCore.js', 'ReportCore.js', 'WashCore.js']) {
+    const code = fs.readFileSync(path.resolve(__dirname, '../worker-api/core', f), 'utf8');
     vm.runInContext(code, sandbox, { filename: f });
   }
   return sandbox;

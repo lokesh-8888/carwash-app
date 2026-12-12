@@ -132,9 +132,12 @@ export function base64ToBytes(b64) {
 
 export function bytesToBase64(bytes) {
   const u8 = new Uint8Array(bytes);
-  let bin = '';
-  for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
-  return btoa(bin);
+  // Chunked to stay well inside the Workers CPU budget for ~300 KB photos.
+  const parts = [];
+  for (let i = 0; i < u8.length; i += 0x8000) {
+    parts.push(String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)));
+  }
+  return btoa(parts.join(''));
 }
 
 /** Washes with washed_at >= sinceIso (IST ISO strings sort lexically). */

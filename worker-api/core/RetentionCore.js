@@ -1,5 +1,5 @@
 /**
- * File: apps-script/RetentionCore.gs
+ * File: worker-api/core/RetentionCore.js
  * Purpose: Pure photo retention candidate selection, cursor math, backup pruning, staleness, windowed schedule, and DPDP erasure planning
  * Owning phase: Phase 6a (v0.0.7-a)
  * Rule: Pure functions only, no Apps Script services, time passed in. Reuse photoState, BillingCore, ReportCore, ManageCore.

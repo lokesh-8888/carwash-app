@@ -1,14 +1,17 @@
 /**
- * Worker & photo handlers for Cloudflare Workers (parity with apps-script/Washes.gs + Photos.gs).
- * Photos are stored in the D1 `photos` table (see migrations/0002_photos.sql).
+ * Worker & photo handlers for Cloudflare Workers (same contract as the v1 API, checked by scripts/api-tests-worker.js).
+ * Photos go to Google Drive when GOOGLE_* secrets are set (see ../drive.js); otherwise (local dev/tests)
+ * they go to the D1 `photos` table. Photos already in D1 stay readable either way.
  */
 
 import * as Core from '../core.js';
 import { generateId } from '../crypto.js';
+import { driveDelete, driveDownload, driveEnabled, driveUpload, isDriveFileId } from '../drive.js';
 import {
   ApiError,
   PHOTO_MAX_BYTES,
   base64ToBytes,
+  bytesToBase64,
   getSettings,
   isUniqueConstraintError,
   logAudit,
@@ -78,7 +81,7 @@ function decodePhoto(base64Input) {
   }
   if (bytes.byteLength === 0) throw new ApiError('BAD_REQUEST', 'Missing base64 image data.', false);
   if (bytes.byteLength > PHOTO_MAX_BYTES) throw new ApiError('BAD_REQUEST', 'Photo exceeds 300 KB limit.', false);
-  return { clean, sizeBytes: bytes.byteLength };
+  return { clean, bytes, sizeBytes: bytes.byteLength };
 }
 
 function photoInsertStmt(db, slug, fileId, clean) {
@@ -86,26 +89,53 @@ function photoInsertStmt(db, slug, fileId, clean) {
     .bind(fileId, slug, 'image/jpeg', clean, nowIstIso());
 }
 
-/** uploadPhoto action (payment screenshots). Payload: { base64, fileName, folderMonth } as in Photos.gs. */
-export async function uploadPhoto(db, slug, payload) {
-  const { clean, sizeBytes } = decodePhoto(payload && (payload.base64 || payload.photoBase64));
+/** Store a decoded photo; returns its fileId (a Drive file ID, or a D1 key containing '/'). */
+async function storePhoto(db, env, slug, folderMonth, name, decoded) {
+  if (driveEnabled(env)) {
+    return driveUpload(env, db, { slug, folderMonth, name, bytes: decoded.bytes });
+  }
+  const fileId = `${slug}/${folderMonth}/${name}`;
+  await photoInsertStmt(db, slug, fileId, decoded.clean).run();
+  return fileId;
+}
+
+/** Delete a stored photo wherever it lives (used by cleanup and failed wash saves). */
+export async function deleteStoredPhoto(db, env, slug, fileId) {
+  if (!fileId) return;
+  const res = await db.prepare('DELETE FROM photos WHERE owner_slug = ? AND file_id = ?').bind(slug, fileId).run();
+  if ((!res.meta || !res.meta.changes) && isDriveFileId(fileId) && driveEnabled(env)) {
+    await driveDelete(env, fileId);
+  }
+}
+
+/** uploadPhoto action (payment screenshots). Payload: { base64, fileName, folderMonth }. */
+export async function uploadPhoto(db, env, slug, payload) {
+  const decoded = decodePhoto(payload && (payload.base64 || payload.photoBase64));
   const folderMonth = String((payload && payload.folderMonth) || '').trim();
   if (!/^\d{4}-\d{2}$/.test(folderMonth)) {
     throw new ApiError('BAD_REQUEST', 'folderMonth must be in YYYY-MM format.', false);
   }
-  const fileId = `${slug}/${folderMonth}/${generateId('ph')}.jpg`;
-  await photoInsertStmt(db, slug, fileId, clean).run();
-  return { fileId, sizeBytes };
+  let name = String((payload && payload.fileName) || 'photo.jpg').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+  if (!/\.jpe?g$/i.test(name)) name += '.jpg';
+  name = `${generateId('ph')}-${name}`;
+  const fileId = await storePhoto(db, env, slug, folderMonth, name, decoded);
+  return { fileId, sizeBytes: decoded.sizeBytes };
 }
 
-async function readPhotoDataUrl(db, slug, fileId) {
+async function readPhotoDataUrl(db, env, slug, fileId) {
   const row = await db.prepare('SELECT content_type, data_b64 FROM photos WHERE owner_slug = ? AND file_id = ?').bind(slug, fileId).first();
-  if (!row) return null;
-  const mime = row.content_type || 'image/jpeg';
-  return {
-    dataUrl: `data:${mime};base64,${row.data_b64}`,
-    sizeBytes: Math.floor((String(row.data_b64).length * 3) / 4)
-  };
+  if (row) {
+    return {
+      dataUrl: `data:${row.content_type || 'image/jpeg'};base64,${row.data_b64}`,
+      sizeBytes: Math.floor((String(row.data_b64).length * 3) / 4)
+    };
+  }
+  if (isDriveFileId(fileId) && driveEnabled(env)) {
+    const file = await driveDownload(env, fileId);
+    if (!file) return null;
+    return { dataUrl: `data:${file.mimeType};base64,${bytesToBase64(file.bytes)}`, sizeBytes: file.bytes.byteLength };
+  }
+  return null;
 }
 
 async function assertPhotoVisible(db, slug, wash) {
@@ -122,7 +152,7 @@ async function assertPhotoVisible(db, slug, wash) {
 }
 
 /** getPhoto (owner / customer): only photos referenced by a wash, with customer scoping (S-10, S-11, S-17). */
-export async function getPhoto(db, slug, actor, payload) {
+export async function getPhoto(db, env, slug, actor, payload) {
   const fileId = String((payload && payload.fileId) || '').trim();
   if (!fileId) throw new ApiError('BAD_REQUEST', 'Missing fileId.', false);
   const wash = await db.prepare('SELECT * FROM washes WHERE owner_slug = ? AND photo_file_id = ?').bind(slug, fileId).first();
@@ -131,13 +161,13 @@ export async function getPhoto(db, slug, actor, payload) {
     throw new ApiError('NOT_ALLOWED', 'Not allowed to access this photo.', false);
   }
   await assertPhotoVisible(db, slug, wash);
-  const photo = await readPhotoDataUrl(db, slug, fileId);
+  const photo = await readPhotoDataUrl(db, env, slug, fileId);
   if (!photo) throw new ApiError('NOT_FOUND', 'Photo removed.', false);
   return { fileId, isThumbnail: false, sizeBytes: photo.sizeBytes, dataUrl: photo.dataUrl };
 }
 
 /** customer.washPhoto: by washId, scoped to the customer. */
-export async function customerWashPhoto(db, slug, actor, payload) {
+export async function customerWashPhoto(db, env, slug, actor, payload) {
   const washId = String((payload && payload.washId) || '').trim();
   if (!washId) throw new ApiError('BAD_REQUEST', 'washId is required.', false);
   const wash = await db.prepare('SELECT * FROM washes WHERE owner_slug = ? AND wash_id = ?').bind(slug, washId).first();
@@ -145,12 +175,12 @@ export async function customerWashPhoto(db, slug, actor, payload) {
     throw new ApiError('NOT_FOUND', 'Photo not found.', false);
   }
   await assertPhotoVisible(db, slug, wash);
-  const photo = await readPhotoDataUrl(db, slug, wash.photo_file_id);
+  const photo = await readPhotoDataUrl(db, env, slug, wash.photo_file_id);
   if (!photo) throw new ApiError('NOT_FOUND', 'Photo removed.', false);
   return { wash_id: String(wash.wash_id), isThumbnail: false, sizeBytes: photo.sizeBytes, dataUrl: photo.dataUrl };
 }
 
-export async function workerLogWash(db, slug, actor, payload) {
+export async function workerLogWash(db, env, slug, actor, payload) {
   let valid;
   try {
     valid = Core.validateLogWash(payload);
@@ -190,23 +220,41 @@ export async function workerLogWash(db, slug, actor, payload) {
     throw new ApiError('ALREADY_WASHED', `Already washed at ${decision.existingWashedAt}`, false);
   }
 
-  const { clean } = decodePhoto(valid.photoBase64);
-  const fileId = `${slug}/${resolved.dayIst.slice(0, 7)}/${valid.washId}.jpg`;
-  try {
-    // Photo + wash row in one atomic batch: no orphan photos, no wash without photo.
-    await db.batch([
-      photoInsertStmt(db, slug, fileId, clean),
-      db.prepare(
-        'INSERT INTO washes (owner_slug, wash_id, vehicle_id, customer_id, worker_id, washed_at, photo_file_id, photo_deleted, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-      ).bind(slug, valid.washId, valid.vehicleId, String(vehicle.customer_id), String(actor.id), resolved.washedAt, fileId, 'N', resolved.source)
-    ]);
-  } catch (err) {
+  const decoded = decodePhoto(valid.photoBase64);
+  const washInsert = (fileId) => db.prepare(
+    'INSERT INTO washes (owner_slug, wash_id, vehicle_id, customer_id, worker_id, washed_at, photo_file_id, photo_deleted, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(slug, valid.washId, valid.vehicleId, String(vehicle.customer_id), String(actor.id), resolved.washedAt, fileId, 'N', resolved.source);
+
+  const onSaveError = async (err, fileId) => {
     if (isUniqueConstraintError(err)) {
       // Concurrent retry of the same washId won the race.
       const existing = await db.prepare('SELECT * FROM washes WHERE owner_slug = ? AND wash_id = ?').bind(slug, valid.washId).first();
-      if (existing) return dupResult(existing, await readWashesSince(db, slug, `${resolved.dayIst}T00:00:00+05:30`));
+      if (existing) {
+        if (fileId && fileId !== existing.photo_file_id) await deleteStoredPhoto(db, env, slug, fileId).catch(() => {});
+        return dupResult(existing, await readWashesSince(db, slug, `${resolved.dayIst}T00:00:00+05:30`));
+      }
     }
+    if (fileId) await deleteStoredPhoto(db, env, slug, fileId).catch(() => {});
+    if (err instanceof ApiError) throw err;
     throw new ApiError('SERVER_ERROR', 'Could not save wash. Please try again.', true);
+  };
+
+  if (driveEnabled(env)) {
+    // Upload to Drive first (outside any DB write, like Apps Script D-14), then record the wash.
+    const fileId = await driveUpload(env, db, { slug, folderMonth: resolved.dayIst.slice(0, 7), name: `${valid.washId}.jpg`, bytes: decoded.bytes });
+    try {
+      await washInsert(fileId).run();
+    } catch (err) {
+      return onSaveError(err, fileId);
+    }
+  } else {
+    // D1 storage: photo + wash row in one atomic batch.
+    const fileId = `${slug}/${resolved.dayIst.slice(0, 7)}/${valid.washId}.jpg`;
+    try {
+      await db.batch([photoInsertStmt(db, slug, fileId, decoded.clean), washInsert(fileId)]);
+    } catch (err) {
+      return onSaveError(err, '');
+    }
   }
 
   if (valid.day === 'yesterday' || resolved.adjusted || valid.confirmAgain) {

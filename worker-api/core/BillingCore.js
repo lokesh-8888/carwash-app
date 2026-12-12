@@ -1,5 +1,5 @@
 /**
- * File: apps-script/BillingCore.gs
+ * File: worker-api/core/BillingCore.js
  * Purpose: Pure billing logic (pro-rating, unique paise, status, allocation, credit carry-over)
  * Owning phase: Phase 2 (v0.0.3)
  * Rule: Pure functions only, no Apps Script services, so Node can test it. All money math in integer paise.

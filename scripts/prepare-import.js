@@ -17,7 +17,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 function loadCoreHelpers() {
   const sandbox = { console, Math, JSON, Date, RegExp, Error, String, Number, Array, Object, Set, Map };
   vm.createContext(sandbox);
-  for (const rel of ['apps-script/AuthCore.gs', 'apps-script/BillingCore.gs', 'apps-script/ManageCore.gs', 'apps-script/ImportCore.gs']) {
+  for (const rel of ['worker-api/core/AuthCore.js', 'worker-api/core/BillingCore.js', 'worker-api/core/ManageCore.js', 'worker-api/core/ImportCore.js']) {
     const code = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
     vm.runInContext(code, sandbox, { filename: path.basename(rel) });
   }
