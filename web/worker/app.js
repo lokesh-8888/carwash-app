@@ -208,10 +208,10 @@
             var typeLabel = v.type === 'bike' ? t('vehicle_bike') : t('vehicle_car');
 
             html += '<li class="vehicle-item">' +
-                '<button type="button" class="' + cls + '" data-vid="' + v.vehicle_id + '" data-washed="' + (isWashed ? '1' : '0') + '" data-washed-at="' + (v.washed_at || '') + '">' +
-                '<div><div class="plate-last4">' + v.plate_last4 + '</div>' +
-                '<div class="veh-meta">' + typeLabel + ' &middot; ' + v.customer_display_name + '</div></div>' +
-                '<span class="' + pillCls + '">' + statusText + '</span>' +
+                '<button type="button" class="' + cls + '" data-vid="' + esc(v.vehicle_id) + '" data-washed="' + (isWashed ? '1' : '0') + '" data-washed-at="' + esc(v.washed_at || '') + '">' +
+                '<div><div class="plate-last4">' + esc(v.plate_last4) + '</div>' +
+                '<div class="veh-meta">' + esc(typeLabel) + ' &middot; ' + esc(v.customer_display_name) + '</div></div>' +
+                '<span class="' + pillCls + '">' + esc(statusText) + '</span>' +
                 '</button></li>';
         }
         listEl.innerHTML = html;
@@ -295,73 +295,70 @@
         clearTimeout(state.retryTimer);
 
         try {
-            var items = await window.WorkerQueue.getAll(state.slug);
-            var pending = items.filter(function (q) { return q.state === 'pending'; });
-            if (pending.length === 0) {
-                state.backoffIdx = 0;
-                return;
-            }
-
-            var item = pending[0];
-            var tSend0 = performance.now();
-            var base64 = await window.WorkerCamera.blobToBase64(item.blob);
-            var res = await window.CarWashApi.call('worker.logWash', {
-                token: state.session.token,
-                washId: item.washId,
-                vehicleId: item.vehicleId,
-                photoBase64: base64,
-                capturedAt: item.capturedAt,
-                day: item.day,
-                confirmAgain: Boolean(item.confirmAgain)
-            });
-            var uploadMs = Math.round(performance.now() - tSend0);
-
-            if (res.ok) {
-                await window.WorkerQueue.remove(item.washId, state.slug);
-                state.backoffIdx = 0;
-                if (item.day === 'today' && typeof res.data.my_count === 'number') {
-                    state.myCount = res.data.my_count;
+            while (state.session && navigator.onLine) {
+                var items = await window.WorkerQueue.getAll(state.slug);
+                var pending = items.filter(function (q) { return q.state === 'pending'; });
+                if (pending.length === 0) {
+                    state.backoffIdx = 0;
+                    return;
                 }
-                if (state.debug) {
-                    el('debug-footer').classList.remove('hidden');
-                    el('debug-footer').textContent = 'Debug: compress=' + (item.compressMs || 0) + ' ms, upload=' + uploadMs + ' ms, total=' + ((item.compressMs || 0) + uploadMs) + ' ms';
-                }
-                await refreshQueueState();
-                fetchList(false);
-                state.flushing = false;
-                flushQueue();
-                return;
-            }
 
-            var code = res.error ? res.error.code : 'SERVER_ERROR';
-            if (code === 'UNAUTHENTICATED' || code === 'NOT_ALLOWED') {
-                handleAuthFailure(res.error);
-                return;
-            }
-            if (code === 'ALREADY_WASHED') {
-                await window.WorkerQueue.remove(item.washId, state.slug);
-                await refreshQueueState();
-                showError(t('confirm_already_washed', { time: res.error.message || '' }));
-                state.flushing = false;
-                flushQueue();
-                return;
-            }
-            if (code === 'BAD_REQUEST' || code === 'NOT_FOUND') {
-                item.state = 'failed';
+                var item = pending[0];
+                var tSend0 = performance.now();
+                var base64 = await window.WorkerCamera.blobToBase64(item.blob);
+                var res = await window.CarWashApi.call('worker.logWash', {
+                    token: state.session.token,
+                    washId: item.washId,
+                    vehicleId: item.vehicleId,
+                    photoBase64: base64,
+                    capturedAt: item.capturedAt,
+                    day: item.day,
+                    confirmAgain: Boolean(item.confirmAgain)
+                });
+                var uploadMs = Math.round(performance.now() - tSend0);
+
+                if (res.ok) {
+                    await window.WorkerQueue.remove(item.washId, state.slug);
+                    state.backoffIdx = 0;
+                    if (item.day === 'today' && typeof res.data.my_count === 'number') {
+                        state.myCount = res.data.my_count;
+                    }
+                    if (state.debug) {
+                        el('debug-footer').classList.remove('hidden');
+                        el('debug-footer').textContent = 'Debug: compress=' + (item.compressMs || 0) + ' ms, upload=' + uploadMs + ' ms, total=' + ((item.compressMs || 0) + uploadMs) + ' ms';
+                    }
+                    await refreshQueueState();
+                    fetchList(false);
+                    continue;
+                }
+
+                var code = res.error ? res.error.code : 'SERVER_ERROR';
+                if (code === 'UNAUTHENTICATED' || code === 'NOT_ALLOWED') {
+                    handleAuthFailure(res.error);
+                    return;
+                }
+                if (code === 'ALREADY_WASHED') {
+                    await window.WorkerQueue.remove(item.washId, state.slug);
+                    await refreshQueueState();
+                    showError(t('confirm_already_washed', { time: res.error.message || '' }));
+                    continue;
+                }
+                if (code === 'BAD_REQUEST' || code === 'NOT_FOUND') {
+                    item.state = 'failed';
+                    item.lastError = errorMessageFor(res.error);
+                    await window.WorkerQueue.update(item, state.slug);
+                    await refreshQueueState();
+                    continue;
+                }
+
+                // Retryable: NETWORK_ERROR, TIMEOUT, BUSY, SERVER_ERROR
+                item.attempts = (item.attempts || 0) + 1;
                 item.lastError = errorMessageFor(res.error);
                 await window.WorkerQueue.update(item, state.slug);
                 await refreshQueueState();
-                state.flushing = false;
-                flushQueue();
+                scheduleRetry();
                 return;
             }
-
-            // Retryable: NETWORK_ERROR, TIMEOUT, BUSY, SERVER_ERROR
-            item.attempts = (item.attempts || 0) + 1;
-            item.lastError = errorMessageFor(res.error);
-            await window.WorkerQueue.update(item, state.slug);
-            await refreshQueueState();
-            scheduleRetry();
         } finally {
             state.flushing = false;
         }
@@ -547,6 +544,12 @@
             if (!window.confirm(t('confirm_discard'))) return;
             await window.WorkerQueue.remove(btn.getAttribute('data-discard'), state.slug);
             await refreshQueueState();
+        });
+
+        el('banner-update').addEventListener('click', function () {
+            if (state.waitingWorker) {
+                state.waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+            }
         });
     }
 

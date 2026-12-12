@@ -57,10 +57,11 @@ function ownerRecordPayment(actor, payload) {
     sheet.getRange(startRow, 1, 1, headers.length).setValues([matrixRow]);
     clearTableCache('Payments');
 
-    return { duplicate: false, payment: row, customerId: row.customer_id };
+    var recomputed = recomputeAndPersistCustomers_([row.customer_id]);
+    return { duplicate: false, payment: row, customerId: row.customer_id, recomputed: recomputed };
   });
 
-  var recomputed = recomputeAndPersistCustomers_([result.customerId]);
+  var recomputed = result.recomputed || recomputeAndPersistCustomers_([result.customerId]);
   if (!result.duplicate) {
     logAudit(
       actor.role,
@@ -125,10 +126,13 @@ function ownerReversePayment(actor, payload) {
     sheet.getRange(startRow, 1, 1, headers.length).setValues([matrixRow]);
     clearTableCache('Payments');
 
-    return revRow;
+    var recomputed = recomputeAndPersistCustomers_([revRow.customer_id]);
+    return { revRow: revRow, recomputed: recomputed };
   });
 
-  var recomputed = recomputeAndPersistCustomers_([revResult.customer_id]);
+  var revRow = revResult.revRow;
+  var recomputed = revResult.recomputed;
+  revResult = revRow;
   logAudit(
     actor.role,
     actor.id,

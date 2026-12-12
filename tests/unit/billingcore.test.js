@@ -266,3 +266,19 @@ test('Golden set (Section 7): Nov 2026 invoices + payments + Dec 2026 credit abs
   assert.equal(kiranRes[0].status, 'Paid');
   assert.equal(kiranRes[1].status, 'Partial');
 });
+
+test('validatePayment allows re-recording UTR of a reversed payment', () => {
+  const B = loadBillingCore();
+  const existingPayments = [
+    { payment_id: 'PAY1', customer_id: 'CW001', invoice_ref: 'CW001-1126', amount: 400, utr: 'UTR999111', reverses_payment_id: '', request_id: 'r1' },
+    { payment_id: 'REV1', customer_id: 'CW001', invoice_ref: 'CW001-1126', amount: -400, utr: '', reverses_payment_id: 'PAY1', request_id: 'r2' }
+  ];
+  const validated = B.validatePayment(
+    { customerId: 'CW001', invoiceRef: 'CW001-1126', amount: 400, mode: 'UPI', utr: 'utr999111', paidOn: '2026-12-01', requestId: 'req_reversal_3' },
+    existingPayments,
+    [{ invoice_ref: 'CW001-1126', customer_id: 'CW001' }],
+    '2026-12-05'
+  );
+  assert.equal(validated.duplicate, false);
+  assert.equal(validated.payment.utr, 'UTR999111');
+});

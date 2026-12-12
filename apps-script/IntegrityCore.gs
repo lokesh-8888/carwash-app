@@ -97,7 +97,7 @@ function runIntegrityChecks(params) {
     if (
       !Object.prototype.hasOwnProperty.call(vehIds, wVeh) ||
       !Object.prototype.hasOwnProperty.call(custIds, wCust) ||
-      !Object.prototype.hasOwnProperty.call(workerIds, wWrk)
+      (wWrk !== 'OWNER' && !Object.prototype.hasOwnProperty.call(workerIds, wWrk))
     ) {
       errors.push({ check: 'orphan_wash', id: wid });
     }
@@ -127,6 +127,11 @@ function runIntegrityChecks(params) {
 
   var payIds = {};
   var payById = {};
+  var reversedIds = {};
+  for (var rp0 = 0; rp0 < payments.length; rp0++) {
+    var rTarget0 = normId_(payments[rp0].reverses_payment_id);
+    if (rTarget0) reversedIds[rTarget0] = true;
+  }
   var nonRevUtrs = {};
   var payByCust = {};
   for (var py = 0; py < payments.length; py++) {
@@ -143,7 +148,7 @@ function runIntegrityChecks(params) {
     }
     var revTarget = normId_(pay.reverses_payment_id);
     var utrNorm = normId_(pay.utr).toLowerCase();
-    if (!revTarget && utrNorm) {
+    if (!revTarget && !Object.prototype.hasOwnProperty.call(reversedIds, pid) && utrNorm) {
       if (Object.prototype.hasOwnProperty.call(nonRevUtrs, utrNorm)) {
         errors.push({ check: 'duplicate_utr', id: pid });
       } else {

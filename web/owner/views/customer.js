@@ -197,10 +197,10 @@
     }).join('') || '<tr><td colspan="4">No washes logged.</td></tr>';
 
     var washesMobHtml = (d.washes || []).map(function (w) {
-        var srcBadge = w.wash_source === 'late_log' ? ' <span class="pill pill-partial">Late</span>' : '';
-        var photoBtn = w.photo_file_id
-            ? '<button type="button" class="btn btn-ghost btn-sm" data-photo-id="' + app.esc(w.photo_file_id) + '">View Photo</button>'
-            : '<span class="meta-xs">No photo</span>';
+        var srcBadge = (w.source === 'late' || w.source === 'manual') ? ' <span class="pill pill-partial">' + app.esc(w.source) + '</span>' : '';
+        var photoBtn = (w.photo_state === 'available' && w.photo_file_id)
+            ? '<button type="button" class="btn btn-ghost btn-sm" data-photo="' + app.esc(w.photo_file_id) + '">View Photo</button>'
+            : '<span class="meta-xs">Removed</span>';
         return '<div class="card mb-8">' +
             '<div class="flex-between"><strong>' + app.esc(w.number_plate) + '</strong>' + srcBadge + '</div>' +
             '<div class="flex-between mt-4"><span class="meta-xs">' + app.esc(fmt.formatIstDateTime(w.washed_at)) + ' &middot; ' + app.esc(w.worker_id) + '</span>' +
@@ -389,7 +389,7 @@
         reload();
     };
 
-    root.addEventListener('click', async function (e) {
+    root.onclick = async function (e) {
         var photoBtn = e.target.closest('[data-photo]');
         if (photoBtn) { viewPhotoModal(photoBtn.getAttribute('data-photo')); return; }
 
@@ -450,7 +450,7 @@
                 onDone: reload
             });
         }
-    });
+    };
 }
 
 global.OwnerCustomerView = { render: render };

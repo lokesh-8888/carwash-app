@@ -512,7 +512,7 @@ function ownerUpdateSettings(actor, payload) {
 
   var validPatch;
   try {
-    validPatch = validateSettingsPatch(payload.patch || {}, invoices.length > 0, todayIstYmd_());
+    validPatch = validateSettingsPatch(payload.patch || {}, invoices.length > 0, todayIstYmd_(), cur.default_country_code);
   } catch (err) {
     rethrowCoreError_(err);
   }
@@ -524,8 +524,8 @@ function ownerUpdateSettings(actor, payload) {
 
 function ownerChangeVpa(actor, payload) {
   var pin = String(payload.pin || '').trim();
-  var deviceId = String(payload.deviceId || actor.deviceId || '').trim();
-  if (!pin || !deviceId) throw new AppError_('BAD_REQUEST', 'pin and deviceId are required.', false);
+  var deviceId = String(actor.deviceId || 'owner_session').trim();
+  if (!pin) throw new AppError_('BAD_REQUEST', 'pin is required.', false);
 
   checkLoginLockout_(deviceId, 'owner');
   var secrets = requireSecrets_();

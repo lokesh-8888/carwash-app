@@ -101,26 +101,6 @@
             '</form>'
         );
 
-    app.openModal(
-      '<h2 class="m-0 mb-4">Mark Paid — ' + app.esc(opts.customerName) + '</h2>' +
-      '<p class="m-0 mb-12 meta-sm">Payments clear the oldest unpaid invoice first unless a specific invoice is picked.</p>' +
-      '<form id="mark-paid-form">' +
-      '<div class="form-row"><label for="mp-amount">Amount (INR)</label>' +
-      '<input id="mp-amount" type="number" step="0.01" min="0.01" value="' + app.esc(draft.amount || opts.defaultAmount || '') + '" required></div>' +
-      '<div class="form-row"><label for="mp-mode">Mode</label>' +
-      '<select id="mp-mode"><option value="UPI">UPI</option><option value="cash">Cash</option></select></div>' +
-      '<div class="form-row"><label for="mp-utr">UTR (optional, 6-30 alphanumerics)</label>' +
-      '<input id="mp-utr" type="text" value="' + app.esc(draft.utr || '') + '" placeholder="e.g. 432198765432"></div>' +
-      '<div class="form-row"><label for="mp-inv">Invoice</label><select id="mp-inv">' + invOptions + '</select></div>' +
-      '<div class="form-row"><label for="mp-shot">Screenshot (optional)</label>' +
-      '<input id="mp-shot" type="file" accept="image/*">' +
-      '<div id="mp-shot-status" class="meta-xs mt-4"></div></div>' +
-      '<div class="flex-row-nowrap">' +
-      '<button type="submit" class="btn flex-1" id="btn-mp-submit">Confirm &amp; Save</button>' +
-      '<button type="button" class="btn btn-ghost" id="btn-mp-cancel">Cancel</button></div>' +
-      '</form>'
-    );
-
         app.el('mp-shot').addEventListener('change', async function () {
             var file = app.el('mp-shot').files && app.el('mp-shot').files[0];
             if (!file) return;

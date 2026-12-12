@@ -506,9 +506,15 @@ function validatePayment(input, existingPayments, invoices, todayYmd) {
     if (!/^[A-Z0-9]{6,30}$/.test(utr)) {
       throw new Error('BAD_REQUEST: UTR must be 6-30 alphanumeric characters.');
     }
+    var reversedPayIds = {};
+    for (var jr = 0; jr < (existingPayments || []).length; jr++) {
+      var revId = String(existingPayments[jr].reverses_payment_id || '').trim();
+      if (revId) reversedPayIds[revId] = true;
+    }
     for (var j = 0; j < (existingPayments || []).length; j++) {
       var ep = existingPayments[j];
-      if (!String(ep.reverses_payment_id || '').trim() && String(ep.utr || '').trim().toUpperCase() === utr) {
+      var epId = String(ep.payment_id || '').trim();
+      if (!String(ep.reverses_payment_id || '').trim() && !Object.prototype.hasOwnProperty.call(reversedPayIds, epId) && String(ep.utr || '').trim().toUpperCase() === utr) {
         throw new Error('BAD_REQUEST: This UTR is already recorded.');
       }
     }

@@ -227,7 +227,7 @@ function validateFirstBillingMonth(val, todayYmd) {
   return s;
 }
 
-function validateSettingsPatch(patch, hasInvoices, todayYmd) {
+function validateSettingsPatch(patch, hasInvoices, todayYmd, fallbackCountryCode) {
   var allowed = {
     business_name: true, owner_name: true, whatsapp_number: true, logo_url: true,
     billing_day: true, reminder_days: true, reminder_template: true,
@@ -300,7 +300,7 @@ function validateSettingsPatch(patch, hasInvoices, todayYmd) {
         out[k] = ls;
       }
     } else if (k === 'whatsapp_number') {
-      out[k] = normalisePhone(val, patch.default_country_code || '91');
+      out[k] = normalisePhone(val, patch.default_country_code || fallbackCountryCode || '91');
     } else {
       out[k] = String(val || '').trim().slice(0, 120);
     }

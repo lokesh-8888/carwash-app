@@ -148,6 +148,14 @@ test('IntegrityCore detects duplicate IDs, orphans, duplicate UTR, reversal bugs
   assert.ok(r.errors.some((e) => e.check === 'inactive_missing_end_date' && e.id === 'CW006'));
   assert.ok(r.errors.some((e) => e.check === 'invalid_line_items_json' && e.id === 'CW001-1126'));
   assert.ok(r.errors.some((e) => e.check === 'settings_row_count'));
+
+  // 7. OWNER wash and re-recorded UTR after reversal pass cleanly
+  d = makeCleanData();
+  d.washes.push({ wash_id: 'WA2', vehicle_id: 'V001', customer_id: 'CW001', worker_id: 'OWNER' });
+  d.payments.push({ payment_id: 'REV1', customer_id: 'CW001', invoice_ref: 'CW001-1126', amount: -400.01, utr: '', reverses_payment_id: 'PAY1' });
+  d.payments.push({ payment_id: 'PAY2', customer_id: 'CW001', invoice_ref: 'CW001-1126', amount: 400.01, utr: 'UTR1001', reverses_payment_id: '' });
+  r = I.runIntegrityChecks(d);
+  assert.equal(r.errors.length, 0);
 });
 
 test('evaluateGoLiveChecks handles READY vs NOT READY failure combinations (D-55)', () => {

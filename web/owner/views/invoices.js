@@ -73,7 +73,7 @@
         });
     }
 
-    async function render(selectedMonth) {
+    async function render(selectedMonth, summaryHtml) {
         var app = global.OwnerApp;
         var fmt = global.CarWashFormat;
         var root = app.el('app-root');
@@ -94,7 +94,7 @@
       '<button type="button" class="btn" id="btn-run-inv"' + (beforeFirst ? ' disabled' : '') + '>Run Invoices Now</button>' +
       '</div>' +
       '<div id="inv-preview"></div>' +
-      '<div id="inv-summary"></div>' +
+      '<div id="inv-summary">' + (summaryHtml || '') + '</div>' +
       '<div id="inv-list">' + app.skeletonHtml(5) + '</div>';
 
         var lastPreview = null;
@@ -167,13 +167,13 @@
             var flagsHtml = (s.flagged && s.flagged.length)
                 ? '<br>Flags: ' + app.esc(s.flagged.map(function (f) { return f.customer_id + ' (' + f.flag + ')'; }).join(', '))
                 : '';
-            app.el('inv-summary').innerHTML =
+            var summaryHtml =
                 '<div class="card"><strong>Job Summary (' + app.esc(month) + '):</strong> Created ' + app.esc(s.created) +
                 ', Skipped existing ' + app.esc(s.skipped_existing) +
                 ', Not eligible ' + app.esc(s.skipped_not_eligible) +
                 ', Zero ' + app.esc(s.skipped_zero) +
                 ', Paise reused ' + app.esc(s.paise_reused) + flagsHtml + '</div>';
-            render(month);
+            render(month, summaryHtml);
         });
 
         var res = await app.api('owner.listInvoices', { month: month });

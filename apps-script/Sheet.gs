@@ -199,14 +199,26 @@ function readWashesSince(sinceIso, marginMs) {
   return rows;
 }
 
+var _scriptLockDepth = 0;
+
 function withScriptLock_(fn) {
+  if (_scriptLockDepth > 0) {
+    _scriptLockDepth++;
+    try {
+      return fn();
+    } finally {
+      _scriptLockDepth--;
+    }
+  }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(LOCK_WAIT_MS)) {
     throw new AppError_('BUSY', 'Server is busy. Please try again in a moment.', true);
   }
+  _scriptLockDepth++;
   try {
     return fn();
   } finally {
+    _scriptLockDepth--;
     lock.releaseLock();
   }
 }
@@ -265,6 +277,8 @@ function updateRowByKey(name, keyCol, keyVal, patchObj) {
           var colName = headers[c];
           if (Object.prototype.hasOwnProperty.call(patchObj, colName)) {
             updated[c] = sanitizeCellForSheet_(name, colName, patchObj[colName]);
+          } else {
+            updated[c] = sanitizeCellForSheet_(name, colName, updated[c]);
           }
         }
         applyTextFormatToRange_(sheet, name, r + 1, 1);
@@ -312,6 +326,8 @@ function updateRow(tabName, keyColumn, keyValue, patchObject) {
               changes[colName] = isSecret ? 'changed' : { old: oldVal, new: newVal };
             }
             updated[c] = sanitizeCellForSheet_(tabName, colName, newVal);
+          } else {
+            updated[c] = sanitizeCellForSheet_(tabName, colName, updated[c]);
           }
         }
         applyTextFormatToRange_(sheet, tabName, r + 1, 1);

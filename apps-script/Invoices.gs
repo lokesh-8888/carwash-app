@@ -117,30 +117,33 @@ function previewInvoicesForMonth(actor, monthOpt) {
 }
 
 function runInvoicesForMonth(actor, monthOpt) {
-  var prep = prepareInvoiceGeneration_(monthOpt);
-  var month = prep.month;
-  var gen = prep.gen;
+  var out = withScriptLock_(function () {
+    var prep = prepareInvoiceGeneration_(monthOpt);
+    var month = prep.month;
+    var gen = prep.gen;
 
-  if (gen.newInvoices.length > 0) {
-    appendRows('Invoices', gen.newInvoices);
-    // Recompute affected customers so any existing unabsorbed credit is absorbed by the new invoice
-    var affected = {};
-    for (var i = 0; i < gen.newInvoices.length; i++) {
-      affected[gen.newInvoices[i].customer_id] = true;
+    if (gen.newInvoices.length > 0) {
+      appendRows('Invoices', gen.newInvoices);
+      // Recompute affected customers so any existing unabsorbed credit is absorbed by the new invoice
+      var affected = {};
+      for (var i = 0; i < gen.newInvoices.length; i++) {
+        affected[gen.newInvoices[i].customer_id] = true;
+      }
+      recomputeAndPersistCustomers_(Object.keys(affected));
     }
-    recomputeAndPersistCustomers_(Object.keys(affected));
-  }
+    return { month: month, summary: gen.summary };
+  });
 
   logAudit(
     actor.role,
     actor.id,
     'owner.runInvoices',
-    month,
-    JSON.stringify(gen.summary),
+    out.month,
+    JSON.stringify(out.summary),
     actor.deviceId
   );
 
-  return { month: month, summary: gen.summary };
+  return out;
 }
 
 function recomputeAndPersistCustomers_(customerIds) {

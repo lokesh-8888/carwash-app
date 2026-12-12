@@ -42,13 +42,15 @@ function checkLoginLockout_(deviceId, accountKey) {
 }
 
 function recordLoginFailure_(deviceId, accountKey) {
-  var now = Date.now();
-  var devKey = 'lock_dev_' + deviceId;
-  var acctKey = 'lock_acct_' + accountKey;
-  var nextDev = recordAuthFailure(getLockState_(devKey), now, DEVICE_MAX_FAILURES, LOCKOUT_WINDOW_MS);
-  var nextAcct = recordAuthFailure(getLockState_(acctKey), now, ACCOUNT_MAX_FAILURES, LOCKOUT_WINDOW_MS);
-  putLockState_(devKey, nextDev);
-  putLockState_(acctKey, nextAcct);
+  withScriptLock_(function () {
+    var now = Date.now();
+    var devKey = 'lock_dev_' + deviceId;
+    var acctKey = 'lock_acct_' + accountKey;
+    var nextDev = recordAuthFailure(getLockState_(devKey), now, DEVICE_MAX_FAILURES, LOCKOUT_WINDOW_MS);
+    var nextAcct = recordAuthFailure(getLockState_(acctKey), now, ACCOUNT_MAX_FAILURES, LOCKOUT_WINDOW_MS);
+    putLockState_(devKey, nextDev);
+    putLockState_(acctKey, nextAcct);
+  });
 }
 
 function clearDeviceLock_(deviceId) {
@@ -226,25 +228,11 @@ function authenticateRequest(payload, allowedRoles) {
     return resolveCustomerForReport(payload && payload.customerToken, todayIstYmd_());
   }
 
-  var secrets = requireSecrets_();
-
-  if (payload.customerToken) {
-    var tokenStr = String(payload.customerToken).trim();
-    var tokenHash = hashSecret(secrets.salt, 'customer', tokenStr);
-    var customers = readTable('Customers');
-    var found = null;
-    for (var i = 0; i < customers.length; i++) {
-      var c = customers[i];
-      if (String(c.active) === 'Y' && constantTimeEqual_(String(c.report_token_hash), tokenHash)) {
-        found = c;
-        break;
-      }
-    }
-    if (!found) {
-      throw new AppError_('UNAUTHENTICATED', 'Link not valid.', false);
-    }
-    return { role: 'customer', id: String(found.customer_id), customer: found, deviceId: '' };
+  if (payload.customerToken && allowedRoles.indexOf('customer') !== -1) {
+    return resolveCustomerForReport(payload.customerToken, todayIstYmd_());
   }
+
+  var secrets = requireSecrets_();
 
   if (!payload.token) {
     throw new AppError_('UNAUTHENTICATED', 'Authentication required.', false);
@@ -304,6 +292,8 @@ function ownerChangePin(actor, payload) {
   if (isWeakPin(newPin)) {
     throw new AppError_('BAD_REQUEST', 'New PIN is too weak. Choose a less predictable 6-digit PIN.', false);
   }
+  var deviceId = String(actor.deviceId || 'owner_session').trim();
+  checkLoginLockout_(deviceId, 'owner');
   var secrets = requireSecrets_();
   var settingsRows = readTable('Settings', { useCache: false });
   if (!settingsRows.length) {
@@ -311,9 +301,11 @@ function ownerChangePin(actor, payload) {
   }
   var settings = settingsRows[0];
   if (!constantTimeEqual_(hashSecret(secrets.salt, 'owner', oldPin), String(settings.owner_pin_hash))) {
-    logAudit(actor.role, actor.id, 'owner.changePin.fail', 'OWNER', 'Wrong current PIN', actor.deviceId);
+    recordLoginFailure_(deviceId, 'owner');
+    logAudit(actor.role, actor.id, 'owner.changePin.fail', 'OWNER', 'Wrong current PIN', deviceId);
     throw new AppError_('UNAUTHENTICATED', 'Invalid credentials.', false);
   }
+  clearDeviceLock_(deviceId);
 
   var newHash = hashSecret(secrets.salt, 'owner', newPin);
   updateRowByKey('Settings', 'owner_slug', settings.owner_slug, { owner_pin_hash: newHash });
