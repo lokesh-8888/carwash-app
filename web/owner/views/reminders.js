@@ -70,7 +70,7 @@
         var fmt = global.CarWashFormat;
         var root = app.el('app-root');
         app.setRefreshFn(render);
-        root.innerHTML = '<div class="card">Loading reminders...</div>';
+        root.innerHTML = app.skeletonHtml(4);
 
         var res = await app.api('owner.getReminderQueue', {});
         if (!res.ok) {
@@ -99,6 +99,19 @@
         '</tr>';
     }).join('') || '<tr><td colspan="4">No customers in this view.</td></tr>';
 
+    var mobHtml = filtered.map(function (q) {
+      var remBadge = q.reminded_at
+        ? '<span class="pill pill-credit">Reminded ' + app.esc(fmt.formatIstDate(q.reminded_at)) + '</span>'
+        : '<span class="pill pill-unpaid">Not reminded</span>';
+      return '<div class="card mb-8">' +
+        '<div class="flex-between"><div><a href="#customer-' + app.esc(q.customer_id) + '" class="link-ink">' + app.esc(q.name) + '</a>' +
+        '<div class="meta-xs">' + app.esc(q.flat_or_address) + ' &middot; ' + app.esc(q.days_overdue) + 'd overdue</div></div>' +
+        '<strong class="num">' + app.esc(fmt.formatInr(q.total_due)) + '</strong></div>' +
+        '<div class="flex-between mt-8">' + remBadge +
+        '<button type="button" class="btn btn-sm" data-rem-cid="' + app.esc(q.customer_id) + '">Remind</button>' +
+        '</div></div>';
+    }).join('') || '<p class="m-0 meta-sm">No customers in this view.</p>';
+
     root.innerHTML =
       '<div class="card">' +
       '<div class="flex-between mb-12">' +
@@ -107,9 +120,10 @@
       '<button type="button" class="chip' + (showMode === 'due' ? ' active' : '') + '" data-rmode="due">Due Now</button>' +
       '<button type="button" class="chip' + (showMode === 'all' ? ' active' : '') + '" data-rmode="all">All Unpaid</button>' +
       '</div></div>' +
-      '<div class="table-wrap">' +
+      '<div class="table-wrap desktop-only">' +
       '<table class="data-table"><thead><tr><th>Customer</th><th class="num">Total Due</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
-      rowsHtml + '</tbody></table></div></div>';
+      rowsHtml + '</tbody></table></div>' +
+      '<div class="mobile-list">' + mobHtml + '</div></div>';
 
         root.querySelectorAll('[data-rmode]').forEach(function (btn) {
             btn.onclick = function () {

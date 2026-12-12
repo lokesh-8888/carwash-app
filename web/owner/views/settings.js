@@ -68,7 +68,7 @@
         var app = global.OwnerApp;
         var root = app.el('app-root');
         app.setRefreshFn(render);
-        root.innerHTML = '<div class="card">Loading settings...</div>';
+        root.innerHTML = app.skeletonHtml(4);
 
         var res = await app.api('owner.getSettings', {});
         if (!res.ok) {

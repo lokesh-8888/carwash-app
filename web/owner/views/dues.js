@@ -87,7 +87,7 @@
             '<label for="dues-search">Search by name or customer ID</label>' +
             '<input id="dues-search" type="search" placeholder="e.g. Ravi or CW001">' +
             '</div>' +
-            '<div id="dues-list-wrap"><div class="card">Loading dues...</div></div>';
+            '<div id="dues-list-wrap">' + app.skeletonHtml(5) + '</div>';
 
         app.el('dues-chips').addEventListener('click', function (e) {
             var btn = e.target.closest('[data-filter]');

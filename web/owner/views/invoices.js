@@ -95,7 +95,7 @@
       '</div>' +
       '<div id="inv-preview"></div>' +
       '<div id="inv-summary"></div>' +
-      '<div id="inv-list"><div class="card">Loading invoices...</div></div>';
+      '<div id="inv-list">' + app.skeletonHtml(5) + '</div>';
 
         var lastPreview = null;
 

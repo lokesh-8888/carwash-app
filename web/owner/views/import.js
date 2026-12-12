@@ -218,7 +218,7 @@
       }
 
       if (preview.length > 0) {
-        summaryHtml += '<div class="table-wrap"><table class="data-table">' +
+        summaryHtml += '<div class="table-wrap desktop-only"><table class="data-table">' +
           '<thead><tr><th>Row</th><th>Customer</th><th>Vehicles</th><th>Plan &amp; Price</th><th>Billing Starts</th></tr></thead><tbody>' +
           preview.map(function (p) {
             return '<tr><td>' + app.esc(p.row) + '</td>' +
@@ -227,7 +227,17 @@
               '<td>' + app.esc(p.plan) + '<br><span class="meta-xs">' + app.esc(p.price_note) + '</span></td>' +
               '<td>' + app.esc(p.start_label) + '</td></tr>';
           }).join('') +
-          '</tbody></table></div>';
+          '</tbody></table></div>' +
+          '<div class="mobile-list">' +
+          preview.map(function (p) {
+            return '<div class="card mb-8">' +
+              '<div class="flex-between"><strong>#' + app.esc(p.row) + ' ' + app.esc(p.customer) + '</strong>' +
+              '<span class="meta-xs">' + app.esc(p.start_label) + '</span></div>' +
+              (p.phone ? '<div class="meta-xs mt-4">' + app.esc(p.phone) + '</div>' : '') +
+              '<div class="meta-sm mt-4">' + app.esc((p.vehicles || []).join(', ')) + '</div>' +
+              '<div class="meta-xs mt-4">' + app.esc(p.plan) + ' &middot; ' + app.esc(p.price_note) + '</div>' +
+              '</div>';
+          }).join('') + '</div>';
       }
 
       if (errs.length === 0 && preview.length > 0) {
@@ -348,7 +358,7 @@
   async function renderWelcomeTab(root) {
     var app = global.OwnerApp;
     var fmt = global.CarWashFormat;
-    root.innerHTML = tabBarHtml('welcome') + '<div class="card">Loading welcome queue...</div>';
+    root.innerHTML = tabBarHtml('welcome') + app.skeletonHtml(4);
 
     var res = await app.api('owner.getWelcomeQueue', {});
     if (!res.ok) {

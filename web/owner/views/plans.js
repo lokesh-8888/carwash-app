@@ -72,7 +72,7 @@
                 var fmt = global.CarWashFormat;
                 var root = app.el('app-root');
                 app.setRefreshFn(render);
-                root.innerHTML = '<div class="card">Loading plans...</div>';
+                root.innerHTML = app.skeletonHtml(4);
 
                 var res = await app.api('owner.listPlans', {});
                 if (!res.ok) {
@@ -95,15 +95,27 @@
                         '</tr>';
                 }).join('') || '<tr><td colspan="5">No plans yet.</td></tr>';
 
+                var mobHtml = plans.map(function (p) {
+                    var pill = p.active === 'Y' ? '<span class="pill pill-paid">Active</span>' : '<span class="pill pill-unpaid">Inactive</span>';
+                    return '<div class="card mb-8">' +
+                        '<div class="flex-between"><div><strong>' + app.esc(p.label) + '</strong> <span class="meta-xs">(' + app.esc(p.plan_code) + ')</span></div>' +
+                        pill + '</div>' +
+                        '<div class="flex-between mt-8">' +
+                        '<span class="meta-sm"><strong class="num">' + app.esc(fmt.formatInr(p.price)) + '</strong>/mo &middot; ' + app.esc(p.active_customers || 0) + ' customers</span>' +
+                        '<button type="button" class="btn btn-ghost btn-sm" data-plan-edit="' + app.esc(p.plan_code) + '">Edit</button>' +
+                        '</div></div>';
+                }).join('') || '<p class="m-0 meta-sm">No plans yet.</p>';
+
                 root.innerHTML =
                     '<div class="card">' +
                     '<div class="flex-between mb-12">' +
                     '<h1 class="section-title m-0">Plans (' + app.esc(plans.length) + ')</h1>' +
                     '<button type="button" class="btn" id="btn-add-plan">+ Add Plan</button>' +
                     '</div>' +
-                    '<div class="table-wrap">' +
+                    '<div class="table-wrap desktop-only">' +
                     '<table class="data-table"><thead><tr><th>Plan</th><th class="num">Price/mo</th><th class="num">Customers</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
-                    rowsHtml + '</tbody></table></div></div>';
+                    rowsHtml + '</tbody></table></div>' +
+                    '<div class="mobile-list">' + mobHtml + '</div></div>';
 
                 app.el('btn-add-plan').onclick = function () { openPlanModal(null, render); };
                 root.querySelectorAll('[data-plan-edit]').forEach(function (btn) {

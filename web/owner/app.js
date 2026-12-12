@@ -185,6 +185,16 @@
         el('top-updated').textContent = asOf ? ('Last updated: ' + asOf) : '';
     }
 
+    function skeletonHtml(rows) {
+        var count = rows || 4;
+        var lines = '<div class="skel skel-title"></div>';
+        for (var i = 0; i < count; i++) {
+            var w = (i % 3 === 0) ? 'skel-w-80' : (i % 3 === 1 ? 'skel-w-60' : 'skel-w-40');
+            lines += '<div class="skel skel-line ' + w + '"></div>';
+        }
+        return '<div class="card" aria-busy="true" aria-label="Loading">' + lines + '</div>';
+    }
+
     function openModal(html) {
         el('modal-body').innerHTML = html;
         el('modal-backdrop').classList.remove('hidden');
@@ -404,6 +414,7 @@ global.OwnerApp = {
     showError: showError,
     clearError: clearError,
     setLastUpdated: setLastUpdated,
+    skeletonHtml: skeletonHtml,
     openModal: openModal,
     closeModal: closeModal,
     requestWakeLock: requestWakeLock,

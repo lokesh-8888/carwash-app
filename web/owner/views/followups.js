@@ -12,7 +12,7 @@
         var fmt = global.CarWashFormat;
         var root = app.el('app-root');
         app.setRefreshFn(render);
-        root.innerHTML = '<div class="card">Loading follow-ups...</div>';
+        root.innerHTML = app.skeletonHtml(4);
 
         var res = await app.api('owner.listFollowups', {});
         if (!res.ok) {

@@ -111,7 +111,7 @@
         var app = global.OwnerApp;
         var root = app.el('app-root');
         app.setRefreshFn(function () { render(fromParam, toParam); });
-        root.innerHTML = '<div class="card">Loading workers...</div>';
+        root.innerHTML = app.skeletonHtml(4);
 
         var payload = {};
         if (fromParam && toParam) { payload.from = fromParam; payload.to = toParam; }
@@ -159,6 +159,24 @@
                 toggleBtn + '</div></td></tr>';
         }).join('') || '<tr><td colspan="4">No workers yet.</td></tr>';
 
+        var mobHtml = workers.map(function (w) {
+            var stat = countByWorker[w.worker_id] || { total: 0, by_day: {} };
+            var daysSummary = Object.keys(stat.by_day || {}).sort().reverse().slice(0, 5).map(function (d) {
+                return d.slice(5) + ': ' + stat.by_day[d];
+            }).join(' \u00b7 ') || 'No washes in range';
+            var pill = w.active === 'Y' ? '<span class="pill pill-paid">Active</span>' : '<span class="pill pill-unpaid">Inactive</span>';
+            var toggleBtn = w.active === 'Y'
+                ? '<button type="button" class="btn btn-ghost btn-sm" data-w-deact="' + app.esc(w.worker_id) + '">Deactivate</button>'
+                : '<button type="button" class="btn btn-ghost btn-sm" data-w-react="' + app.esc(w.worker_id) + '">Reactivate</button>';
+            return '<div class="card mb-8">' +
+                '<div class="flex-between"><div><strong>' + app.esc(w.name) + '</strong> <span class="meta-xs">' + app.esc(w.worker_id) + ' &middot; ' + app.esc(w.phone) + '</span></div>' +
+                pill + '</div>' +
+                '<div class="mt-8"><strong class="num">' + app.esc(stat.total) + ' washes</strong> <span class="meta-xs">(' + app.esc(daysSummary) + ')</span></div>' +
+                '<div class="flex-row-6 mt-8">' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-w-pin="' + app.esc(w.worker_id) + '">Reset PIN</button>' +
+                toggleBtn + '</div></div>';
+        }).join('') || '<p class="m-0 meta-sm">No workers yet.</p>';
+
         root.innerHTML =
             '<div class="card">' +
             '<div class="flex-between mb-12">' +
@@ -170,9 +188,10 @@
             '<label class="fs-13">To<input name="to" type="date" value="' + app.esc(counts.to || '') + '"></label>' +
             '<button type="submit" class="btn btn-ghost">Filter Counts</button>' +
             '</form>' +
-            '<div class="table-wrap">' +
+            '<div class="table-wrap desktop-only">' +
             '<table class="data-table"><thead><tr><th>Worker</th><th>Status</th><th class="num">Washes (' + app.esc(counts.from) + ' .. ' + app.esc(counts.to) + ')</th><th>Actions</th></tr></thead><tbody>' +
-            rowsHtml + '</tbody></table></div></div>';
+            rowsHtml + '</tbody></table></div>' +
+            '<div class="mobile-list">' + mobHtml + '</div></div>';
 
         app.el('btn-add-worker').onclick = function () { openAddWorkerModal(function () { render(fromParam, toParam); }); };
         app.el('form-wrk-range').onsubmit = function (e) {

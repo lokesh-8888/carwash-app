@@ -13,7 +13,7 @@
         var fmt = global.CarWashFormat;
         var root = app.el('app-root');
         app.setRefreshFn(render);
-        root.innerHTML = '<div class="card">Loading home summary...</div>';
+        root.innerHTML = app.skeletonHtml(5);
 
         var bootRes = await app.api('owner.bootstrap', {});
         if (!bootRes.ok) {

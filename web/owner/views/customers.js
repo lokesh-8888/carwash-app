@@ -83,7 +83,7 @@
         var app = global.OwnerApp;
         var root = app.el('app-root');
         app.setRefreshFn(render);
-        root.innerHTML = '<div class="card">Loading customers...</div>';
+        root.innerHTML = app.skeletonHtml(5);
         var results = await Promise.all([
             app.api('owner.listCustomerDirectory', {}),
             app.api('owner.listPlans', {})

@@ -151,7 +151,7 @@
     var root = app.el('app-root');
     var reload = function () { render(customerId); };
     app.setRefreshFn(reload);
-    root.innerHTML = '<div class="card">Loading customer...</div>';
+    root.innerHTML = app.skeletonHtml(5);
 
     var res = await app.api('owner.getCustomerBundle', { customerId: customerId });
 
@@ -195,6 +195,17 @@
         return '<tr><td>' + app.esc(fmt.formatIstDateTime(w.washed_at)) + srcBadge + '</td>' +
             '<td>' + app.esc(w.number_plate) + '</td><td>' + app.esc(w.worker_id) + '</td><td>' + photoBtn + '</td></tr>';
     }).join('') || '<tr><td colspan="4">No washes logged.</td></tr>';
+
+    var washesMobHtml = (d.washes || []).map(function (w) {
+        var srcBadge = w.wash_source === 'late_log' ? ' <span class="pill pill-partial">Late</span>' : '';
+        var photoBtn = w.photo_file_id
+            ? '<button type="button" class="btn btn-ghost btn-sm" data-photo-id="' + app.esc(w.photo_file_id) + '">View Photo</button>'
+            : '<span class="meta-xs">No photo</span>';
+        return '<div class="card mb-8">' +
+            '<div class="flex-between"><strong>' + app.esc(w.number_plate) + '</strong>' + srcBadge + '</div>' +
+            '<div class="flex-between mt-4"><span class="meta-xs">' + app.esc(fmt.formatIstDateTime(w.washed_at)) + ' &middot; ' + app.esc(w.worker_id) + '</span>' +
+            photoBtn + '</div></div>';
+    }).join('') || '<p class="m-0 meta-sm">No washes logged.</p>';
 
     var invHtml = (d.invoices || []).map(function (inv) {
         var stCls = inv.status === 'Paid' ? 'pill-paid' : (inv.status === 'Partial' ? 'pill-partial' : (inv.status === 'Overpaid' ? 'pill-credit' : 'pill-unpaid'));
@@ -303,7 +314,7 @@
 
         '<details class="card" open><summary class="summary-toggle">Invoices (' + d.invoices.length + ')</summary><div class="table-wrap desktop-only mt-8"><table class="data-table"><thead><tr><th>Ref</th><th>Status</th><th class="num">Due</th><th class="num">Balance</th><th>Actions</th></tr></thead><tbody>' + invHtml + '</tbody></table></div><div class="mobile-list mt-8">' + invMobHtml + '</div></details>' +
         '<details class="card" open><summary class="summary-toggle">Payments (' + d.payments.length + ')</summary><div class="table-wrap desktop-only mt-8"><table class="data-table"><thead><tr><th>Date / Mode</th><th>Invoice</th><th class="num">Amount</th><th>Action</th></tr></thead><tbody>' + payHtml + '</tbody></table></div><div class="mobile-list mt-8">' + payMobHtml + '</div></details>' +
-        '<details class="card"><summary class="summary-toggle">Last 30 Washes (' + d.washes.length + ')</summary><div class="table-wrap mt-8"><table class="data-table"><thead><tr><th>When</th><th>Plate</th><th>Worker</th><th>Photo</th></tr></thead><tbody>' + washesHtml + '</tbody></table></div></details>';
+        '<details class="card"><summary class="summary-toggle">Last 30 Washes (' + d.washes.length + ')</summary><div class="table-wrap desktop-only mt-8"><table class="data-table"><thead><tr><th>When</th><th>Plate</th><th>Worker</th><th>Photo</th></tr></thead><tbody>' + washesHtml + '</tbody></table></div><div class="mobile-list mt-8">' + washesMobHtml + '</div></details>';
 
     app.el('btn-cust-mark-paid').addEventListener('click', function () {
         global.OwnerPaymentsView.openMarkPaidModal({
