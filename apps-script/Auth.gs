@@ -155,32 +155,34 @@ var INVALID_CUST_WINDOW_MS = 10 * 60 * 1000;
 var INVALID_CUST_AUDIT_THRESHOLD = 20;
 
 function recordInvalidCustomerTokenAttempt_() {
-  var cache = CacheService.getScriptCache();
-  var key = 'cust_invalid_10m';
-  var now = Date.now();
-  var state = null;
-  try {
-    var raw = cache.get(key);
-    if (raw) state = JSON.parse(raw);
-  } catch (e) {
-    state = null;
-  }
-  if (!state || typeof state.windowStartMs !== 'number' || (now - state.windowStartMs) >= INVALID_CUST_WINDOW_MS) {
-    state = { windowStartMs: now, count: 1, audited: false };
-  } else {
-    state.count = Number(state.count || 0) + 1;
-  }
-  if (state.count > INVALID_CUST_AUDIT_THRESHOLD && !state.audited) {
-    state.audited = true;
+  withScriptLock_(function () {
+    var cache = CacheService.getScriptCache();
+    var key = 'cust_invalid_10m';
+    var now = Date.now();
+    var state = null;
     try {
-      logAudit('public', 'ANON', 'customer.invalidTokenSpike', 'Customers', 'Over 20 invalid customer token attempts in 10 minutes', '');
-    } catch (auditErr) {
-      // Do not fail auth flow if audit write fails
+      var raw = cache.get(key);
+      if (raw) state = JSON.parse(raw);
+    } catch (e) {
+      state = null;
     }
-  }
-  try {
-    cache.put(key, JSON.stringify(state), 600);
-  } catch (putErr) {}
+    if (!state || typeof state.windowStartMs !== 'number' || (now - state.windowStartMs) >= INVALID_CUST_WINDOW_MS) {
+      state = { windowStartMs: now, count: 1, audited: false };
+    } else {
+      state.count = Number(state.count || 0) + 1;
+    }
+    if (state.count > INVALID_CUST_AUDIT_THRESHOLD && !state.audited) {
+      state.audited = true;
+      try {
+        logAudit('public', 'ANON', 'customer.invalidTokenSpike', 'Customers', 'Over 20 invalid customer token attempts in 10 minutes', '');
+      } catch (auditErr) {
+        // Do not fail auth flow if audit write fails
+      }
+    }
+    try {
+      cache.put(key, JSON.stringify(state), 600);
+    } catch (putErr) {}
+  });
 }
 
 function resolveCustomerForReport(token, today) {

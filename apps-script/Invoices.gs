@@ -260,6 +260,11 @@ function ownerGetInvoice(payload) {
 
   var payments = readTable('Payments', { useCache: false }).filter(function (p) {
     return String(p.customer_id) === String(found.customer_id);
+  }).map(function (p) {
+    return Object.assign({}, p, {
+      paid_on: normalizeYmd_(p.paid_on),
+      marked_at: normalizeIso_(p.marked_at)
+    });
   });
 
   var parsedItems = null;
