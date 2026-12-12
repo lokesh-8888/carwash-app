@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "carwash-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-12",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "carwash-db",
+      "database_id": "LOCAL_DEV_PLACEHOLDER",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "PHOTOS",
+      "bucket_name": "carwash-photos"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "30 20 * * *",
+      "0 0 * * *"
+    ]
+  }
+}
