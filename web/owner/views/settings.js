@@ -137,6 +137,7 @@
       '<label class="field-label">First Billing Month (YYYY-MM, blank = no restriction)<input name="first_billing_month" type="month" value="' + app.esc(s.first_billing_month ? String(s.first_billing_month).slice(0, 7) : '') + '"></label>' +
       '<label class="field-label">Logging Started On (YYYY-MM-DD, blank = no restriction)<input name="logging_started_on" type="date" value="' + app.esc(s.logging_started_on ? String(s.logging_started_on).slice(0, 10) : '') + '"><div class="meta-xs mt-4">Daily wash records start on this date. Earlier days show as \'Not recorded yet\' to customers.</div></label>' +
       '<label class="field-label">Photo Retention Days (7-365)<input name="photo_retention_days" type="number" min="7" max="365" value="' + app.esc(s.photo_retention_days || 90) + '"></label>' +
+      '<label class="field-label">Worker Default Language<select name="worker_language"><option value="te"' + ((s.worker_language || 'te') === 'te' ? ' selected' : '') + '>Telugu (te)</option><option value="en"' + (s.worker_language === 'en' ? ' selected' : '') + '>English (en)</option></select></label>' +
       '<div id="set-msg" class="fs-13 my-8"></div>' +
       '<button type="submit" class="btn" id="btn-save-settings">Save Settings</button>' +
       '</form></div>' +
@@ -177,7 +178,8 @@
           welcome_template: f.welcome_template.value.trim(),
           first_billing_month: f.first_billing_month.value.trim(),
           logging_started_on: f.logging_started_on.value.trim(),
-          photo_retention_days: Number(f.photo_retention_days.value)
+          photo_retention_days: Number(f.photo_retention_days.value),
+          worker_language: f.worker_language.value
         }
       });
       btn.disabled = false;
