@@ -48,6 +48,8 @@
     { "path": "apps-script/Washes.gs", "owner": "P3", "version": "v0.0.4" },
     { "path": "web/index.html", "owner": "P0", "version": "v0.0.1" },
     { "path": "web/robots.txt", "owner": "P7", "version": "v0.0.8" },
+    { "path": "web/icons/icon-192.png", "owner": "P3/P7", "version": "v0.0.9" },
+    { "path": "web/icons/icon-512.png", "owner": "P3/P7", "version": "v0.0.9" },
     { "path": "web/owners.json", "owner": "P0", "version": "v0.0.1" },
     { "path": "web/_headers", "owner": "P0", "version": "v0.0.1" },
     { "path": "web/shared/config.js", "owner": "P1", "version": "v0.0.2" },

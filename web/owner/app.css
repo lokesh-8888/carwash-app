@@ -58,7 +58,7 @@ body {
     width: 224px;
     background: #0f172a;
     color: #f8fafc;
-    padding: 20px 14px;
+    padding: 14px 12px;
     display: none;
     flex-direction: column;
     justify-content: space-between;
@@ -80,15 +80,16 @@ body {
 .nav-links {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    margin-top: 20px;
+    gap: 2px;
+    margin-top: 12px;
 }
 
 .nav-links a {
     color: #cbd5e1;
     text-decoration: none;
-    padding: 10px 12px;
+    padding: 8px 12px;
     border-radius: 8px;
+    font-size: 14px;
     font-weight: 500;
 }
 
@@ -144,6 +145,11 @@ body {
     display: flex;
     gap: 8px;
     align-items: center;
+    flex-shrink: 0;
+}
+
+.top-actions .btn {
+    white-space: nowrap;
 }
 
 .content {
@@ -661,7 +667,7 @@ textarea {
 .field-flex-2 { flex: 1 1 100%; min-width: 0; }
 .field-flex-2-lg { flex: 1 1 100%; min-width: 0; }
 .alert-col { flex-direction: column; align-items: flex-start; margin: 0 0 12px; }
-.alert-start { justify-content: flex-start; }
+.alert-start { justify-content: flex-start; align-items: center; }
 .alert-list { margin: 6px 0 0; padding-left: 18px; }
 .confirm-row { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .confirm-label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-height: 44px; cursor: pointer; }

@@ -12,11 +12,12 @@
 
     function statusPill(status) {
         var cls = 'pill';
+        var label = status === 'no_invoice' ? 'No invoice' : status;
         if (status === 'paid') cls += ' pill-paid';
         else if (status === 'partial') cls += ' pill-partial';
         else if (status === 'credit') cls += ' pill-credit';
         else cls += ' pill-unpaid';
-        return '<span class="' + cls + '">' + global.OwnerApp.esc(status) + '</span>';
+        return '<span class="' + cls + '">' + global.OwnerApp.esc(label) + '</span>';
     }
 
     function renderList(query) {
@@ -54,9 +55,10 @@
         '<td class="num">' + app.esc(r.open_invoice_count) + '</td>' +
         '</tr>';
 
+      var overdueText = Number(r.days_overdue) > 0 ? (' &middot; ' + app.esc(r.days_overdue) + 'd overdue') : '';
       mobRows +=
         '<button type="button" class="mobile-row" data-cid="' + app.esc(r.customer_id) + '">' +
-        '<div><strong>' + app.esc(r.name) + '</strong><div class="meta-xs">' + app.esc(r.customer_id) + ' &middot; ' + app.esc(r.days_overdue) + 'd overdue</div></div>' +
+        '<div><strong>' + app.esc(r.name) + '</strong><div class="meta-xs">' + app.esc(r.customer_id) + overdueText + '</div></div>' +
         '<div class="text-right"><div class="num font-bold">' + app.esc(dueText) + '</div>' + statusPill(r.customer_status) + '</div>' +
         '</button>';
     }

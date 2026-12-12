@@ -144,7 +144,7 @@
             var stat = countByWorker[w.worker_id] || { total: 0, by_day: {} };
             var daysSummary = Object.keys(stat.by_day || {}).sort().reverse().slice(0, 5).map(function (d) {
                 return d.slice(5) + ': ' + stat.by_day[d];
-            }).join(' &middot; ') || 'No washes in range';
+            }).join(' \u00b7 ') || 'No washes in range';
             var pill = w.active === 'Y' ? '<span class="pill pill-paid">Active</span>' : '<span class="pill pill-unpaid">Inactive</span>';
             var toggleBtn = w.active === 'Y'
                 ? '<button type="button" class="btn btn-ghost btn-sm" data-w-deact="' + app.esc(w.worker_id) + '">Deactivate</button>'

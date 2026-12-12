@@ -126,12 +126,25 @@
                     '<td class="num">' + app.esc(fmt.formatInr(r.amount_due_indicative)) + '</td>' +
                     '<td>' + app.esc((r.flags || []).join(', ') || '-') + '</td></tr>';
             }).join('');
+            var pvMobRows = (pv.rows || []).map(function (r) {
+                var lineStr = (r.lines || []).map(function (ln) {
+                    return ln.label + ' (' + fmt.formatInr(ln.amount) + (ln.prorated ? ', pro-rated' : '') + ')';
+                }).join(', ');
+                var flags = (r.flags || []).join(', ');
+                return '<div class="card mb-8">' +
+                    '<div class="flex-between"><div><strong>' + app.esc(r.name) + '</strong> <span class="meta-xs">(' + app.esc(r.customer_id) + ')</span></div>' +
+                    '<strong class="num">' + app.esc(fmt.formatInr(r.amount_due_indicative)) + '</strong></div>' +
+                    '<div class="meta-sm mt-4">' + app.esc(lineStr) + '</div>' +
+                    (flags ? '<div class="meta-xs text-warn mt-4">Flags: ' + app.esc(flags) + '</div>' : '') +
+                    '</div>';
+            }).join('');
             app.el('inv-preview').innerHTML =
                 '<div class="card">' +
                 '<div class="flex-between mb-8"><h2 class="m-0 fs-16">Preview (' + app.esc(pv.month) + ') — Read-Only</h2>' +
                 '<span class="meta-sm">' + app.esc(pv.totals.customer_count) + ' customers &middot; Expected total: <strong>' + app.esc(fmt.formatInr(pv.totals.expected_total)) + '</strong></span></div>' +
                 '<p class="m-0 mb-10 meta-xs">' + app.esc(pv.note || '') + '</p>' +
-                (pvRows ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Customer</th><th>Lines</th><th class="num">Indicative Due</th><th>Flags</th></tr></thead><tbody>' + pvRows + '</tbody></table></div>'
+                (pvRows ? '<div class="table-wrap desktop-only"><table class="data-table"><thead><tr><th>Customer</th><th>Lines</th><th class="num">Indicative Due</th><th>Flags</th></tr></thead><tbody>' + pvRows + '</tbody></table></div>' +
+                    '<div class="mobile-list">' + pvMobRows + '</div>'
                     : '<p class="m-0 meta-sm">No new invoices would be generated for ' + app.esc(pv.month) + '.</p>') +
                 '</div>';
         });
@@ -194,10 +207,33 @@
                 '</td></tr>';
         }).join('');
 
+        var mobHtml = invoices.map(function (inv) {
+            var stCls = inv.status === 'Paid' ? 'pill-paid' : (inv.status === 'Partial' ? 'pill-partial' : (inv.status === 'Overpaid' ? 'pill-credit' : 'pill-unpaid'));
+            var canEdit = !inv.sent_at && Number(inv.amount_received || 0) === 0;
+            var canQr = Number(inv.balance) > 0;
+            return '<div class="card">' +
+                '<div class="flex-between">' +
+                '<div><a href="#customer-' + app.esc(inv.customer_id) + '" class="link-accent">' + app.esc(inv.invoice_ref) + '</a>' +
+                '<div class="meta-xs">' + app.esc(inv.customer_id) + (inv.sent_at ? ' &middot; Sent' : '') + '</div></div>' +
+                '<span class="pill ' + stCls + '">' + app.esc(inv.status) + '</span>' +
+                '</div>' +
+                '<div class="flex-between mt-8">' +
+                '<span class="meta-sm">Due: <strong class="num">' + app.esc(fmt.formatInr(inv.amount_due)) + '</strong></span>' +
+                '<span class="meta-sm">Balance: <strong class="num">' + app.esc(fmt.formatInr(inv.balance)) + '</strong></span>' +
+                '</div>' +
+                '<div class="flex-row-6 mt-10">' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-lines="' + app.esc(inv.invoice_ref) + '">Lines</button>' +
+                (canQr ? '<button type="button" class="btn btn-ghost btn-sm" data-qr="' + app.esc(inv.invoice_ref) + '">QR</button>' : '') +
+                (canEdit ? '<button type="button" class="btn btn-ghost btn-sm" data-edit="' + app.esc(inv.invoice_ref) + '">Edit</button>' : '') +
+                (!inv.sent_at ? '<button type="button" class="btn btn-sm" data-sent="' + app.esc(inv.invoice_ref) + '">Mark Sent</button>' : '') +
+                '</div></div>';
+        }).join('');
+
         app.el('inv-list').innerHTML =
-            '<div class="card table-wrap"><table class="data-table">' +
+            '<div class="card table-wrap desktop-only"><table class="data-table">' +
             '<thead><tr><th>Invoice</th><th>Status</th><th class="num">Due</th><th class="num">Balance</th><th>Actions</th></tr></thead>' +
-            '<tbody>' + rowsHtml + '</tbody></table></div>';
+            '<tbody>' + rowsHtml + '</tbody></table></div>' +
+            '<div class="mobile-list">' + mobHtml + '</div>';
 
         app.el('inv-list').addEventListener('click', async function (e) {
             var linesBtn = e.target.closest('[data-lines]');

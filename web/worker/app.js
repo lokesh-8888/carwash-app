@@ -79,6 +79,20 @@
         state.session = null;
     }
 
+    function showError(msg, retryFn) {
+        el('error-msg').textContent = msg || t('err_GENERIC');
+        el('banner-error').classList.remove('hidden');
+        var retryBtn = el('btn-error-retry');
+        if (retryBtn) {
+            retryBtn.classList.toggle('hidden', !retryFn);
+            retryBtn.onclick = function () {
+                clearError();
+                if (retryFn) retryFn();
+            };
+        }
+        state.lastRetryFn = retryFn || null;
+    }
+
     function clearError() {
         el('banner-error').classList.add('hidden');
         el('error-msg').textContent = '';
@@ -428,6 +442,7 @@
 
         el('login-form').addEventListener('submit', async function (e) {
             e.preventDefault();
+            clearError();
             clearError();
             var name = el('login-name').value.trim();
             var pin = el('login-pin').value.trim();

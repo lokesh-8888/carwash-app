@@ -210,6 +210,19 @@
             '</td></tr>';
     }).join('') || '<tr><td colspan="5">No invoices.</td></tr>';
 
+    var invMobHtml = (d.invoices || []).map(function (inv) {
+        var stCls = inv.status === 'Paid' ? 'pill-paid' : (inv.status === 'Partial' ? 'pill-partial' : (inv.status === 'Overpaid' ? 'pill-credit' : 'pill-unpaid'));
+        var canPay = Number(inv.balance) > 0;
+        return '<div class="card mb-8">' +
+            '<div class="flex-between"><div><strong>' + app.esc(inv.invoice_ref) + '</strong> <span class="meta-xs">(' + app.esc(inv.month) + ')</span></div>' +
+            '<span class="pill ' + stCls + '">' + app.esc(inv.status) + '</span></div>' +
+            '<div class="flex-between mt-8"><span class="meta-sm">Due: <strong class="num">' + app.esc(fmt.formatInr(inv.amount_due)) + '</strong></span>' +
+            '<span class="meta-sm">Balance: <strong class="num">' + app.esc(fmt.formatInr(inv.balance)) + '</strong></span></div>' +
+            (canPay ? '<div class="flex-row-6 mt-8"><button type="button" class="btn btn-ghost btn-sm" data-qr="' + app.esc(inv.invoice_ref) + '">QR</button>' +
+                '<button type="button" class="btn btn-sm" data-pay-inv="' + app.esc(inv.invoice_ref) + '" data-bal="' + app.esc(inv.balance) + '">Mark Paid</button></div>' : '') +
+            '</div>';
+    }).join('') || '<p class="m-0 meta-sm">No invoices.</p>';
+
     var payHtml = (d.payments || []).map(function (p) {
         var tag = p.is_reversal ? ' <span class="pill pill-unpaid">Reversal</span>' : (p.is_reversed ? ' <span class="pill pill-partial">Reversed</span>' : '');
         var canCorrect = !p.is_reversal && !p.is_reversed;
@@ -220,6 +233,17 @@
             '<td>' + (canCorrect ? '<button type="button" class="btn btn-ghost btn-sm" data-correct="' + app.esc(p.payment_id) + '" data-amt="' + app.esc(p.amount) + '">Correct</button>' : '') + '</td>' +
             '</tr>';
     }).join('') || '<tr><td colspan="4">No payments.</td></tr>';
+
+    var payMobHtml = (d.payments || []).map(function (p) {
+        var tag = p.is_reversal ? ' <span class="pill pill-unpaid">Reversal</span>' : (p.is_reversed ? ' <span class="pill pill-partial">Reversed</span>' : '');
+        var canCorrect = !p.is_reversal && !p.is_reversed;
+        return '<div class="card mb-8">' +
+            '<div class="flex-between"><div><strong>' + app.esc(p.paid_on) + '</strong>' + tag + '<div class="meta-xs">' + app.esc(p.mode) + (p.utr ? ' &middot; ' + app.esc(p.utr) : '') + '</div></div>' +
+            '<strong class="num">' + app.esc(fmt.formatInr(p.amount)) + '</strong></div>' +
+            '<div class="flex-between mt-8"><span class="meta-xs">' + app.esc(p.invoice_ref || 'Unallocated') + '</span>' +
+            (canCorrect ? '<button type="button" class="btn btn-ghost btn-sm" data-correct="' + app.esc(p.payment_id) + '" data-amt="' + app.esc(p.amount) + '">Correct</button>' : '') +
+            '</div></div>';
+    }).join('') || '<p class="m-0 meta-sm">No payments.</p>';
 
     var slug = global.CarWashConfig ? global.CarWashConfig.getOwnerSlug() : '';
     var reportUrl = linkData.token ? fmt.buildReportUrl(window.location.origin, linkData.token, slug) : '';
@@ -277,8 +301,8 @@
         '</form>' +
         '<div class="mt-8">' + notesHtml + '</div></details>' +
 
-        '<details class="card" open><summary class="summary-toggle">Invoices (' + d.invoices.length + ')</summary><div class="table-wrap mt-8"><table class="data-table"><thead><tr><th>Ref</th><th>Status</th><th class="num">Due</th><th class="num">Balance</th><th>Actions</th></tr></thead><tbody>' + invHtml + '</tbody></table></div></details>' +
-        '<details class="card" open><summary class="summary-toggle">Payments (' + d.payments.length + ')</summary><div class="table-wrap mt-8"><table class="data-table"><thead><tr><th>Date / Mode</th><th>Invoice</th><th class="num">Amount</th><th>Action</th></tr></thead><tbody>' + payHtml + '</tbody></table></div></details>' +
+        '<details class="card" open><summary class="summary-toggle">Invoices (' + d.invoices.length + ')</summary><div class="table-wrap desktop-only mt-8"><table class="data-table"><thead><tr><th>Ref</th><th>Status</th><th class="num">Due</th><th class="num">Balance</th><th>Actions</th></tr></thead><tbody>' + invHtml + '</tbody></table></div><div class="mobile-list mt-8">' + invMobHtml + '</div></details>' +
+        '<details class="card" open><summary class="summary-toggle">Payments (' + d.payments.length + ')</summary><div class="table-wrap desktop-only mt-8"><table class="data-table"><thead><tr><th>Date / Mode</th><th>Invoice</th><th class="num">Amount</th><th>Action</th></tr></thead><tbody>' + payHtml + '</tbody></table></div><div class="mobile-list mt-8">' + payMobHtml + '</div></details>' +
         '<details class="card"><summary class="summary-toggle">Last 30 Washes (' + d.washes.length + ')</summary><div class="table-wrap mt-8"><table class="data-table"><thead><tr><th>When</th><th>Plate</th><th>Worker</th><th>Photo</th></tr></thead><tbody>' + washesHtml + '</tbody></table></div></details>';
 
     app.el('btn-cust-mark-paid').addEventListener('click', function () {
