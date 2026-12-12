@@ -12,9 +12,14 @@
 </head>
 <body>
   <main class="page-wrap">
-    <section id="loading-screen" class="state-card" aria-live="polite">
+    <section id="loading-screen" class="state-card" aria-live="polite" aria-busy="true">
       <div class="spinner" aria-hidden="true"></div>
       <p id="loading-text" class="state-title">Loading your car wash report...</p>
+      <div class="skel-stack" aria-hidden="true">
+        <div class="skel skel-line skel-w-80"></div>
+        <div class="skel skel-line skel-w-60"></div>
+        <div class="skel skel-line skel-w-40"></div>
+      </div>
     </section>
 
     <section id="invalid-screen" class="state-card hidden" aria-live="polite">

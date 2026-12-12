@@ -228,7 +228,7 @@
             '<p class="m-0 mb-16 meta-md">Enter your 6-digit owner PIN.</p>' +
             '<form id="owner-login-form">' +
             '<div class="form-row"><label for="owner-pin">6-Digit PIN</label>' +
-            '<input id="owner-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>' +
+            '<input id="owner-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></div>' +
             '<button id="btn-owner-login" type="submit" class="btn w-100">Sign In</button>' +
             '</form></div>';
 

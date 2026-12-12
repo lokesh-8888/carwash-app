@@ -802,3 +802,26 @@ button.cal-cell {
 .wash-photo-state .btn {
     margin-top: 10px;
 }
+
+.skel-stack {
+    margin-top: 18px;
+    text-align: left;
+}
+.skel {
+    background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+    background-size: 200% 100%;
+    animation: skel-shimmer 1.2s ease-in-out infinite;
+    border-radius: 6px;
+}
+.skel-line { height: 14px; margin-bottom: 10px; }
+.skel-line:last-child { margin-bottom: 0; }
+.skel-w-80 { width: 80%; }
+.skel-w-60 { width: 60%; }
+.skel-w-40 { width: 40%; }
+@keyframes skel-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .skel { animation: none; background: #e2e8f0; }
+}
