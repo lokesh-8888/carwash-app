@@ -69,6 +69,7 @@
     { "path": "tests/unit/safewrite.test.js", "owner": "P6b", "version": "v0.0.7" },
     { "path": "tests/unit/storage.test.js", "owner": "P6b", "version": "v0.0.7" },
     { "path": "tests/unit/washcore.test.js", "owner": "P3", "version": "v0.0.4" },
+    { "path": "tests/bughunt/core-bugs.test.js", "owner": "bughunt", "version": "v0.0.9" },
     { "path": "tests/fixtures/import-sample.csv", "owner": "P6a", "version": "v0.0.7-a" },
     { "path": "tests/fixtures/import-bad.csv", "owner": "P6a", "version": "v0.0.7-a" },
     { "path": "tests/fixtures/prepare-import-raw.csv", "owner": "P7", "version": "v0.0.8" },
@@ -82,6 +83,8 @@
     { "path": "scripts/api-tests-pilot.js", "owner": "P7", "version": "v0.0.8" },
     { "path": "scripts/perf-local.js", "owner": "perf", "version": "v0.0.8" },
     { "path": "scripts/perf-bench.js", "owner": "perf", "version": "v0.0.8" },
+    { "path": "scripts/bughunt-sim.js", "owner": "bughunt", "version": "v0.0.9" },
+    { "path": "scripts/bughunt-fuzz.js", "owner": "bughunt", "version": "v0.0.9" },
     { "path": "scripts/api-tests-report.js", "owner": "P5", "version": "v0.0.6" },
     { "path": "scripts/api-tests-security.js", "owner": "P6b", "version": "v0.0.7" },
     { "path": "scripts/api-tests-worker.js", "owner": "P3", "version": "v0.0.4" },
@@ -118,6 +121,10 @@
     { "path": "docs/handover/telugu-review.md", "owner": "P7", "version": "v0.0.8" },
     { "path": "docs/handover/worker-guide.md", "owner": "P7", "version": "v0.0.8" },
     { "path": "docs/legal/dpdp-notice-draft.md", "owner": "P5/P6a", "version": "v0.0.7-a" },
+    { "path": "docs/bughunt/bug-report.md", "owner": "bughunt", "version": "v0.0.9" },
+    { "path": "docs/bughunt/bug-register.csv", "owner": "bughunt", "version": "v0.0.9" },
+    { "path": "docs/bughunt/live-probes.md", "owner": "bughunt", "version": "v0.0.9" },
+    { "path": "docs/bughunt/commands-log.md", "owner": "bughunt", "version": "v0.0.9" },
     { "path": "docs/perf/findings.md", "owner": "perf", "version": "v0.0.8" },
     { "path": "docs/perf/perf-report.md", "owner": "perf", "version": "v0.0.9" }
   ]

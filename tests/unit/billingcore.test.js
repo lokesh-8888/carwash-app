@@ -282,3 +282,24 @@ test('validatePayment allows re-recording UTR of a reversed payment', () => {
   assert.equal(validated.duplicate, false);
   assert.equal(validated.payment.utr, 'UTR999111');
 });
+
+test('generateInvoices respects .01 already taken on an open existing invoice (M07)', () => {
+  const B = loadBillingCore();
+  const res = B.generateInvoices({
+    customers: [{ customer_id: 'CW904', name: 'ZZTEST-Paise', plan_code: 'CAR', custom_price: '', active: 'Y', start_date: '2026-11-01', end_date: '' }],
+    vehicles: [{ vehicle_id: 'V5', customer_id: 'CW904', number_plate: 'TS09ZZ5555', type: 'car', active: 'Y' }],
+    plans: [{ plan_code: 'CAR', label: 'Car', price: 400, active: 'Y' }],
+    existingInvoices: Array.from({ length: 98 }, (_, i) => ({
+      invoice_ref: 'CW' + String(i + 1).padStart(3, '0') + '-1126',
+      customer_id: 'CW' + String(i + 1).padStart(3, '0'),
+      month: '2026-11',
+      amount_due: 400 + (i + 2) / 100,
+      status: 'Unpaid'
+    })),
+    settings: { invoice_prefix: 'CW', first_billing_month: '2026-11' },
+    month: '2026-11',
+    now: '2026-12-01T06:00:00+05:30'
+  });
+  assert.equal(res.newInvoices.length, 1);
+  assert.equal(res.newInvoices[0].amount_due, 400.01);
+});

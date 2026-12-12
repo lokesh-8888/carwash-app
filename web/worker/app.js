@@ -297,7 +297,10 @@
         try {
             while (state.session && navigator.onLine) {
                 var items = await window.WorkerQueue.getAll(state.slug);
-                var pending = items.filter(function (q) { return q.state === 'pending'; });
+                var currentWorker = state.session ? state.session.workerName : '';
+                var pending = items.filter(function (q) {
+                    return q.state === 'pending' && (!q.workerName || !currentWorker || q.workerName === currentWorker);
+                });
                 if (pending.length === 0) {
                     state.backoffIdx = 0;
                     return;
@@ -524,6 +527,7 @@
                     confirmAgain: target.confirmAgain,
                     attempts: 0,
                     lastError: '',
+                    workerName: state.session ? (state.session.workerName || '') : '',
                     state: 'pending'
                 };
                 await window.WorkerQueue.add(item, state.slug);

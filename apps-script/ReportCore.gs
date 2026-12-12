@@ -126,13 +126,19 @@ function findWindowStartRow(washedAtColumn, windowStartIso, marginMs) {
   var margin = typeof marginMs === 'number' ? marginMs : DEFAULT_WINDOW_MARGIN_MS;
   var cutoffMs = startMs - margin;
 
-  var startIndex = 0;
+  var startIndex = n;
+  var olderStreak = 0;
   for (var i = n - 1; i >= 0; i--) {
     var ms = reportParseTimestampMs_(col[i]);
     if (!isFinite(ms)) continue;
-    if (ms < cutoffMs) {
-      startIndex = i + 1;
-      break;
+    if (ms >= cutoffMs) {
+      startIndex = i;
+      olderStreak = 0;
+    } else {
+      olderStreak++;
+      if (olderStreak >= 50) {
+        break;
+      }
     }
   }
   return {

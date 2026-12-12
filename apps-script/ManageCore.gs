@@ -9,7 +9,7 @@ var BASE62_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstu
 var ALLOWED_REMINDER_PLACEHOLDERS = ['name', 'amount', 'ref', 'link', 'business', 'month'];
 var DEFAULT_REMINDER_TEMPLATE = 'Hello {name}, your car wash bill of {amount} is due (ref {ref}). Pay by UPI or see your washes here: {link}';
 var ALLOWED_WELCOME_PLACEHOLDERS = ['name', 'business', 'owner_name', 'link'];
-var DEFAULT_WELCOME_TEMPLATE = 'Hello {name}, {business} now sends your daily wash record and monthly bill on this page: {link}. Your name, phone, address, vehicle number and wash photos are used only for the wash service and billing. Reply here if you want your data deleted.';
+var DEFAULT_WELCOME_TEMPLATE = 'Hello {name}, {business} now sends your daily wash record and monthly bill on this page: {link} — Your name, phone, address, vehicle number and wash photos are used only for the wash service and billing. Reply here if you want your data deleted.';
 
 function normalisePhone(raw, countryCode) {
   var s = String(raw === null || raw === undefined ? '' : raw).trim();
@@ -401,6 +401,17 @@ function addDaysYmd_(ymd, days) {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
+function manageIstDate_(ts) {
+  var s = String(ts || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  var ms = Date.parse(s);
+  if (!isFinite(ms)) return s.slice(0, 10);
+  var d = new Date(ms + 330 * 60 * 1000);
+  var m = d.getUTCMonth() + 1;
+  var day = d.getUTCDate();
+  return d.getUTCFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+}
+
 function reminderDue(params) {
   if (!params.hasPhone) return false;
   var open = (params.openInvoices || []).slice().sort(function (a, b) {
@@ -410,13 +421,13 @@ function reminderDue(params) {
 
   var oldest = open[0];
   var daysOverdue = Number(oldest.days_overdue || 0);
-  var invDate = String(oldest.created_at || '').slice(0, 10);
+  var invDate = manageIstDate_(oldest.created_at);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(invDate)) return false;
 
   var reminders = params.reminders || [];
   var latestRemDate = '';
   for (var i = 0; i < reminders.length; i++) {
-    var d = String(reminders[i].created_at || '').slice(0, 10);
+    var d = manageIstDate_(reminders[i].created_at);
     if (d > latestRemDate) latestRemDate = d;
   }
 

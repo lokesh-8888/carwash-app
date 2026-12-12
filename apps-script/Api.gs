@@ -202,7 +202,11 @@ function stripHashFields_(row) {
 
 function handleOwnerGetSettings_() {
   var rows = readTable('Settings');
-  return { settings: rows.length ? stripHashFields_(rows[0]) : null };
+  if (!rows.length) return { settings: null };
+  var s = stripHashFields_(rows[0]);
+  if (s.first_billing_month) s.first_billing_month = normalizeMonth_(s.first_billing_month);
+  if (s.logging_started_on) s.logging_started_on = normalizeYmd_(s.logging_started_on);
+  return { settings: s };
 }
 
 function handleOwnerListCustomers_() {

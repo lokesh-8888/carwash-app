@@ -7,8 +7,10 @@
 
 function toPaise(amount) {
   if (typeof amount === 'number') {
-    if (!isFinite(amount)) throw new Error('Invalid amount');
-    return Math.round(amount * 100);
+    if (!isFinite(amount) || Math.abs(amount) > 1000000000) throw new Error('Invalid amount');
+    var p = Math.round(amount * 100);
+    if (!Number.isSafeInteger(p)) throw new Error('Invalid amount');
+    return p;
   }
   var s = String(amount === null || amount === undefined ? '' : amount).trim();
   if (!/^-?\d+(\.\d{1,2})?$/.test(s)) {
@@ -156,15 +158,16 @@ function buildLines(customer, vehicles, plans, monthStr) {
     if (!hasCustom && !plan) {
       return { ok: false, flag: 'NO_PRICE' };
     }
-    var unitPrice = hasCustom ? customPrice : plan.price;
-    var lineAmount = prorated ? roundToNearestTenHalfUp((unitPrice * activeDays) / range.daysInMonth) : unitPrice;
+    var useCustomForGroup = hasCustom && (planCode !== 'CAR_BIKE' || grp.code === planCode || !plan);
+    var unitPrice = useCustomForGroup ? customPrice : plan.price;
+    var lineAmount = prorated ? Math.min(unitPrice, roundToNearestTenHalfUp((unitPrice * activeDays) / range.daysInMonth)) : unitPrice;
     totalRupees += lineAmount;
     lines.push({
       vehicle_ids: grp.vehicle_ids,
       label: plan ? plan.label : grp.code,
       plan_code: grp.code,
       unit_price: unitPrice,
-      price_source: hasCustom ? 'custom' : 'plan',
+      price_source: useCustomForGroup ? 'custom' : 'plan',
       active_days: activeDays,
       days_in_month: range.daysInMonth,
       prorated: prorated,
