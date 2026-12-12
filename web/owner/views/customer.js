@@ -200,7 +200,7 @@
         var srcBadge = (w.source === 'late' || w.source === 'manual') ? ' <span class="pill pill-partial">' + app.esc(w.source) + '</span>' : '';
         var photoBtn = (w.photo_state === 'available' && w.photo_file_id)
             ? '<button type="button" class="btn btn-ghost btn-sm" data-photo="' + app.esc(w.photo_file_id) + '">View Photo</button>'
-            : '<span class="meta-xs">Removed</span>';
+            : '<span class="meta-xs">Photo removed</span>';
         return '<div class="card mb-8">' +
             '<div class="flex-between"><strong>' + app.esc(w.number_plate) + '</strong>' + srcBadge + '</div>' +
             '<div class="flex-between mt-4"><span class="meta-xs">' + app.esc(fmt.formatIstDateTime(w.washed_at)) + ' &middot; ' + app.esc(w.worker_id) + '</span>' +

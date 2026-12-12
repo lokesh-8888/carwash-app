@@ -10,7 +10,16 @@
 
     var showMode = 'due';
 
-    async function openReminderModal(item, reload) {
+    var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function formatShortDayMonth(ts, fmt) {
+        var ymd = fmt.formatIstDate(ts);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd;
+        var day = parseInt(ymd.slice(8, 10), 10);
+        var mon = MONTHS_SHORT[parseInt(ymd.slice(5, 7), 10) - 1] || '';
+        return day + ' ' + mon;
+    }
+
+    async function openReminderModal(item, queueList, idx, reload) {
         var app = global.OwnerApp;
         var fmt = global.CarWashFormat;
         app.openModal('<p>Building reminder...</p>');
@@ -32,6 +41,7 @@
 
         var d = res.data;
         var waUrl = d.whatsapp_url || fmt.buildWhatsappUrl(d.phone, d.country_code || '91', d.message);
+        var nextItem = (queueList && idx + 1 < queueList.length) ? queueList[idx + 1] : null;
 
     app.openModal(
       '<h3 class="m-0 mb-8">Send WhatsApp Reminder</h3>' +
@@ -40,11 +50,17 @@
       '<p class="m-0 mt-8 meta-xs">The S-2 payment verification note is automatically included by the server.</p>' +
       '<div class="modal-actions-14">' +
       '<button type="button" class="btn btn-ghost" id="btn-cancel-rem">Cancel</button>' +
+      (nextItem ? '<button type="button" class="btn btn-ghost" id="btn-rem-next">Next</button>' : '') +
       '<button type="button" class="btn" id="btn-send-wa">Open WhatsApp &amp; Mark Reminded</button>' +
       '</div>'
     );
 
         app.el('btn-cancel-rem').onclick = app.closeModal;
+        if (nextItem && app.el('btn-rem-next')) {
+            app.el('btn-rem-next').onclick = function () {
+                openReminderModal(nextItem, queueList, idx + 1, reload);
+            };
+        }
         app.el('btn-send-wa').onclick = async function () {
             var btn = app.el('btn-send-wa');
             btn.disabled = true;
@@ -88,7 +104,7 @@
 
     var rowsHtml = filtered.map(function (q) {
       var remBadge = q.reminded_at
-        ? '<span class="pill pill-credit">Reminded ' + app.esc(fmt.formatIstDate(q.reminded_at)) + '</span>'
+        ? '<span class="pill pill-credit">Reminded ' + app.esc(formatShortDayMonth(q.reminded_at, fmt)) + '</span>'
         : '<span class="pill pill-unpaid">Not reminded</span>';
       return '<tr>' +
         '<td><a href="#customer-' + app.esc(q.customer_id) + '" class="link-ink">' + app.esc(q.name) + '</a><br>' +
@@ -101,7 +117,7 @@
 
     var mobHtml = filtered.map(function (q) {
       var remBadge = q.reminded_at
-        ? '<span class="pill pill-credit">Reminded ' + app.esc(fmt.formatIstDate(q.reminded_at)) + '</span>'
+        ? '<span class="pill pill-credit">Reminded ' + app.esc(formatShortDayMonth(q.reminded_at, fmt)) + '</span>'
         : '<span class="pill pill-unpaid">Not reminded</span>';
       return '<div class="card mb-8">' +
         '<div class="flex-between"><div><a href="#customer-' + app.esc(q.customer_id) + '" class="link-ink">' + app.esc(q.name) + '</a>' +
@@ -134,8 +150,8 @@
         root.querySelectorAll('[data-rem-cid]').forEach(function (btn) {
             btn.onclick = function () {
                 var cid = btn.getAttribute('data-rem-cid');
-                var item = queue.find(function (x) { return x.customer_id === cid; });
-                if (item) openReminderModal(item, render);
+                var idx = filtered.findIndex(function (x) { return x.customer_id === cid; });
+                if (idx !== -1) openReminderModal(filtered[idx], filtered, idx, render);
             };
         });
     }

@@ -64,6 +64,47 @@
         };
     }
 
+    function openChangePinModal() {
+        var app = global.OwnerApp;
+        app.openModal(
+            '<h3 class="m-0 mb-8">Change Owner PIN</h3>' +
+            '<form id="form-chg-pin">' +
+            '<label class="field-label">Current 6-Digit PIN<input name="oldPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></label>' +
+            '<label class="field-label">New 6-Digit PIN<input name="newPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required></label>' +
+            '<label class="field-label">Confirm New PIN<input name="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required></label>' +
+            '<div id="pin-err" class="form-err"></div>' +
+            '<div class="modal-actions">' +
+            '<button type="button" class="btn btn-ghost" id="btn-pin-cancel">Cancel</button>' +
+            '<button type="submit" class="btn" id="btn-pin-save">Update PIN</button>' +
+            '</div></form>'
+        );
+        app.el('btn-pin-cancel').onclick = app.closeModal;
+        app.el('form-chg-pin').onsubmit = async function (e) {
+            e.preventDefault();
+            var f = e.target;
+            var oldPin = f.oldPin.value.trim();
+            var newPin = f.newPin.value.trim();
+            var confirmPin = f.confirmPin.value.trim();
+            if (newPin !== confirmPin) {
+                app.el('pin-err').textContent = 'New PIN and confirmation do not match.';
+                return;
+            }
+            var btn = app.el('btn-pin-save');
+            btn.disabled = true;
+            btn.textContent = 'Updating...';
+            app.el('pin-err').textContent = '';
+            var r = await app.api('owner.changePin', { oldPin: oldPin, newPin: newPin });
+            if (!r.ok) {
+                btn.disabled = false;
+                btn.textContent = 'Update PIN';
+                app.el('pin-err').textContent = app.plainError(r.error);
+                return;
+            }
+            app.closeModal();
+            app.el('btn-logout-top').click();
+        };
+    }
+
     async function render() {
         var app = global.OwnerApp;
         var root = app.el('app-root');
@@ -104,9 +145,16 @@
             '<h2 class="m-0 mb-8 fs-16">UPI Payment ID (S-1 Protected)</h2>' +
             '<p class="m-0 mb-10">Current UPI ID: <strong>' + app.esc(s.owner_vpa || '(not set)') + '</strong></p>' +
             '<button type="button" class="btn btn-ghost" id="btn-open-vpa">Change UPI ID</button>' +
+            '</div>' +
+
+            '<div class="card">' +
+            '<h2 class="m-0 mb-8 fs-16">Owner PIN</h2>' +
+            '<p class="m-0 mb-10 meta-sm">Changing your 6-digit PIN signs out all devices.</p>' +
+            '<button type="button" class="btn btn-ghost" id="btn-open-pin">Change Owner PIN</button>' +
             '</div>';
 
         app.el('btn-open-vpa').onclick = function () { openChangeVpaModal(s.owner_vpa, render); };
+        app.el('btn-open-pin').onclick = openChangePinModal;
         app.el('form-settings').onsubmit = async function (e) {
             e.preventDefault();
             var f = e.target;

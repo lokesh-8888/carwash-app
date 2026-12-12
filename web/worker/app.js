@@ -190,6 +190,10 @@
 
         var filtered = state.vehicles.filter(function (v) {
             return !query || String(v.plate_last4).indexOf(query) !== -1;
+        }).sort(function (a, b) {
+            var aDone = Boolean(a.washed) || Boolean(queuedByVehicle[a.vehicle_id]) ? 1 : 0;
+            var bDone = Boolean(b.washed) || Boolean(queuedByVehicle[b.vehicle_id]) ? 1 : 0;
+            return aDone - bDone;
         });
 
         el('empty-msg').classList.toggle('hidden', filtered.length > 0);
