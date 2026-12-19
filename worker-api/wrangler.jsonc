@@ -1,0 +1,26 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "carwash-api",
+	"main": "src/index.js",
+	"compatibility_date": "2026-12-12",
+	"observability": {
+		"enabled": true,
+		"traces": {
+			"enabled": true
+		}
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "carwash-db",
+			"database_id": "5fd15eec-2df7-41da-8a55-f5bb22a17e5d",
+			"migrations_dir": "migrations"
+		}
+	],
+	"triggers": {
+		"crons": [
+			"30 20 * * *",
+			"0 0 * * *"
+		]
+	}
+}

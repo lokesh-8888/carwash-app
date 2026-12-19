@@ -1,0 +1,237 @@
+/**
+ * Authentication, durable D1 lockouts, and role authorization for Workers.
+ */
+
+import * as Core from './core.js';
+import {
+  TOKEN_TTL_MS,
+  DEVICE_MAX_FAILURES,
+  ACCOUNT_MAX_FAILURES,
+  LOCKOUT_WINDOW_MS,
+  canRoleAccess,
+  hashSecret,
+  constantTimeEqual,
+  makeToken,
+  verifyToken
+} from './crypto.js';
+import { ApiError, getSettings, logAudit, nowIstIso, todayIstYmd } from './db.js';
+
+export function requireSecrets(env) {
+  const salt = env.SALT;
+  const signingSecret = env.SIGNING_SECRET;
+  if (!salt || !signingSecret) {
+    throw new ApiError('SERVER_ERROR', 'Auth secrets not configured on Worker.', false);
+  }
+  return { salt, signingSecret };
+}
+
+export async function checkLockout(db, slug, deviceId, accountKey) {
+  const now = Date.now();
+  const devKey = `${slug}:dev:${deviceId}`;
+  const acctKey = `${slug}:acct:${accountKey}`;
+  const rows = await db.prepare('SELECT * FROM auth_locks WHERE lock_key IN (?, ?)').bind(devKey, acctKey).all();
+  for (const r of rows.results || []) {
+    if (r.locked_until_ms && now < r.locked_until_ms) {
+      throw new ApiError('LOCKED', 'Too many wrong attempts. Try again after 15 minutes.', false);
+    }
+  }
+}
+
+export async function recordFailure(db, slug, deviceId, accountKey) {
+  const now = Date.now();
+  const pairs = [
+    [`${slug}:dev:${deviceId}`, DEVICE_MAX_FAILURES],
+    [`${slug}:acct:${accountKey}`, ACCOUNT_MAX_FAILURES]
+  ];
+  for (const [key, limit] of pairs) {
+    const cur = await db.prepare('SELECT * FROM auth_locks WHERE lock_key = ?').bind(key).first();
+    let count = 1;
+    let windowStart = now;
+    let lockedUntil = null;
+    if (cur && (now - cur.window_start_ms) < LOCKOUT_WINDOW_MS) {
+      count = Number(cur.count || 0) + 1;
+      windowStart = cur.window_start_ms;
+      lockedUntil = cur.locked_until_ms;
+    }
+    if (count >= limit && (!lockedUntil || now >= lockedUntil)) {
+      lockedUntil = now + LOCKOUT_WINDOW_MS;
+    }
+    await db.prepare(
+      'INSERT INTO auth_locks (lock_key, count, window_start_ms, locked_until_ms) VALUES (?, ?, ?, ?) ON CONFLICT(lock_key) DO UPDATE SET count = excluded.count, window_start_ms = excluded.window_start_ms, locked_until_ms = excluded.locked_until_ms'
+    ).bind(key, count, windowStart, lockedUntil).run();
+  }
+}
+
+export async function clearDeviceLock(db, slug, deviceId) {
+  await db.prepare('DELETE FROM auth_locks WHERE lock_key = ?').bind(`${slug}:dev:${deviceId}`).run();
+}
+
+export async function resolveCustomerForReport(db, env, slug, rawToken) {
+  const tokenStr = String(rawToken || '').trim();
+  if (!tokenStr || tokenStr.length > 128) {
+    throw new ApiError('UNAUTHENTICATED', 'Link not valid.', false);
+  }
+  const { salt } = requireSecrets(env);
+  const tokenHash = await hashSecret(salt, 'customer', tokenStr);
+  const customers = await db.prepare('SELECT * FROM customers WHERE owner_slug = ?').bind(slug).all();
+  let found = null;
+  for (const c of customers.results || []) {
+    if (constantTimeEqual(c.report_token_hash, tokenHash)) {
+      found = c;
+      break;
+    }
+  }
+  if (!found || !found.customer_id) {
+    throw new ApiError('UNAUTHENTICATED', 'Link not valid.', false);
+  }
+  const invRes = await db.prepare('SELECT * FROM invoices WHERE owner_slug = ? AND customer_id = ?').bind(slug, found.customer_id).all();
+  if (!Core.canViewReport(found, invRes.results || [], todayIstYmd())) {
+    throw new ApiError('UNAUTHENTICATED', 'Link not valid.', false);
+  }
+  return { role: 'customer', id: String(found.customer_id), customer: found, deviceId: '' };
+}
+
+export async function authenticateRequest(db, env, slug, payload, action) {
+  const isPublic = canRoleAccess(action, 'public');
+  if (isPublic) {
+    return { role: 'public', id: 'public', deviceId: String(payload.deviceId || '') };
+  }
+
+  if (payload.customerToken) {
+    return resolveCustomerForReport(db, env, slug, payload.customerToken);
+  }
+
+  if (!payload.token) {
+    throw new ApiError('UNAUTHENTICATED', 'Authentication required.', false);
+  }
+
+  const { signingSecret } = requireSecrets(env);
+  const verified = await verifyToken(String(payload.token), signingSecret, Date.now());
+  if (!verified.ok) {
+    throw new ApiError('UNAUTHENTICATED', 'Session expired or invalid. Please sign in again.', false);
+  }
+
+  const claims = verified.payload;
+  if (claims.slug && claims.slug !== slug) {
+    throw new ApiError('UNAUTHENTICATED', 'Token does not match owner.', false);
+  }
+
+  if (claims.role === 'worker') {
+    const w = await db.prepare(
+      'SELECT * FROM workers WHERE owner_slug = ? AND worker_id = ? AND active = ?'
+    ).bind(slug, String(claims.id), 'Y').first();
+    if (!w) throw new ApiError('UNAUTHENTICATED', 'Worker account is inactive.', false);
+    if (w.pin_changed_at) {
+      const changedMs = Date.parse(w.pin_changed_at);
+      const issuedMs = Number(claims.exp) - TOKEN_TTL_MS;
+      if (isFinite(changedMs) && issuedMs < changedMs) {
+        throw new ApiError('UNAUTHENTICATED', 'Worker PIN was reset. Please sign in again.', false);
+      }
+    }
+  } else if (claims.role === 'owner') {
+    const settings = await getSettings(db, slug);
+    if (settings && settings.owner_pin_changed_at) {
+      const changedMs = Date.parse(settings.owner_pin_changed_at);
+      const issuedMs = Number(claims.exp) - TOKEN_TTL_MS;
+      if (isFinite(changedMs) && issuedMs < changedMs) {
+        throw new ApiError('UNAUTHENTICATED', 'Owner PIN was changed. Please sign in again.', false);
+      }
+    }
+  }
+
+  return {
+    role: String(claims.role),
+    id: String(claims.id),
+    deviceId: String(claims.deviceId || '')
+  };
+}
+
+export async function loginWorker(db, env, slug, payload) {
+  const name = String(payload.name || '').trim();
+  const pin = String(payload.pin || '').trim();
+  const deviceId = String(payload.deviceId || '').trim();
+  if (!name || !pin || !deviceId) {
+    throw new ApiError('BAD_REQUEST', 'name, pin, and deviceId are required.', false);
+  }
+  await checkLockout(db, slug, deviceId, `w:${name.toLowerCase()}`);
+
+  const { salt, signingSecret } = requireSecrets(env);
+  const workers = await db.prepare('SELECT * FROM workers WHERE owner_slug = ? AND active = ?').bind(slug, 'Y').all();
+  let matched = null;
+  for (const w of workers.results || []) {
+    if (String(w.name || '').trim().toLowerCase() === name.toLowerCase()) {
+      matched = w;
+      break;
+    }
+  }
+  const pinHash = await hashSecret(salt, 'worker', pin);
+  if (!matched || !constantTimeEqual(pinHash, matched.pin_hash)) {
+    await recordFailure(db, slug, deviceId, `w:${name.toLowerCase()}`);
+    await logAudit(db, slug, 'public', name, 'login.worker.fail', 'Workers', 'Invalid credentials', deviceId);
+    throw new ApiError('UNAUTHENTICATED', 'Invalid name or PIN.', false);
+  }
+
+  await clearDeviceLock(db, slug, deviceId);
+  const exp = Date.now() + TOKEN_TTL_MS;
+  const token = await makeToken({ role: 'worker', id: matched.worker_id, slug, deviceId, exp }, signingSecret);
+  await logAudit(db, slug, 'worker', matched.worker_id, 'login.worker', matched.worker_id, 'Signed in', deviceId);
+  return {
+    token,
+    worker: { worker_id: matched.worker_id, name: matched.name }
+  };
+}
+
+export async function loginOwner(db, env, slug, payload) {
+  const pin = String(payload.pin || '').trim();
+  const deviceId = String(payload.deviceId || '').trim();
+  if (!pin || !deviceId) {
+    throw new ApiError('BAD_REQUEST', 'pin and deviceId are required.', false);
+  }
+  await checkLockout(db, slug, deviceId, 'owner');
+
+  const { salt, signingSecret } = requireSecrets(env);
+  const settings = await getSettings(db, slug);
+  if (!settings || !settings.owner_pin_hash) {
+    throw new ApiError('SERVER_ERROR', 'Owner PIN not set.', false);
+  }
+  const pinHash = await hashSecret(salt, 'owner', pin);
+  if (!constantTimeEqual(pinHash, settings.owner_pin_hash)) {
+    await recordFailure(db, slug, deviceId, 'owner');
+    await logAudit(db, slug, 'public', 'OWNER', 'login.owner.fail', 'Settings', 'Invalid PIN', deviceId);
+    throw new ApiError('UNAUTHENTICATED', 'Invalid PIN.', false);
+  }
+
+  await clearDeviceLock(db, slug, deviceId);
+  const exp = Date.now() + TOKEN_TTL_MS;
+  const token = await makeToken({ role: 'owner', id: 'OWNER', slug, deviceId, exp }, signingSecret);
+  await logAudit(db, slug, 'owner', 'OWNER', 'login.owner', 'OWNER', 'Signed in', deviceId);
+  return { token };
+}
+
+export async function ownerChangePin(db, env, slug, actor, payload) {
+  const oldPin = String(payload.oldPin || '').trim();
+  const newPin = String(payload.newPin || '').trim();
+  if (!/^\d{6}$/.test(newPin)) throw new ApiError('BAD_REQUEST', 'New PIN must be 6 digits.', false);
+  if (Core.isWeakPin(newPin)) throw new ApiError('BAD_REQUEST', 'New PIN is too weak.', false);
+
+  const deviceId = String(actor.deviceId || 'owner_session').trim();
+  await checkLockout(db, slug, deviceId, 'owner');
+
+  const { salt } = requireSecrets(env);
+  const settings = await getSettings(db, slug);
+  if (!settings) throw new ApiError('SERVER_ERROR', 'Settings row missing.', false);
+
+  const oldHash = await hashSecret(salt, 'owner', oldPin);
+  if (!constantTimeEqual(oldHash, settings.owner_pin_hash)) {
+    await recordFailure(db, slug, deviceId, 'owner');
+    await logAudit(db, slug, actor.role, actor.id, 'owner.changePin.fail', 'OWNER', 'Wrong current PIN', deviceId);
+    throw new ApiError('UNAUTHENTICATED', 'Invalid credentials.', false);
+  }
+  await clearDeviceLock(db, slug, deviceId);
+
+  const newHash = await hashSecret(salt, 'owner', newPin);
+  await db.prepare('UPDATE settings SET owner_pin_hash = ?, owner_pin_changed_at = ? WHERE owner_slug = ?')
+    .bind(newHash, nowIstIso(), slug).run();
+  await logAudit(db, slug, actor.role, actor.id, 'owner.changePin', 'OWNER', 'Owner PIN changed', deviceId);
+  return { changed: true };
+}
