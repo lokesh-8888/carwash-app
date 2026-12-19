@@ -30,15 +30,14 @@ export async function ownerGetHome(db, slug) {
   const washesRes = await db.prepare('SELECT * FROM washes WHERE owner_slug = ? AND washed_at >= ?')
     .bind(slug, `${todayYmd}T00:00:00+05:30`).all();
 
+  const nowIso = nowIstIso();
   const home = Core.computeHome({
-    customers,
-    vehicles,
     invoices,
     payments,
-    washes: washesRes.results || [],
-    today: todayYmd,
-    nowIso: nowIstIso()
+    washesTodayCount: (washesRes.results || []).length,
+    now: nowIso
   });
+  home.as_of = nowIso;
 
   home.ops = {
     last_backup_at: (settings && settings.last_backup_at) || '',
@@ -82,17 +81,21 @@ export async function ownerBootstrap(db, slug) {
 }
 
 export async function ownerListDues(db, slug, payload) {
-  const [customers, vehicles, invoices, payments] = await Promise.all([
+  const [customers, invoices, plans] = await Promise.all([
     readAll(db, 'customers', slug),
-    readAll(db, 'vehicles', slug),
     readAll(db, 'invoices', slug),
-    readAll(db, 'payments', slug)
+    readAll(db, 'plans', slug)
   ]);
-  const rows = Core.buildDuesRows({ customers, vehicles, invoices, payments });
-  const filtered = Core.filterAndSortDues(rows, {
-    filter: (payload && payload.filter) || 'all',
-    search: (payload && payload.search) || ''
-  });
+  const rows = Core.buildDuesRows({ customers, invoices, plans });
+  const filter = (payload && payload.filter) || 'all';
+  const search = String((payload && payload.search) || '').trim().toLowerCase();
+  let filtered = Core.filterAndSortDues(rows, filter);
+  if (search) {
+    filtered = filtered.filter((r) =>
+      String(r.name || '').toLowerCase().includes(search) ||
+      String(r.customer_id || '').toLowerCase().includes(search)
+    );
+  }
   return { rows: filtered, as_of: nowIstIso() };
 }
 

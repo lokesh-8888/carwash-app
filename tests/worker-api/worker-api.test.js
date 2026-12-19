@@ -229,7 +229,21 @@ test('Cloudflare Worker + D1 + R2 full end-to-end flow', async () => {
   assert.equal(deniedWorkerOnOwner.ok, false);
   assert.equal(deniedWorkerOnOwner.error.code, 'NOT_ALLOWED');
 
-  // 7. Export CSV
+  // 7. Export CSV & Home KPIs (collected_this_month + washes_today)
+  const homeRes = await callApi(env, { action: 'owner.getHome', token: ownerTok });
+  assert.equal(homeRes.ok, true);
+  assert.equal(homeRes.data.washes_today, 1);
+  assert.ok(homeRes.data.collected_this_month > 0, 'Expected collected_this_month > 0, got ' + homeRes.data.collected_this_month);
+
+  const duesUnpaid = await callApi(env, { action: 'owner.listDues', token: ownerTok, filter: 'unpaid' });
+  assert.equal(duesUnpaid.ok, true);
+  assert.equal(duesUnpaid.data.rows.length, 0);
+
+  const duesPaid = await callApi(env, { action: 'owner.listDues', token: ownerTok, filter: 'paid' });
+  assert.equal(duesPaid.ok, true);
+  assert.equal(duesPaid.data.rows.length, 1);
+  assert.equal(duesPaid.data.rows[0].plan_label, 'Car Wash');
+
   const exp = await callApi(env, { action: 'owner.exportCsv', token: ownerTok, month: '2026-11', type: 'invoices' });
   assert.equal(exp.ok, true);
   assert.ok(exp.data.csv.includes(inv.invoice_ref));
