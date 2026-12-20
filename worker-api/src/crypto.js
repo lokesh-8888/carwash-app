@@ -14,6 +14,8 @@ export const ROLE_PERMISSIONS = {
   'ping': ['public'],
   'login.worker': ['public'],
   'login.owner': ['public'],
+  'admin.listOwners': ['public'],
+  'admin.createOwner': ['public'],
   'session.whoami': ['worker', 'owner'],
   'worker.listVehicles': ['worker', 'owner'],
   'worker.listToday': ['worker', 'owner'],

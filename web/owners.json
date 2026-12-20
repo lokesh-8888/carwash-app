@@ -1,4 +1,5 @@
 {
+  "defaultApiUrl": "https://carwash-api.omglokesh.workers.dev",
   "owners": [
     {
       "slug": "test1",

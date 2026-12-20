@@ -9,7 +9,7 @@
     'use strict';
 
     var SLUG_RE = /^[a-z0-9-]{2,40}$/;
-  var RESERVED_SEGMENTS = { worker: true, owner: true, r: true, shared: true, vendor: true, icons: true };
+  var RESERVED_SEGMENTS = { worker: true, owner: true, admin: true, r: true, shared: true, vendor: true, icons: true };
 
     function validSlug(val) {
         return typeof val === 'string' && SLUG_RE.test(val);
@@ -61,6 +61,14 @@
     }
     var slug = explicitInfo.explicit ? explicitInfo.slug : resolveOwnerSlug(loc);
     var entry = slug ? owners.find(function (o) { return o && o.slug === slug; }) : owners[0];
+    var defaultApiUrl = (data && typeof data.defaultApiUrl === 'string' && data.defaultApiUrl.indexOf('PASTE_') !== 0) ? data.defaultApiUrl : '';
+    if (!entry && slug && defaultApiUrl) {
+      if (validSlug(slug) && global.CarWashStorage) {
+        global.CarWashStorage.setLastSlug(slug);
+        global.CarWashStorage.migrateLegacyKeys(slug);
+      }
+      return defaultApiUrl;
+    }
     if (!entry || !entry.apiUrl || entry.apiUrl.indexOf('PASTE_') === 0) {
       throw new Error('This owner is not set up yet.');
     }

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Car Wash Admin — Owners</title>
+  <link rel="preconnect" href="https://carwash-api.omglokesh.workers.dev" crossorigin>
+  <link rel="stylesheet" href="./app.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="hdr">
+      <div>
+        <h1>Owner Admin</h1>
+        <p class="sub">Add new car wash owners automatically — no Git push or SQL needed.</p>
+      </div>
+      <button id="btn-signout" type="button" class="btn btn-ghost hidden">Lock</button>
+    </header>
+
+    <div id="msg" class="alert hidden" role="status"></div>
+
+    <section id="auth-card" class="card">
+      <h2>Admin Unlock</h2>
+      <p class="muted">Enter your Worker <code>ADMIN_SECRET</code> (kept in memory only, never saved to browser storage).</p>
+      <form id="auth-form" class="form">
+        <label>
+          Admin Secret
+          <input id="admin-secret" type="password" autocomplete="current-password" required placeholder="Paste ADMIN_SECRET">
+        </label>
+        <button id="btn-unlock" type="submit" class="btn">Unlock</button>
+      </form>
+    </section>
+
+    <section id="admin-panel" class="hidden">
+      <div class="card">
+        <h2>Create New Owner</h2>
+        <form id="create-form" class="form grid-2">
+          <label>
+            Slug (URL name) *
+            <input id="f-slug" type="text" required pattern="[a-z0-9-]{2,40}" placeholder="sparkle">
+          </label>
+          <label>
+            Business Name *
+            <input id="f-biz" type="text" required placeholder="Sparkle Car Wash">
+          </label>
+          <label>
+            Owner Name *
+            <input id="f-owner" type="text" required placeholder="Ramesh Kumar">
+          </label>
+          <label>
+            Owner 6-Digit PIN *
+            <input id="f-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Strong 6 digits">
+          </label>
+          <label>
+            WhatsApp Number (10 digits)
+            <input id="f-wa" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210">
+          </label>
+          <label>
+            UPI ID (VPA)
+            <input id="f-vpa" type="text" placeholder="name@upi">
+          </label>
+          <label>
+            Invoice Prefix (2-4 letters) *
+            <input id="f-prefix" type="text" required maxlength="4" value="CW" placeholder="SC">
+          </label>
+          <label>
+            First Billing Month *
+            <input id="f-month" type="month" required>
+          </label>
+          <label>
+            Car Price (₹)
+            <input id="f-car" type="number" min="1" step="1" value="400" required>
+          </label>
+          <label>
+            Bike Price (₹)
+            <input id="f-bike" type="number" min="1" step="1" value="150" required>
+          </label>
+          <label>
+            Car + Bike Price (₹)
+            <input id="f-combo" type="number" min="1" step="1" value="500" required>
+          </label>
+          <label>
+            Worker Language
+            <select id="f-lang">
+              <option value="te">Telugu (default)</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <div class="span-2">
+            <button id="btn-create" type="submit" class="btn">Create Owner</button>
+          </div>
+        </form>
+        <div id="created-box" class="created hidden"></div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <h2>All Owners</h2>
+          <button id="btn-reload" type="button" class="btn btn-ghost">Refresh</button>
+        </div>
+        <div id="owners-list" class="owners-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/shared/storage.js" defer></script>
+  <script src="/shared/config.js" defer></script>
+  <script src="/shared/api.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>

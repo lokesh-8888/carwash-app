@@ -83,12 +83,14 @@
     var data = await res.json();
     var owners = Array.isArray(data && data.owners) ? data.owners : [];
     var match = owners.find(function (o) { return o && o.slug === slug; });
-    if (!match || !match.apiUrl || match.apiUrl.indexOf('PASTE_') === 0) {
+    var fallbackUrl = (data && typeof data.defaultApiUrl === 'string' && data.defaultApiUrl.indexOf('PASTE_') !== 0) ? data.defaultApiUrl : '';
+    var resolved = (match && match.apiUrl) ? match.apiUrl : fallbackUrl;
+    if (!resolved || resolved.indexOf('PASTE_') === 0) {
       var err = new Error('This owner is not set up yet.');
       err.isPlaceholder = true;
       throw err;
     }
-    return match.apiUrl;
+    return resolved;
   }
 
     async function callWithBackoff(action, payload) {
