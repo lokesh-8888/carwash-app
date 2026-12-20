@@ -247,7 +247,8 @@
 
     var summary = document.createElement('p');
     summary.className = 'cal-summary';
-    summary.textContent = t('r.calendar_summary', { washed: washedDays, total: elapsedActiveDays });
+    var summaryKey = cal.month === curMonth ? 'r.calendar_summary' : 'r.calendar_summary_past';
+    summary.textContent = t(summaryKey, { washed: washedDays, total: elapsedActiveDays });
     container.appendChild(summary);
 
     var logStart = String(report.logging_started_on || '').trim();

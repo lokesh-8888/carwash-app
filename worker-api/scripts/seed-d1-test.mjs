@@ -18,8 +18,8 @@ const sha = (scope, val) => crypto.createHash('sha256').update(`${salt}:${scope}
 const ownerPinHash = sha('owner', '654321');
 const workerPinHash = sha('worker', '2468');
 const sql = `
-INSERT OR REPLACE INTO settings (owner_slug, business_name, owner_name, owner_pin_hash, owner_vpa, invoice_prefix, billing_day, first_billing_month, worker_language, env)
-VALUES ('test1', 'ZZTEST Car Wash', 'ZZTEST Owner', '${ownerPinHash}', 'zztest@upi', 'CW', 1, '2026-11', 'te', 'test');
+INSERT OR REPLACE INTO settings (owner_slug, business_name, owner_name, whatsapp_number, owner_pin_hash, owner_vpa, invoice_prefix, billing_day, first_billing_month, worker_language, env)
+VALUES ('test1', 'ZZTEST Car Wash', 'ZZTEST Owner', '9876543210', '${ownerPinHash}', 'zztest@upi', 'CW', 1, '2026-11', 'te', 'test');
 
 INSERT OR REPLACE INTO plans (owner_slug, plan_code, label, price, active) VALUES
 ('test1', 'CAR', 'Car Only', 400, 'Y'),
