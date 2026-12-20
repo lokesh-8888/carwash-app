@@ -127,7 +127,7 @@
       '<form id="form-settings">' +
       '<label class="field-label">Business Name *<input name="business_name" required value="' + app.esc(s.business_name || '') + '"></label>' +
       '<label class="field-label">Owner Name *<input name="owner_name" required value="' + app.esc(s.owner_name || '') + '"></label>' +
-      '<label class="field-label">Owner WhatsApp Number (for S-1 alerts)<input name="whatsapp_number" value="' + app.esc(s.whatsapp_number || '') + '"></label>' +
+      '<label class="field-label">Owner WhatsApp Number (for security alerts)<input name="whatsapp_number" value="' + app.esc(s.whatsapp_number || '') + '"></label>' +
       '<label class="field-label">Default Country Code<input name="default_country_code" value="' + app.esc(s.default_country_code || '91') + '"></label>' +
       '<label class="field-label">Invoice Prefix (locked once invoices exist)<input name="invoice_prefix" value="' + app.esc(s.invoice_prefix || 'CW') + '"></label>' +
       '<label class="field-label">Billing Day (1-28)<input name="billing_day" type="number" min="1" max="28" value="' + app.esc(s.billing_day || 1) + '"></label>' +
@@ -143,7 +143,7 @@
       '</form></div>' +
 
             '<div class="card">' +
-            '<h2 class="m-0 mb-8 fs-16">UPI Payment ID (S-1 Protected)</h2>' +
+            '<h2 class="m-0 mb-8 fs-16">UPI Payment ID (PIN Protected)</h2>' +
             '<p class="m-0 mb-10">Current UPI ID: <strong>' + app.esc(s.owner_vpa || '(not set)') + '</strong></p>' +
             '<button type="button" class="btn btn-ghost" id="btn-open-vpa">Change UPI ID</button>' +
             '</div>' +

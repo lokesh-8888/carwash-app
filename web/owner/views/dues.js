@@ -58,7 +58,7 @@
       var overdueText = Number(r.days_overdue) > 0 ? (' &middot; ' + app.esc(r.days_overdue) + 'd overdue') : '';
       mobRows +=
         '<button type="button" class="mobile-row" data-cid="' + app.esc(r.customer_id) + '">' +
-        '<div><strong>' + app.esc(r.name) + '</strong><div class="meta-xs">' + app.esc(r.customer_id) + overdueText + '</div></div>' +
+        '<div><strong>' + app.esc(r.name) + '</strong><div class="meta-xs">' + app.esc(r.customer_id) + (r.plan_label ? ' &middot; ' + app.esc(r.plan_label) : '') + overdueText + '</div></div>' +
         '<div class="text-right"><div class="num font-bold">' + app.esc(dueText) + '</div>' + statusPill(r.customer_status) + '</div>' +
         '</button>';
     }

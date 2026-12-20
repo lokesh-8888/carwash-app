@@ -87,7 +87,7 @@
 
     root.innerHTML =
       '<div class="alert alert-info">Invoices are generated automatically on your billing day. You can also run a past month below.</div>' +
-      (firstBilling ? '<div class="alert alert-warn">Billing starts from <strong>' + app.esc(firstBilling) + '</strong>. Earlier months are disabled.</div>' : '') +
+      (firstBilling ? '<div class="alert alert-warn"><span>Billing starts from <strong>' + app.esc(firstBilling) + '</strong>. Earlier months are disabled.</span></div>' : '') +
       '<div class="card flex-end">' +
       '<div class="field-flex-1-md"><label for="inv-month">Month</label><input id="inv-month" type="month"' + (firstBilling ? ' min="' + app.esc(firstBilling) + '"' : '') + ' value="' + app.esc(month) + '"></div>' +
       '<button type="button" class="btn btn-ghost" id="btn-preview-inv"' + (beforeFirst ? ' disabled' : '') + '>Preview</button>' +
@@ -195,7 +195,7 @@
             var canQr = Number(inv.balance) > 0;
             return '<tr>' +
                 '<td><a href="#customer-' + app.esc(inv.customer_id) + '" class="link-accent">' + app.esc(inv.invoice_ref) + '</a>' +
-                '<br><span class="meta-xs">' + app.esc(inv.customer_id) + (inv.sent_at ? ' &middot; Sent' : '') + '</span></td>' +
+                '<br><span class="meta-xs">' + app.esc(inv.customer_name || inv.customer_id) + ' (' + app.esc(inv.customer_id) + ')' + (inv.sent_at ? ' &middot; Sent' : '') + '</span></td>' +
                 '<td><span class="pill ' + stCls + '">' + app.esc(inv.status) + '</span></td>' +
                 '<td class="num">' + app.esc(fmt.formatInr(inv.amount_due)) + '</td>' +
                 '<td class="num">' + app.esc(fmt.formatInr(inv.balance)) + '</td>' +
@@ -214,7 +214,7 @@
             return '<div class="card">' +
                 '<div class="flex-between">' +
                 '<div><a href="#customer-' + app.esc(inv.customer_id) + '" class="link-accent">' + app.esc(inv.invoice_ref) + '</a>' +
-                '<div class="meta-xs">' + app.esc(inv.customer_id) + (inv.sent_at ? ' &middot; Sent' : '') + '</div></div>' +
+                '<div class="meta-xs">' + app.esc(inv.customer_name || inv.customer_id) + ' (' + app.esc(inv.customer_id) + ')' + (inv.sent_at ? ' &middot; Sent' : '') + '</div></div>' +
                 '<span class="pill ' + stCls + '">' + app.esc(inv.status) + '</span>' +
                 '</div>' +
                 '<div class="flex-between mt-8">' +

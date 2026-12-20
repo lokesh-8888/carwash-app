@@ -47,7 +47,7 @@
       '<h3 class="m-0 mb-8">Send WhatsApp Reminder</h3>' +
       '<p class="m-0 mb-10 meta-sm">To: <strong>' + app.esc(item.name) + '</strong> (' + app.esc(d.phone) + ')</p>' +
       '<textarea readonly rows="6" class="bg-subtle">' + app.esc(d.message) + '</textarea>' +
-      '<p class="m-0 mt-8 meta-xs">The S-2 payment verification note is automatically included by the server.</p>' +
+      '<p class="m-0 mt-8 meta-xs">The payment verification note is automatically included by the server.</p>' +
       '<div class="modal-actions-14">' +
       '<button type="button" class="btn btn-ghost" id="btn-cancel-rem">Cancel</button>' +
       (nextItem ? '<button type="button" class="btn btn-ghost" id="btn-rem-next">Next</button>' : '') +

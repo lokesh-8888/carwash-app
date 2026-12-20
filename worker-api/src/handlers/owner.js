@@ -81,11 +81,21 @@ export async function ownerBootstrap(db, slug) {
 }
 
 export async function ownerListDues(db, slug, payload) {
-  const [customers, invoices, plans] = await Promise.all([
+  const todayYmd = todayIstYmd();
+  const [customers, rawInvoices, payments, plans] = await Promise.all([
     readAll(db, 'customers', slug),
     readAll(db, 'invoices', slug),
+    readAll(db, 'payments', slug),
     readAll(db, 'plans', slug)
   ]);
+  const invoices = rawInvoices.map((inv) => {
+    if (Core.toPaise(inv.balance) > 0 && inv.created_at) {
+      const createdYmd = Core.istDay(Date.parse(inv.created_at));
+      const days = Math.max(0, Math.floor((Date.parse(todayYmd + 'T00:00:00Z') - Date.parse(createdYmd + 'T00:00:00Z')) / 86400000));
+      return { ...inv, days_overdue: days };
+    }
+    return inv;
+  });
   const rows = Core.buildDuesRows({ customers, invoices, plans });
   const filter = (payload && payload.filter) || 'all';
   const search = String((payload && payload.search) || '').trim().toLowerCase();
@@ -114,17 +124,37 @@ export async function ownerGetCustomer(db, slug, payload) {
     getSettings(db, slug)
   ]);
 
-  return Core.summariseCustomer({
-    customer: stripHashFields(cust),
+  const todayYmd = todayIstYmd();
+  const rawInvs = invoicesRes.results || [];
+  const rawPays = paymentsRes.results || [];
+  const rec = Core.recomputeCustomer(rawInvs, rawPays, todayYmd);
+  const recByRef = {};
+  for (const r of rec) recByRef[r.invoice_ref] = r;
+  const freshInvs = rawInvs.map((inv) => {
+    const r = recByRef[inv.invoice_ref];
+    return r ? { ...inv, status: r.status, amount_received: r.amount_received, balance: r.balance, days_overdue: r.days_overdue } : inv;
+  });
+
+  const cleanCust = stripHashFields(cust);
+  const planObj = plans.find((p) => p.plan_code === cleanCust.plan_code);
+  const planLabel = planObj ? planObj.label : cleanCust.plan_code;
+  const summary = Core.summariseCustomer({
+    customer: cleanCust,
     vehicles: vehiclesRes.results || [],
     washes: washesRes.results || [],
-    invoices: invoicesRes.results || [],
-    payments: paymentsRes.results || [],
+    invoices: freshInvs,
+    payments: rawPays,
     plans,
     retentionDays: Number((settings && settings.photo_retention_days) || 90),
-    today: todayIstYmd(),
+    today: todayYmd,
     asOf: nowIstIso()
   });
+  return {
+    ...summary,
+    customer: cleanCust,
+    plan_label: planLabel,
+    as_of: nowIstIso()
+  };
 }
 
 export async function ownerGetReportLink(db, env, slug, payload) {
@@ -180,7 +210,17 @@ export async function ownerListInvoices(db, slug, payload) {
   const customers = await readAll(db, 'customers', slug);
   const nameById = {};
   for (const c of customers) nameById[c.customer_id] = c.name;
-  const invoices = (res.results || []).map((i) => ({ ...i, customer_name: nameById[i.customer_id] || i.customer_id }));
+  const todayYmd = todayIstYmd();
+  const invoices = (res.results || []).map((i) => {
+    let line_items = null;
+    try { line_items = i.line_items_json ? JSON.parse(i.line_items_json) : null; } catch {}
+    let days_overdue = i.days_overdue;
+    if (Core.toPaise(i.balance) > 0 && i.created_at) {
+      const createdYmd = Core.istDay(Date.parse(i.created_at));
+      days_overdue = Math.max(0, Math.floor((Date.parse(todayYmd + 'T00:00:00Z') - Date.parse(createdYmd + 'T00:00:00Z')) / 86400000));
+    }
+    return { ...i, line_items, days_overdue, customer_name: nameById[i.customer_id] || i.customer_id };
+  });
   return { invoices, as_of: nowIstIso() };
 }
 
@@ -547,9 +587,17 @@ export async function ownerGetReminderQueue(db, slug) {
     getSettings(db, slug)
   ]);
   const thresholds = String((settings && settings.reminder_days) || '5,10,20').split(',').map((x) => Number(x.trim())).filter((n) => n > 0);
+  const todayYmd = todayIstYmd();
   const queue = [];
   for (const c of customers) {
-    const custInvs = invoices.filter((i) => i.customer_id === c.customer_id && Core.toPaise(i.balance) > 0);
+    const custInvs = invoices.filter((i) => i.customer_id === c.customer_id && Core.toPaise(i.balance) > 0).map((i) => {
+      if (i.created_at) {
+        const createdYmd = Core.istDay(Date.parse(i.created_at));
+        const days = Math.max(0, Math.floor((Date.parse(todayYmd + 'T00:00:00Z') - Date.parse(createdYmd + 'T00:00:00Z')) / 86400000));
+        return { ...i, days_overdue: days };
+      }
+      return i;
+    });
     if (custInvs.length === 0) continue;
     const custFols = followups.filter((f) => f.customer_id === c.customer_id && f.kind === 'reminder');
     const dueForRem = Core.reminderDue({ hasPhone: Boolean(c.phone), openInvoices: custInvs, reminders: custFols, thresholds });
@@ -652,9 +700,12 @@ export async function ownerWorkerWashCounts(db, slug, payload) {
   const today = todayIstYmd();
   const from = String((payload && payload.from) || `${today.slice(0, 7)}-01`).trim();
   const to = String((payload && payload.to) || today).trim();
-  const res = await db.prepare('SELECT * FROM washes WHERE owner_slug = ? AND washed_at >= ? AND washed_at <= ?')
-    .bind(slug, `${from}T00:00:00+05:30`, `${to}T23:59:59+05:30`).all();
-  return { from, to, rows: Core.rangeWashCounts(res.results || [], from, to) };
+  const [washesRes, workers] = await Promise.all([
+    db.prepare('SELECT * FROM washes WHERE owner_slug = ? AND washed_at >= ? AND washed_at <= ?')
+      .bind(slug, `${from}T00:00:00+05:30`, `${to}T23:59:59+05:30`).all(),
+    readAll(db, 'workers', slug)
+  ]);
+  return { from, to, rows: Core.rangeWashCounts(washesRes.results || [], workers, from, to) };
 }
 
 export async function ownerUpdateSettings(db, slug, actor, payload) {

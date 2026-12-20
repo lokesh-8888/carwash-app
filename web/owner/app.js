@@ -182,7 +182,10 @@
     }
 
     function setLastUpdated(asOf) {
-        el('top-updated').textContent = asOf ? ('Last updated: ' + asOf) : '';
+        if (!asOf) { el('top-updated').textContent = ''; return; }
+        var fmt = global.CarWashFormat;
+        var label = (fmt && typeof fmt.formatIstTime === 'function') ? fmt.formatIstTime(asOf) : String(asOf);
+        el('top-updated').textContent = label ? ('Updated ' + label) : '';
     }
 
     function skeletonHtml(rows) {

@@ -244,6 +244,19 @@ test('Cloudflare Worker + D1 + R2 full end-to-end flow', async () => {
   assert.equal(duesPaid.data.rows.length, 1);
   assert.equal(duesPaid.data.rows[0].plan_label, 'Car Wash');
 
+  const bundleRes = await callApi(env, { action: 'owner.getCustomerBundle', token: ownerTok, customerId: cid });
+  assert.equal(bundleRes.ok, true);
+  assert.equal(bundleRes.data.customer.customer.customer_id, cid);
+  assert.equal(bundleRes.data.customer.plan_label, 'Car Wash');
+
+  const invsWithLines = await callApi(env, { action: 'owner.listInvoices', token: ownerTok, month: '2026-11' });
+  assert.equal(invsWithLines.ok, true);
+  assert.ok(invsWithLines.data.invoices[0].line_items && invsWithLines.data.invoices[0].line_items.lines.length > 0);
+
+  const wCounts = await callApi(env, { action: 'owner.workerWashCounts', token: ownerTok });
+  assert.equal(wCounts.ok, true);
+  assert.equal(wCounts.data.rows.length, 1);
+
   const exp = await callApi(env, { action: 'owner.exportCsv', token: ownerTok, month: '2026-11', type: 'invoices' });
   assert.equal(exp.ok, true);
   assert.ok(exp.data.csv.includes(inv.invoice_ref));
