@@ -407,6 +407,12 @@
             customerToken: state.token,
             washId: washId
         }, { apiUrl: state.apiUrl }).then(function (res) {
+            if (res && res.error && res.error.code === 'UNAUTHENTICATED') {
+                closeModal('day-modal-backdrop');
+                showInvalidLink();
+                return;
+            }
+            if (!slotEl || !slotEl.isConnected) return;
             slotEl.textContent = '';
             if (res && res.ok && res.data && res.data.dataUrl) {
                 var img = document.createElement('img');
@@ -414,11 +420,6 @@
                 img.alt = t('r.photo_alt', { plate: plate || '' });
                 img.src = res.data.dataUrl;
                 slotEl.appendChild(img);
-                return;
-            }
-            if (res && res.error && res.error.code === 'UNAUTHENTICATED') {
-                closeModal('day-modal-backdrop');
-                showInvalidLink();
                 return;
             }
             if (res && res.error && res.error.code === 'NOT_FOUND') {
@@ -596,8 +597,11 @@
         showOnlyScreen('report-shell');
     }
 
+    var reportReqSeq = 0;
+
     async function loadReport(monthOpt, isBackground) {
-        if (state.loading) return;
+        if (state.loading && isBackground) return;
+        var mySeq = ++reportReqSeq;
         state.loading = true;
         var reqMonth = monthOpt !== undefined ? monthOpt : state.month;
 
@@ -616,10 +620,17 @@
         var payload = { customerToken: state.token };
         if (reqMonth) payload.month = reqMonth;
 
-        var res = await callWithBackoff('customer.report', payload);
-        state.loading = false;
-        refreshBtn.disabled = false;
-        refreshBtn.textContent = t('r.refresh');
+        var res;
+        try {
+            res = await callWithBackoff('customer.report', payload);
+        } finally {
+            if (mySeq === reportReqSeq) {
+                state.loading = false;
+                refreshBtn.disabled = false;
+                refreshBtn.textContent = t('r.refresh');
+            }
+        }
+        if (mySeq !== reportReqSeq) return;
 
         if (!res || !res.ok) {
             if (res && res.error && res.error.code === 'UNAUTHENTICATED') {

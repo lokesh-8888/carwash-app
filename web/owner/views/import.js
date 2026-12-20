@@ -142,7 +142,18 @@
         return;
       }
 
-      var text = await file.text();
+      var text;
+      btn.disabled = true;
+      try {
+        text = await file.text();
+      } catch (readErr) {
+        btn.disabled = false;
+        if (app.el('imp-msg')) {
+          app.el('imp-msg').innerHTML = '<div class="alert alert-danger">Could not read the selected file.</div>';
+        }
+        return;
+      }
+      btn.disabled = false;
       var matrix;
       try {
         matrix = parseCsvRfc4180(text);
@@ -267,7 +278,10 @@
           if (!cRes.ok) {
             commitBtn.disabled = false;
             commitBtn.textContent = 'Commit Import';
-            app.el('imp-msg').innerHTML = '<div class="alert alert-danger">' + app.esc(app.plainError(cRes.error)) + '</div>';
+            var curMsg = app.el('imp-msg');
+            if (curMsg) {
+              curMsg.innerHTML = '<div class="alert alert-danger">' + app.esc(app.plainError(cRes.error)) + '</div>';
+            }
             return;
           }
           if (cRes.data.duplicate) {
@@ -297,11 +311,13 @@
     }
 
     app.openModal('<p>Building welcome message...</p>');
+    var mt = app.modalToken();
     var res = await app.api('owner.buildWelcome', {
       customerId: item.customer_id,
       origin: window.location.origin,
       slug: global.CarWashConfig ? global.CarWashConfig.getOwnerSlug() : ''
     });
+    if (!app.isCurrentModal(mt)) return;
     if (!res.ok) {
       app.openModal('<p class="text-bad">' + app.esc(app.plainError(res.error)) + '</p><button type="button" class="btn btn-ghost" id="btn-w-close">Close</button>');
       app.el('btn-w-close').onclick = function () {
@@ -360,7 +376,9 @@
     var fmt = global.CarWashFormat;
     root.innerHTML = tabBarHtml('welcome') + app.skeletonHtml(4);
 
+    var rt = app.routeToken();
     var res = await app.api('owner.getWelcomeQueue', {});
+    if (!app.isCurrentRoute(rt)) return;
     if (!res.ok) {
       root.innerHTML = tabBarHtml('welcome') + '<div class="card">Could not load welcome queue.</div>';
       app.showError(app.plainError(res.error), function () { renderWelcomeTab(root); });

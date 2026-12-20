@@ -198,12 +198,33 @@
         return '<div class="card" aria-busy="true" aria-label="Loading">' + lines + '</div>';
     }
 
+    var routeSeq = 0;
+    var modalSeq = 0;
+
+    function routeToken() {
+        return routeSeq;
+    }
+
+    function isCurrentRoute(tok) {
+        return tok === routeSeq;
+    }
+
+    function modalToken() {
+        return modalSeq;
+    }
+
+    function isCurrentModal(tok) {
+        return tok === modalSeq;
+    }
+
     function openModal(html) {
+        modalSeq += 1;
         el('modal-body').innerHTML = html;
         el('modal-backdrop').classList.remove('hidden');
     }
 
     function closeModal() {
+        modalSeq += 1;
         el('modal-backdrop').classList.add('hidden');
         el('modal-body').innerHTML = '';
         if (state.wakeLock && typeof state.wakeLock.release === 'function') {
@@ -245,10 +266,10 @@
 
             var devId = getDeviceId();
             var res = await global.CarWashApi.call('login.owner', { pin: pin, deviceId: devId });
-            btn.disabled = false;
-            btn.textContent = 'Sign In';
 
             if (!res.ok) {
+                btn.disabled = false;
+                btn.textContent = 'Sign In';
                 showError(plainError(res.error));
                 return;
             }
@@ -309,6 +330,8 @@
     }
 
     function renderRoute() {
+        routeSeq += 1;
+        closeModal();
         clearError();
         if (!state.session) {
             renderLogin();
@@ -391,6 +414,7 @@
             if (state.lastRefreshFn) state.lastRefreshFn();
         });
 function doLogout() {
+    closeModal();
     clearSession();
     state.settings = null;
     clearError();
@@ -401,6 +425,11 @@ el('btn-logout-top').addEventListener('click', doLogout);
 
 el('modal-backdrop').addEventListener('click', function (e) {
     if (e.target === el('modal-backdrop')) closeModal();
+});
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !el('modal-backdrop').classList.contains('hidden')) {
+        closeModal();
+    }
 });
 
 global.addEventListener('hashchange', renderRoute);
@@ -420,6 +449,10 @@ global.OwnerApp = {
     skeletonHtml: skeletonHtml,
     openModal: openModal,
     closeModal: closeModal,
+    routeToken: routeToken,
+    isCurrentRoute: isCurrentRoute,
+    modalToken: modalToken,
+    isCurrentModal: isCurrentModal,
     requestWakeLock: requestWakeLock,
     ensureSettings: ensureSettings,
     applySettings: applySettings,

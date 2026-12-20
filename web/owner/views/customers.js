@@ -84,10 +84,12 @@
         var root = app.el('app-root');
         app.setRefreshFn(render);
         root.innerHTML = app.skeletonHtml(5);
+        var rt = app.routeToken();
         var results = await Promise.all([
             app.api('owner.listCustomerDirectory', {}),
             app.api('owner.listPlans', {})
         ]);
+        if (!app.isCurrentRoute(rt)) return;
         var res = results[0];
         var plansRes = results[1];
         if (!res.ok) {
@@ -134,12 +136,14 @@
                         '</button>';
                 }).join('') || '<div class="card">No customers match.</div>';
 
-                app.el('cust-list-wrap').innerHTML =
+                var listWrap = app.el('cust-list-wrap');
+                if (!listWrap) return;
+                listWrap.innerHTML =
                     '<div class="card desktop-only table-wrap">' +
                     '<table class="data-table"><thead><tr><th>Customer</th><th>Phone</th><th>Vehicles</th><th>Status</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' +
                     '<div class="mobile-list">' + mobHtml + '</div>';
 
-                app.el('cust-list-wrap').querySelectorAll('[data-cid]').forEach(function (node) {
+                listWrap.querySelectorAll('[data-cid]').forEach(function (node) {
                     node.onclick = function () {
                         app.navigate('#customer-' + node.getAttribute('data-cid'));
                     };

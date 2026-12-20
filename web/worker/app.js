@@ -261,10 +261,13 @@
             renderVehicles();
         }
 
+        var reqDay = state.dayMode;
         var res = await window.CarWashApi.call('worker.listToday', {
             token: state.session.token,
-            day: state.dayMode
+            day: reqDay
         });
+
+        if (state.dayMode !== reqDay) return;
 
         if (!res.ok) {
             if (res.error && (res.error.code === 'UNAUTHENTICATED' || res.error.code === 'NOT_ALLOWED')) {
@@ -279,7 +282,7 @@
 
         clearError();
         state.vehicles = res.data.vehicles || [];
-        if (state.dayMode === 'today') {
+        if (reqDay === 'today') {
             state.myCount = res.data.my_count || 0;
         }
         saveListCache(res.data.day || currentIstDayKey(), state.vehicles, state.myCount);
@@ -312,7 +315,16 @@
 
                 var item = pending[0];
                 var tSend0 = performance.now();
-                var base64 = await window.WorkerCamera.blobToBase64(item.blob);
+                var base64;
+                try {
+                    base64 = await window.WorkerCamera.blobToBase64(item.blob);
+                } catch (blobErr) {
+                    item.state = 'failed';
+                    item.lastError = 'CORRUPT_PHOTO';
+                    await window.WorkerQueue.update(item, state.slug);
+                    await refreshQueueState();
+                    continue;
+                }
                 var res = await window.CarWashApi.call('worker.logWash', {
                     token: state.session.token,
                     washId: item.washId,
@@ -438,15 +450,8 @@
             navigate('#/login');
         });
 
-        el('btn-error-retry').addEventListener('click', function () {
-            var fn = state.lastRetryFn;
-            clearError();
-            if (fn) fn();
-        });
-
         el('login-form').addEventListener('submit', async function (e) {
             e.preventDefault();
-            clearError();
             clearError();
             var name = el('login-name').value.trim();
             var pin = el('login-pin').value.trim();
@@ -515,6 +520,7 @@
         el('camera-input').addEventListener('change', async function () {
             var file = el('camera-input').files && el('camera-input').files[0];
             var target = state.pendingTarget;
+            var washDay = state.dayMode;
             state.pendingTarget = null;
             if (!file || !target) return;
 
@@ -524,7 +530,7 @@
                     washId: generateWashId(),
                     vehicleId: target.vehicleId,
                     plate_last4: target.plate_last4,
-                    day: state.dayMode,
+                    day: washDay,
                     capturedAt: new Date().toISOString(),
                     blob: compressed.blob,
                     compressMs: compressed.compressMs,

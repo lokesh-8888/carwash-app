@@ -11,7 +11,9 @@
     async function viewPhotoModal(fileId) {
         var app = global.OwnerApp;
         app.openModal('<p>Loading photo...</p>');
+        var mt = app.modalToken();
         var res = await app.api('getPhoto', { fileId: fileId, thumbnail: false });
+        if (!app.isCurrentModal(mt)) return;
         if (!res.ok) {
             app.openModal(
                 '<p class="text-bad">' + app.esc(app.plainError(res.error)) + '</p>' +
@@ -29,7 +31,9 @@
 
     async function openEditCustomerModal(customer, reload) {
         var app = global.OwnerApp;
+        var rt = app.routeToken();
         var plansRes = await app.api('owner.listPlans', {});
+        if (!app.isCurrentRoute(rt)) return;
         var plans = (plansRes.ok && plansRes.data && plansRes.data.plans) ? plansRes.data.plans : [];
         var planOptions = plans.filter(function (p) { return p.active === 'Y' || p.plan_code === customer.plan_code; }).map(function (p) {
             var sel = p.plan_code === customer.plan_code ? ' selected' : '';
@@ -147,6 +151,7 @@
 
     async function render(customerId) {
     var app = global.OwnerApp;
+    var rt = app.routeToken();
     var fmt = global.CarWashFormat;
     var root = app.el('app-root');
     var reload = function () { render(customerId); };
@@ -154,6 +159,7 @@
     root.innerHTML = app.skeletonHtml(5);
 
     var res = await app.api('owner.getCustomerBundle', { customerId: customerId });
+    if (!app.isCurrentRoute(rt)) return;
 
     if (!res.ok) {
         root.innerHTML = '<div class="card">Could not load customer.</div>';

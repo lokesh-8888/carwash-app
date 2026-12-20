@@ -102,10 +102,13 @@
         );
 
         app.el('mp-shot').addEventListener('change', async function () {
-            var file = app.el('mp-shot').files && app.el('mp-shot').files[0];
+            var shotInput = app.el('mp-shot');
+            var statusEl = app.el('mp-shot-status');
+            var submitBtn = app.el('btn-mp-submit');
+            var file = shotInput && shotInput.files && shotInput.files[0];
             if (!file) return;
-            app.el('mp-shot-status').textContent = 'Compressing & uploading screenshot...';
-            app.el('btn-mp-submit').disabled = true;
+            if (statusEl) statusEl.textContent = 'Compressing & uploading screenshot...';
+            if (submitBtn) submitBtn.disabled = true;
             try {
                 var compressed = await global.WorkerCamera.compressPhoto(file);
                 var b64 = await global.WorkerCamera.blobToBase64(compressed.blob);
@@ -115,16 +118,19 @@
                     fileName: 'pay_' + requestId + '.jpg',
                     folderMonth: fmt.istDayToday().slice(0, 7)
                 });
+                var curStatus = app.el('mp-shot-status');
                 if (!upRes.ok) {
-                    app.el('mp-shot-status').textContent = app.plainError(upRes.error);
+                    if (curStatus) curStatus.textContent = app.plainError(upRes.error);
                 } else {
                     screenshotFileId = upRes.data.fileId;
-                    app.el('mp-shot-status').textContent = 'Screenshot uploaded.';
+                    if (curStatus) curStatus.textContent = 'Screenshot uploaded.';
                 }
             } catch (err) {
-                app.el('mp-shot-status').textContent = err && err.message ? err.message : 'Upload failed.';
+                var errStatus = app.el('mp-shot-status');
+                if (errStatus) errStatus.textContent = err && err.message ? err.message : 'Upload failed.';
             } finally {
-                app.el('btn-mp-submit').disabled = false;
+                var curSubmit = app.el('btn-mp-submit');
+                if (curSubmit) curSubmit.disabled = false;
             }
         });
 

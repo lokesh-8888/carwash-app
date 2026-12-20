@@ -15,7 +15,9 @@
         app.setRefreshFn(render);
         root.innerHTML = app.skeletonHtml(5);
 
+        var rt = app.routeToken();
         var bootRes = await app.api('owner.bootstrap', {});
+        if (!app.isCurrentRoute(rt)) return;
         if (!bootRes.ok) {
             root.innerHTML = '<div class="card">Could not load home summary.</div>';
             app.showError(app.plainError(bootRes.error), render);

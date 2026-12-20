@@ -65,6 +65,10 @@
         db.close();
         reject(tx.error || new Error('INDEXEDDB_TX_ERROR'));
       };
+      tx.onabort = function () {
+        db.close();
+        reject(tx.error || new Error('INDEXEDDB_ABORTED'));
+      };
     });
   }
 

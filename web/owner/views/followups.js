@@ -14,7 +14,9 @@
         app.setRefreshFn(render);
         root.innerHTML = app.skeletonHtml(4);
 
+        var rt = app.routeToken();
         var res = await app.api('owner.listFollowups', {});
+        if (!app.isCurrentRoute(rt)) return;
         if (!res.ok) {
             root.innerHTML = '<div class="card">Could not load follow-ups.</div>';
             app.showError(app.plainError(res.error), render);

@@ -111,7 +111,9 @@
         app.setRefreshFn(render);
         root.innerHTML = app.skeletonHtml(4);
 
+        var rt = app.routeToken();
         var res = await app.api('owner.getSettings', {});
+        if (!app.isCurrentRoute(rt)) return;
         if (!res.ok) {
             root.innerHTML = '<div class="card">Could not load settings.</div>';
             app.showError(app.plainError(res.error), render);

@@ -116,10 +116,12 @@
         var payload = {};
         if (fromParam && toParam) { payload.from = fromParam; payload.to = toParam; }
 
+        var rt = app.routeToken();
         var results = await Promise.all([
             app.api('owner.listWorkers', {}),
             app.api('owner.workerWashCounts', payload)
         ]);
+        if (!app.isCurrentRoute(rt)) return;
         var wRes = results[0];
         var cRes = results[1];
         if (!wRes.ok) {

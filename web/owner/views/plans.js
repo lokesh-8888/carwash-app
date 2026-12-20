@@ -58,7 +58,7 @@
             var res = await app.api(isEdit ? 'owner.updatePlan' : 'owner.createPlan', payload);
             if (!res.ok) {
                 btn.disabled = false;
-                btn.textContent = isEdit ? 'Save' : 'Create Plan';
+                btn.textContent = isEdit ? 'Save Plan' : 'Create Plan';
                 errEl.textContent = app.plainError(res.error);
                 return;
             }
@@ -74,7 +74,9 @@
                 app.setRefreshFn(render);
                 root.innerHTML = app.skeletonHtml(4);
 
+                var rt = app.routeToken();
                 var res = await app.api('owner.listPlans', {});
+                if (!app.isCurrentRoute(rt)) return;
                 if (!res.ok) {
                     root.innerHTML = '<div class="card">Could not load plans.</div>';
                     app.showError(app.plainError(res.error), render);

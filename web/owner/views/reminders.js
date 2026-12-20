@@ -23,6 +23,7 @@
         var app = global.OwnerApp;
         var fmt = global.CarWashFormat;
         app.openModal('<p>Building reminder...</p>');
+        var mt = app.modalToken();
 
     var res = await app.api('owner.buildReminder', {
       customerId: item.customer_id,
@@ -30,6 +31,7 @@
       origin: window.location.origin,
       slug: global.CarWashConfig ? global.CarWashConfig.getOwnerSlug() : ''
     });
+    if (!app.isCurrentModal(mt)) return;
     if (!res.ok) {
       app.openModal(
         '<p class="text-bad">' + app.esc(app.plainError(res.error)) + '</p>' +
@@ -88,7 +90,9 @@
         app.setRefreshFn(render);
         root.innerHTML = app.skeletonHtml(4);
 
+        var rt = app.routeToken();
         var res = await app.api('owner.getReminderQueue', {});
+        if (!app.isCurrentRoute(rt)) return;
         if (!res.ok) {
             root.innerHTML = '<div class="card">Could not load reminders.</div>';
             app.showError(app.plainError(res.error), render);

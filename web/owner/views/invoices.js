@@ -138,7 +138,9 @@
                     (flags ? '<div class="meta-xs text-warn mt-4">Flags: ' + app.esc(flags) + '</div>' : '') +
                     '</div>';
             }).join('');
-            app.el('inv-preview').innerHTML =
+            var previewEl = app.el('inv-preview');
+            if (!previewEl) return;
+            previewEl.innerHTML =
                 '<div class="card">' +
                 '<div class="flex-between mb-8"><h2 class="m-0 fs-16">Preview (' + app.esc(pv.month) + ') — Read-Only</h2>' +
                 '<span class="meta-sm">' + app.esc(pv.totals.customer_count) + ' customers &middot; Expected total: <strong>' + app.esc(fmt.formatInr(pv.totals.expected_total)) + '</strong></span></div>' +
@@ -163,6 +165,7 @@
                 app.showError(app.plainError(runRes.error));
                 return;
             }
+            if (!app.el('inv-list')) return;
             var s = runRes.data.summary;
             var flagsHtml = (s.flagged && s.flagged.length)
                 ? '<br>Flags: ' + app.esc(s.flagged.map(function (f) { return f.customer_id + ' (' + f.flag + ')'; }).join(', '))
@@ -177,15 +180,18 @@
         });
 
         var res = await app.api('owner.listInvoices', { month: month });
+        var invListEl = app.el('inv-list');
+        var invMonthEl = app.el('inv-month');
+        if (!invListEl || (invMonthEl && invMonthEl.value !== month)) return;
         if (!res.ok) {
-            app.el('inv-list').innerHTML = '<div class="card">Could not load invoices.</div>';
+            invListEl.innerHTML = '<div class="card">Could not load invoices.</div>';
             app.showError(app.plainError(res.error), reload);
             return;
         }
 
         var invoices = res.data.invoices || [];
         if (invoices.length === 0) {
-            app.el('inv-list').innerHTML = '<div class="card">No invoices for ' + app.esc(month) + '.</div>';
+            invListEl.innerHTML = '<div class="card">No invoices for ' + app.esc(month) + '.</div>';
             return;
         }
 
@@ -229,13 +235,13 @@
                 '</div></div>';
         }).join('');
 
-        app.el('inv-list').innerHTML =
+        invListEl.innerHTML =
             '<div class="card table-wrap desktop-only"><table class="data-table">' +
             '<thead><tr><th>Invoice</th><th>Status</th><th class="num">Due</th><th class="num">Balance</th><th>Actions</th></tr></thead>' +
             '<tbody>' + rowsHtml + '</tbody></table></div>' +
             '<div class="mobile-list">' + mobHtml + '</div>';
 
-        app.el('inv-list').addEventListener('click', async function (e) {
+        invListEl.addEventListener('click', async function (e) {
             var linesBtn = e.target.closest('[data-lines]');
             if (linesBtn) {
                 var inv = invoices.find(function (x) { return x.invoice_ref === linesBtn.getAttribute('data-lines'); });
