@@ -117,6 +117,10 @@
         el('banner-update').textContent = t('update_banner');
         el('btn-error-retry').textContent = t('btn_retry');
         el('login-title').textContent = t('login_title');
+        if (el('login-shop') && state.slug) {
+            el('login-shop').textContent = 'Shop: ' + state.slug;
+            el('login-shop').classList.remove('hidden');
+        }
         el('lbl-login-name').textContent = t('login_name_label');
         el('login-name').placeholder = t('login_name_placeholder');
         el('lbl-login-pin').textContent = t('login_pin_label');
