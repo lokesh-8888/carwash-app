@@ -3,10 +3,6 @@
     {
       "slug": "test1",
       "apiUrl": "https://carwash-api.omglokesh.workers.dev"
-    },
-    {
-      "slug": "test2",
-      "apiUrl": "PASTE_OWNER2_EXEC_URL_HERE"
     }
   ]
 }
