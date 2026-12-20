@@ -12,6 +12,7 @@ export const LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
 
 export const ROLE_PERMISSIONS = {
   'ping': ['public'],
+  'public.loginInfo': ['public'],
   'login.worker': ['public'],
   'login.owner': ['public'],
   'admin.listOwners': ['public'],

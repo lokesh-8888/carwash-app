@@ -209,3 +209,30 @@
 .problem-card {
   margin-bottom: 8px;
 }
+
+.worker-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.worker-pick-btn {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.worker-pick-btn.is-selected {
+  border-color: #0b57d0;
+  background: #eff6ff;
+  color: #0b57d0;
+}

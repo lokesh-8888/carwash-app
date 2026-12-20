@@ -249,12 +249,18 @@
         el('app-root').innerHTML =
             '<div class="card card-narrow">' +
             '<h1 class="m-0 mb-6 fs-20">Owner Sign In</h1>' +
-            '<p class="m-0 mb-16 meta-md">Shop: <strong>' + esc(state.slug || 'unknown') + '</strong> &middot; Enter your 6-digit owner PIN.</p>' +
+            '<p id="owner-login-shop" class="m-0 mb-16 meta-md">' + esc(state.slug || '') + ' &middot; Enter your 6-digit owner PIN.</p>' +
             '<form id="owner-login-form">' +
             '<div class="form-row"><label for="owner-pin">6-Digit PIN</label>' +
             '<input id="owner-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></div>' +
             '<button id="btn-owner-login" type="submit" class="btn w-100">Sign In</button>' +
             '</form></div>';
+
+        global.CarWashApi.call('public.loginInfo', {}).then(function (info) {
+            var shopEl = el('owner-login-shop');
+            if (!shopEl || !info || !info.ok || !info.data || !info.data.business_name) return;
+            shopEl.innerHTML = '<strong>' + esc(info.data.business_name) + '</strong> &middot; Enter your 6-digit owner PIN.';
+        }).catch(function () { });
 
         el('owner-login-form').addEventListener('submit', async function (e) {
             e.preventDefault();

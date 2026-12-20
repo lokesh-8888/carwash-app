@@ -6,6 +6,17 @@ import * as Core from '../core.js';
 import { generateId } from '../crypto.js';
 import { ApiError, PHOTO_MAX_BYTES, base64ToBytes, bytesToBase64, logAudit, nowIstIso, readAll, rethrowCoreError } from '../db.js';
 
+export async function publicLoginInfo(db, slug) {
+  const [settings, workersRes] = await Promise.all([
+    db.prepare('SELECT business_name FROM settings WHERE owner_slug = ?').bind(slug).first(),
+    db.prepare('SELECT name FROM workers WHERE owner_slug = ? AND active = ? ORDER BY name').bind(slug, 'Y').all()
+  ]);
+  return {
+    business_name: (settings && settings.business_name) || '',
+    workers: (workersRes.results || []).map((w) => ({ name: String(w.name || '') })).filter((w) => w.name)
+  };
+}
+
 export async function workerListVehicles(db, slug) {
   const vehicles = await readAll(db, 'vehicles', slug);
   const customers = await readAll(db, 'customers', slug);

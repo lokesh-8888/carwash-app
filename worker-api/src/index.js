@@ -6,7 +6,7 @@ import * as Core from './core.js';
 import { canRoleAccess } from './crypto.js';
 import { authenticateRequest, loginOwner, loginWorker, ownerChangePin } from './auth.js';
 import { ApiError, VERSION, getSettings, nowIstIso, stripHashFields, todayIstYmd } from './db.js';
-import { getPhotoFromR2, uploadPhotoToR2, workerListToday, workerListVehicles, workerLogWash, workerMyCount } from './handlers/worker.js';
+import { getPhotoFromR2, publicLoginInfo, uploadPhotoToR2, workerListToday, workerListVehicles, workerLogWash, workerMyCount } from './handlers/worker.js';
 import { customerReport, customerWashPhoto } from './handlers/customer.js';
 import * as Admin from './handlers/admin.js';
 import * as Owner from './handlers/owner.js';
@@ -52,6 +52,7 @@ async function dispatch(db, env, slug, action, payload, clientIp = '') {
 
   switch (action) {
     case 'ping': return { ok: true, version: VERSION, ts: nowIstIso(), backend: 'cloudflare-workers-d1-r2' };
+    case 'public.loginInfo': return publicLoginInfo(db, slug);
     case 'login.worker': return loginWorker(db, env, slug, payload, clientIp);
     case 'login.owner': return loginOwner(db, env, slug, payload, clientIp);
     case 'admin.listOwners': return Admin.adminListOwners(db, env, payload);

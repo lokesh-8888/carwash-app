@@ -117,9 +117,14 @@
         el('banner-update').textContent = t('update_banner');
         el('btn-error-retry').textContent = t('btn_retry');
         el('login-title').textContent = t('login_title');
-        if (el('login-shop') && state.slug) {
-            el('login-shop').textContent = 'Shop: ' + state.slug;
-            el('login-shop').classList.remove('hidden');
+        if (el('login-shop')) {
+            if (state.businessName) {
+                el('login-shop').textContent = state.businessName;
+                el('login-shop').classList.remove('hidden');
+            } else if (state.slug) {
+                el('login-shop').textContent = state.slug;
+                el('login-shop').classList.remove('hidden');
+            }
         }
         el('lbl-login-name').textContent = t('login_name_label');
         el('login-name').placeholder = t('login_name_placeholder');
@@ -458,6 +463,10 @@
             e.preventDefault();
             clearError();
             var name = el('login-name').value.trim();
+            if (!name) {
+                showError(t('login_name_label'));
+                return;
+            }
             var pin = el('login-pin').value.trim();
             el('btn-login').disabled = true;
             el('btn-login').textContent = t('login_signing_in');
@@ -627,8 +636,56 @@
         applyTexts();
         await refreshQueueState();
         renderRoute();
+        loadLoginInfo();
         registerServiceWorker();
         flushQueue();
+    }
+
+    function renderWorkerPicker(workers) {
+        var picker = el('worker-picker');
+        var nameInput = el('login-name');
+        if (!picker || !nameInput) return;
+        picker.textContent = '';
+        if (!Array.isArray(workers) || workers.length === 0) {
+            picker.classList.add('hidden');
+            nameInput.classList.remove('hidden');
+            return;
+        }
+        var current = nameInput.value.trim();
+        workers.forEach(function (w) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'worker-pick-btn' + (current === w.name ? ' is-selected' : '');
+            btn.textContent = w.name;
+            btn.addEventListener('click', function () {
+                nameInput.value = w.name;
+                picker.querySelectorAll('.worker-pick-btn').forEach(function (b) {
+                    b.classList.toggle('is-selected', b === btn);
+                });
+                el('login-pin').focus();
+            });
+            picker.appendChild(btn);
+        });
+        picker.classList.remove('hidden');
+        nameInput.classList.add('hidden');
+        if (workers.length === 1 && !current) {
+            nameInput.value = workers[0].name;
+            picker.querySelector('.worker-pick-btn').classList.add('is-selected');
+        }
+    }
+
+    function loadLoginInfo() {
+        window.CarWashApi.call('public.loginInfo', {}).then(function (res) {
+            if (!res || !res.ok || !res.data) return;
+            if (res.data.business_name) {
+                state.businessName = res.data.business_name;
+                if (el('login-shop')) {
+                    el('login-shop').textContent = state.businessName;
+                    el('login-shop').classList.remove('hidden');
+                }
+            }
+            renderWorkerPicker(res.data.workers || []);
+        }).catch(function () { });
     }
 
     init();
