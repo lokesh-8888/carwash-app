@@ -18,32 +18,39 @@ import {
   todayIstYmd
 } from '../db.js';
 
+function isTimestampStale(ts, maxAgeDays) {
+  if (!ts) return true;
+  const parsed = Date.parse(ts);
+  if (!isFinite(parsed)) return true;
+  return (Date.now() - parsed) > (maxAgeDays * 86400000);
+}
+
 export async function ownerGetHome(db, slug) {
   const todayYmd = todayIstYmd();
-  const [customers, vehicles, invoices, payments, settings] = await Promise.all([
-    readAll(db, 'customers', slug),
-    readAll(db, 'vehicles', slug),
+  const [invoices, payments, settings, washCountRow] = await Promise.all([
     readAll(db, 'invoices', slug),
     readAll(db, 'payments', slug),
-    getSettings(db, slug)
+    getSettings(db, slug),
+    db.prepare('SELECT COUNT(*) AS cnt FROM washes WHERE owner_slug = ? AND washed_at >= ?')
+      .bind(slug, `${todayYmd}T00:00:00+05:30`).first()
   ]);
-  const washesRes = await db.prepare('SELECT * FROM washes WHERE owner_slug = ? AND washed_at >= ?')
-    .bind(slug, `${todayYmd}T00:00:00+05:30`).all();
 
   const nowIso = nowIstIso();
   const home = Core.computeHome({
     invoices,
     payments,
-    washesTodayCount: (washesRes.results || []).length,
+    washesTodayCount: Number((washCountRow && washCountRow.cnt) || 0),
     now: nowIso
   });
   home.as_of = nowIso;
 
+  const lastBackupAt = (settings && settings.last_backup_at) || '';
+  const lastCleanupAt = (settings && settings.last_cleanup_at) || '';
   home.ops = {
-    last_backup_at: (settings && settings.last_backup_at) || '',
-    backup_stale: false,
-    last_cleanup_at: (settings && settings.last_cleanup_at) || '',
-    cleanup_stale: false,
+    last_backup_at: lastBackupAt,
+    backup_stale: isTimestampStale(lastBackupAt, 10),
+    last_cleanup_at: lastCleanupAt,
+    cleanup_stale: isTimestampStale(lastCleanupAt, 3),
     first_billing_month: (settings && settings.first_billing_month) || '',
     first_billing_month_missing: !(settings && settings.first_billing_month),
     logging_started_on: (settings && settings.logging_started_on) || ''
@@ -275,7 +282,7 @@ export async function ownerRunInvoices(db, slug, actor, payload) {
   if (gen.newInvoices.length > 0) {
     const stmts = gen.newInvoices.map((inv) =>
       db.prepare(
-        'INSERT INTO invoices (owner_slug, invoice_ref, customer_id, month, line_items_json, amount_due, status, amount_received, balance, days_overdue, created_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT OR IGNORE INTO invoices (owner_slug, invoice_ref, customer_id, month, line_items_json, amount_due, status, amount_received, balance, days_overdue, created_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
       ).bind(
         slug, inv.invoice_ref, inv.customer_id, inv.month, inv.line_items_json,
         inv.amount_due, inv.status, inv.amount_received, inv.balance, inv.days_overdue, inv.created_at, inv.sent_at || ''
@@ -340,9 +347,38 @@ export async function ownerRecordPayment(db, slug, actor, payload) {
   const p = validated.payment;
   const pid = p.payment_id || generateId('PAY');
   const markedAt = nowIstIso();
-  await db.prepare(
-    'INSERT INTO payments (owner_slug, payment_id, customer_id, invoice_ref, amount, paid_on, mode, utr, screenshot_file_id, marked_by, marked_at, reason, reverses_payment_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(slug, pid, cid, p.invoice_ref, p.amount, p.paid_on, p.mode, p.utr, p.screenshot_file_id, actor.id, markedAt, p.reason, '').run();
+  try {
+    if (p.utr) {
+      const ins = await db.prepare(
+        'INSERT INTO payments (owner_slug, payment_id, customer_id, invoice_ref, amount, paid_on, mode, utr, screenshot_file_id, marked_by, marked_at, reason, reverses_payment_id) ' +
+        'SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ' +
+        'WHERE NOT EXISTS (' +
+        '  SELECT 1 FROM payments p2 WHERE p2.owner_slug = ? AND p2.utr = ? AND p2.utr != \'\' ' +
+        '  AND NOT EXISTS (SELECT 1 FROM payments r WHERE r.owner_slug = p2.owner_slug AND r.reverses_payment_id = p2.payment_id)' +
+        ')'
+      ).bind(
+        slug, pid, cid, p.invoice_ref, p.amount, p.paid_on, p.mode, p.utr, p.screenshot_file_id, actor.id, markedAt, p.reason, '',
+        slug, p.utr
+      ).run();
+      if (!ins.meta || ins.meta.changes === 0) {
+        throw new ApiError('BAD_REQUEST', 'A payment with this UTR already exists.', false);
+      }
+    } else {
+      await db.prepare(
+        'INSERT INTO payments (owner_slug, payment_id, customer_id, invoice_ref, amount, paid_on, mode, utr, screenshot_file_id, marked_by, marked_at, reason, reverses_payment_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      ).bind(slug, pid, cid, p.invoice_ref, p.amount, p.paid_on, p.mode, p.utr, p.screenshot_file_id, actor.id, markedAt, p.reason, '').run();
+    }
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if (/UNIQUE constraint/i.test(String(err && err.message))) {
+      const existing = await db.prepare('SELECT * FROM payments WHERE owner_slug = ? AND payment_id = ?').bind(slug, pid).first();
+      if (existing) {
+        const recDup = await recomputeAndPersistCustomers(db, slug, [cid]);
+        return { duplicate: true, payment: existing, invoices: recDup[cid] || [] };
+      }
+    }
+    throw err;
+  }
   const rec = await recomputeAndPersistCustomers(db, slug, [cid]);
   await logAudit(db, slug, actor.role, actor.id, 'owner.recordPayment', pid, `${cid} ${p.amount} ${p.mode}`, actor.deviceId);
   return { duplicate: false, payment: { ...p, payment_id: pid, marked_by: actor.id, marked_at: markedAt }, invoices: rec[cid] || [] };
@@ -362,9 +398,16 @@ export async function ownerReversePayment(db, slug, actor, payload) {
   }
   const revId = generateId('REV');
   const markedAt = nowIstIso();
-  await db.prepare(
-    'INSERT INTO payments (owner_slug, payment_id, customer_id, invoice_ref, amount, paid_on, mode, utr, screenshot_file_id, marked_by, marked_at, reason, reverses_payment_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(slug, revId, built.customer_id, built.invoice_ref, built.amount, built.paid_on, built.mode, '', '', actor.id, markedAt, built.reason, built.reverses_payment_id).run();
+  try {
+    await db.prepare(
+      'INSERT INTO payments (owner_slug, payment_id, customer_id, invoice_ref, amount, paid_on, mode, utr, screenshot_file_id, marked_by, marked_at, reason, reverses_payment_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(slug, revId, built.customer_id, built.invoice_ref, built.amount, built.paid_on, built.mode, '', '', actor.id, markedAt, built.reason, built.reverses_payment_id).run();
+  } catch (err) {
+    if (/UNIQUE constraint/i.test(String(err && err.message))) {
+      throw new ApiError('BAD_REQUEST', 'This payment has already been reversed.', false);
+    }
+    throw err;
+  }
   const rec = await recomputeAndPersistCustomers(db, slug, [built.customer_id]);
   await logAudit(db, slug, actor.role, actor.id, 'owner.reversePayment', revId, `Reverses ${pid}: ${built.reason}`, actor.deviceId);
   return { reversal: { ...built, payment_id: revId, marked_by: actor.id, marked_at: markedAt }, invoices: rec[built.customer_id] || [] };
@@ -869,7 +912,9 @@ export async function ownerImportCommit(db, env, slug, actor, payload) {
       createdVehicles += 1;
     }
   }
-  if (stmts.length > 0) await db.batch(stmts);
+  for (let i = 0; i < stmts.length; i += 50) {
+    await db.batch(stmts.slice(i, i + 50));
+  }
   await logAudit(db, slug, actor.role, actor.id, 'owner.importCommit', slug, JSON.stringify({ rows: dry.counts.rows, customers: createdCustomers, vehicles: createdVehicles }), actor.deviceId);
   return { counts: dry.counts, created_customers: createdCustomers, created_vehicles: createdVehicles };
 }

@@ -12,6 +12,10 @@
 
   async function call(action, payload, options) {
     var body = Object.assign({}, payload || {}, { action: action });
+    if (!body.slug && global.CarWashConfig && typeof global.CarWashConfig.getOwnerSlug === 'function') {
+      var slug = global.CarWashConfig.getOwnerSlug();
+      if (slug) body.slug = slug;
+    }
     var apiUrl;
     try {
       apiUrl = (options && options.apiUrl) || await global.CarWashConfig.getApiUrl(options);

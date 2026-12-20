@@ -25,11 +25,12 @@ export function requireSecrets(env) {
   return { salt, signingSecret };
 }
 
-export async function checkLockout(db, slug, deviceId, accountKey) {
+export async function checkLockout(db, slug, deviceId, accountKey, clientIp = '') {
   const now = Date.now();
-  const devKey = `${slug}:dev:${deviceId}`;
-  const acctKey = `${slug}:acct:${accountKey}`;
-  const rows = await db.prepare('SELECT * FROM auth_locks WHERE lock_key IN (?, ?)').bind(devKey, acctKey).all();
+  const keys = [`${slug}:dev:${deviceId}`, `${slug}:acct:${accountKey}`];
+  if (clientIp) keys.push(`${slug}:ip:${clientIp}`);
+  const placeholders = keys.map(() => '?').join(',');
+  const rows = await db.prepare(`SELECT * FROM auth_locks WHERE lock_key IN (${placeholders})`).bind(...keys).all();
   for (const r of rows.results || []) {
     if (r.locked_until_ms && now < r.locked_until_ms) {
       throw new ApiError('LOCKED', 'Too many wrong attempts. Try again after 15 minutes.', false);
@@ -37,12 +38,15 @@ export async function checkLockout(db, slug, deviceId, accountKey) {
   }
 }
 
-export async function recordFailure(db, slug, deviceId, accountKey) {
+export async function recordFailure(db, slug, deviceId, accountKey, clientIp = '') {
   const now = Date.now();
   const pairs = [
     [`${slug}:dev:${deviceId}`, DEVICE_MAX_FAILURES],
     [`${slug}:acct:${accountKey}`, ACCOUNT_MAX_FAILURES]
   ];
+  if (clientIp) {
+    pairs.push([`${slug}:ip:${clientIp}`, ACCOUNT_MAX_FAILURES]);
+  }
   for (const [key, limit] of pairs) {
     const cur = await db.prepare('SELECT * FROM auth_locks WHERE lock_key = ?').bind(key).first();
     let count = 1;
@@ -73,9 +77,9 @@ export async function resolveCustomerForReport(db, env, slug, rawToken) {
   }
   const { salt } = requireSecrets(env);
   const tokenHash = await hashSecret(salt, 'customer', tokenStr);
-  const customers = await db.prepare('SELECT * FROM customers WHERE owner_slug = ?').bind(slug).all();
+  const candidates = await db.prepare('SELECT * FROM customers WHERE owner_slug = ? AND report_token_hash = ?').bind(slug, tokenHash).all();
   let found = null;
-  for (const c of customers.results || []) {
+  for (const c of candidates.results || []) {
     if (constantTimeEqual(c.report_token_hash, tokenHash)) {
       found = c;
       break;
@@ -146,14 +150,14 @@ export async function authenticateRequest(db, env, slug, payload, action) {
   };
 }
 
-export async function loginWorker(db, env, slug, payload) {
+export async function loginWorker(db, env, slug, payload, clientIp = '') {
   const name = String(payload.name || '').trim();
   const pin = String(payload.pin || '').trim();
   const deviceId = String(payload.deviceId || '').trim();
   if (!name || !pin || !deviceId) {
     throw new ApiError('BAD_REQUEST', 'name, pin, and deviceId are required.', false);
   }
-  await checkLockout(db, slug, deviceId, `w:${name.toLowerCase()}`);
+  await checkLockout(db, slug, deviceId, `w:${name.toLowerCase()}`, clientIp);
 
   const { salt, signingSecret } = requireSecrets(env);
   const workers = await db.prepare('SELECT * FROM workers WHERE owner_slug = ? AND active = ?').bind(slug, 'Y').all();
@@ -166,7 +170,7 @@ export async function loginWorker(db, env, slug, payload) {
   }
   const pinHash = await hashSecret(salt, 'worker', pin);
   if (!matched || !constantTimeEqual(pinHash, matched.pin_hash)) {
-    await recordFailure(db, slug, deviceId, `w:${name.toLowerCase()}`);
+    await recordFailure(db, slug, deviceId, `w:${name.toLowerCase()}`, clientIp);
     await logAudit(db, slug, 'public', name, 'login.worker.fail', 'Workers', 'Invalid credentials', deviceId);
     throw new ApiError('UNAUTHENTICATED', 'Invalid name or PIN.', false);
   }
@@ -181,13 +185,13 @@ export async function loginWorker(db, env, slug, payload) {
   };
 }
 
-export async function loginOwner(db, env, slug, payload) {
+export async function loginOwner(db, env, slug, payload, clientIp = '') {
   const pin = String(payload.pin || '').trim();
   const deviceId = String(payload.deviceId || '').trim();
   if (!pin || !deviceId) {
     throw new ApiError('BAD_REQUEST', 'pin and deviceId are required.', false);
   }
-  await checkLockout(db, slug, deviceId, 'owner');
+  await checkLockout(db, slug, deviceId, 'owner', clientIp);
 
   const { salt, signingSecret } = requireSecrets(env);
   const settings = await getSettings(db, slug);
@@ -196,7 +200,7 @@ export async function loginOwner(db, env, slug, payload) {
   }
   const pinHash = await hashSecret(salt, 'owner', pin);
   if (!constantTimeEqual(pinHash, settings.owner_pin_hash)) {
-    await recordFailure(db, slug, deviceId, 'owner');
+    await recordFailure(db, slug, deviceId, 'owner', clientIp);
     await logAudit(db, slug, 'public', 'OWNER', 'login.owner.fail', 'Settings', 'Invalid PIN', deviceId);
     throw new ApiError('UNAUTHENTICATED', 'Invalid PIN.', false);
   }

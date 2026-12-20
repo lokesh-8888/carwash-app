@@ -5,33 +5,42 @@
 import * as Core from './core.js';
 import { canRoleAccess } from './crypto.js';
 import { authenticateRequest, loginOwner, loginWorker, ownerChangePin } from './auth.js';
-import { ApiError, VERSION, getSettings, nowIstIso, todayIstYmd } from './db.js';
+import { ApiError, VERSION, getSettings, nowIstIso, stripHashFields, todayIstYmd } from './db.js';
 import { getPhotoFromR2, uploadPhotoToR2, workerListToday, workerListVehicles, workerLogWash, workerMyCount } from './handlers/worker.js';
 import { customerReport, customerWashPhoto } from './handlers/customer.js';
 import * as Owner from './handlers/owner.js';
 
-function corsHeaders(request) {
-  const origin = request.headers.get('Origin') || '*';
+function isAllowedOrigin(origin, env) {
+  if (!origin) return true;
+  if (/^https:\/\/([a-z0-9-]+\.)?carwash-app-4o1\.pages\.dev$/i.test(origin)) return true;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  const extra = String((env && env.ALLOWED_ORIGINS) || '').split(',').map((s) => s.trim()).filter(Boolean);
+  return extra.includes(origin);
+}
+
+function corsHeaders(request, env) {
+  const origin = request.headers.get('Origin') || '';
+  const allowOrigin = (origin && isAllowedOrigin(origin, env)) ? origin : 'https://carwash-app-4o1.pages.dev';
   return {
-    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Vary': 'Origin'
   };
 }
 
-function jsonResponse(request, status, body) {
+function jsonResponse(request, status, body, env) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
-      ...corsHeaders(request)
+      ...corsHeaders(request, env)
     }
   });
 }
 
-async function dispatch(db, env, slug, action, payload) {
+async function dispatch(db, env, slug, action, payload, clientIp = '') {
   if (!Core.validateApiAction(action)) {
     throw new ApiError('NOT_ALLOWED', 'Action not allowed.', false);
   }
@@ -42,8 +51,8 @@ async function dispatch(db, env, slug, action, payload) {
 
   switch (action) {
     case 'ping': return { ok: true, version: VERSION, ts: nowIstIso(), backend: 'cloudflare-workers-d1-r2' };
-    case 'login.worker': return loginWorker(db, env, slug, payload);
-    case 'login.owner': return loginOwner(db, env, slug, payload);
+    case 'login.worker': return loginWorker(db, env, slug, payload, clientIp);
+    case 'login.owner': return loginOwner(db, env, slug, payload, clientIp);
     case 'session.whoami': return { role: actor.role, id: actor.id };
 
     case 'worker.listVehicles': return workerListVehicles(db, slug);
@@ -60,7 +69,7 @@ async function dispatch(db, env, slug, action, payload) {
     case 'owner.getCustomerBundle': return Owner.ownerGetCustomerBundle(db, env, slug, payload);
     case 'owner.getSettings': {
       const s = await getSettings(db, slug);
-      return { settings: s ? { ...s, owner_pin_hash: undefined } : null };
+      return { settings: s ? stripHashFields(s) : null };
     }
     case 'owner.listCustomers': return Owner.ownerListCustomers(db, slug);
     case 'owner.listCustomerDirectory': return Owner.ownerListCustomerDirectory(db, slug);
@@ -121,13 +130,13 @@ async function dispatch(db, env, slug, action, payload) {
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders(request) });
+      return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     }
     if (request.method === 'GET') {
-      return jsonResponse(request, 200, { ok: true, data: { status: 'ready', version: VERSION } });
+      return jsonResponse(request, 200, { ok: true, data: { status: 'ready', version: VERSION } }, env);
     }
     if (request.method !== 'POST') {
-      return jsonResponse(request, 405, { ok: false, error: { code: 'NOT_ALLOWED', message: 'Method not allowed.', retryable: false } });
+      return jsonResponse(request, 405, { ok: false, error: { code: 'NOT_ALLOWED', message: 'Method not allowed.', retryable: false } }, env);
     }
 
     try {
@@ -145,48 +154,59 @@ export default {
       const clean = Core.sanitizePayloadObject(parsed);
       const action = String(clean.action || '').trim();
       const slug = String(clean.slug || url.searchParams.get('o') || env.DEFAULT_OWNER_SLUG || 'test1').trim();
-      const data = await dispatch(env.DB, env, slug, action, clean);
-      return jsonResponse(request, 200, { ok: true, data });
+      const clientIp = String(request.headers.get('CF-Connecting-IP') || '').trim();
+      const data = await dispatch(env.DB, env, slug, action, clean, clientIp);
+      return jsonResponse(request, 200, { ok: true, data }, env);
     } catch (err) {
       if (err instanceof ApiError) {
         return jsonResponse(request, 200, {
           ok: false,
           error: { code: err.code, message: err.message, retryable: Boolean(err.retryable) }
-        });
+        }, env);
       }
       console.error(JSON.stringify({ event: 'unhandled_error', message: String(err && err.message || err) }));
       return jsonResponse(request, 200, {
         ok: false,
         error: { code: 'SERVER_ERROR', message: 'Internal server error.', retryable: true }
-      });
+      }, env);
     }
   },
 
   async scheduled(event, env) {
     const todayYmd = todayIstYmd();
     const todayDay = parseInt(todayYmd.slice(8, 10), 10);
+    const cron = String((event && event.cron) || '').trim();
+    const runCleanup = !cron || cron === '30 20 * * *';
+    const runBilling = !cron || cron === '0 0 * * *';
     const settingsRes = await env.DB.prepare('SELECT * FROM settings').all();
     for (const s of settingsRes.results || []) {
       const slug = s.owner_slug;
       try {
-        // 1. 90-day photo cleanup
-        const retention = Number(s.photo_retention_days || 90);
-        const washesRes = await env.DB.prepare('SELECT wash_id, photo_file_id, photo_deleted, washed_at FROM washes WHERE owner_slug = ? AND photo_deleted = ?')
-          .bind(slug, 'N').all();
-        const toDelete = (washesRes.results || []).filter((w) =>
-          w.photo_file_id && Core.photoState({ wash: w, retentionDays: retention, today: todayYmd }) === 'removed'
-        );
-        for (const w of toDelete) {
-          await env.DB.prepare('DELETE FROM photos WHERE owner_slug = ? AND file_id = ?').bind(slug, w.photo_file_id).run();
-          await env.DB.prepare('UPDATE washes SET photo_deleted = ? WHERE owner_slug = ? AND wash_id = ?').bind('Y', slug, w.wash_id).run();
+        if (runCleanup) {
+          // 1. Batched 90-day photo cleanup (max 100 rows per run)
+          const retention = Number(s.photo_retention_days || 90);
+          const washesRes = await env.DB.prepare(
+            'SELECT wash_id, photo_file_id, photo_deleted, washed_at FROM washes WHERE owner_slug = ? AND photo_deleted = ? LIMIT 100'
+          ).bind(slug, 'N').all();
+          const toDelete = (washesRes.results || []).filter((w) =>
+            w.photo_file_id && Core.photoState({ wash: w, retentionDays: retention, today: todayYmd }) === 'removed'
+          );
+          const delStmts = [];
+          for (const w of toDelete) {
+            delStmts.push(env.DB.prepare('DELETE FROM photos WHERE owner_slug = ? AND file_id = ?').bind(slug, w.photo_file_id));
+            delStmts.push(env.DB.prepare('UPDATE washes SET photo_deleted = ? WHERE owner_slug = ? AND wash_id = ?').bind('Y', slug, w.wash_id));
+          }
+          if (delStmts.length > 0) {
+            await env.DB.batch(delStmts);
+          }
+          await env.DB.prepare('UPDATE settings SET last_cleanup_at = ? WHERE owner_slug = ?').bind(nowIstIso(), slug).run();
         }
-        await env.DB.prepare('UPDATE settings SET last_cleanup_at = ? WHERE owner_slug = ?').bind(nowIstIso(), slug).run();
-        // 2. Monthly billing check
-        if (todayDay === Number(s.billing_day || 1)) {
+        if (runBilling && todayDay === Number(s.billing_day || 1)) {
+          // 2. Monthly billing check
           await Owner.ownerRunInvoices(env.DB, slug, { role: 'system', id: 'CRON', deviceId: '' }, {});
         }
       } catch (err) {
-        console.error(JSON.stringify({ event: 'scheduled_owner_error', slug, message: String(err && err.message || err) }));
+        console.error(JSON.stringify({ event: 'scheduled_owner_error', slug, cron, message: String(err && err.message || err) }));
       }
     }
   }
