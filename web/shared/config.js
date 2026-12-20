@@ -42,6 +42,26 @@
     return null;
   }
 
+  var ownersCache = {};
+
+  async function loadOwnersJson(ownersUrl) {
+    if (ownersCache[ownersUrl]) {
+      return ownersCache[ownersUrl];
+    }
+    var p = fetch(ownersUrl, { cache: 'no-cache' }).then(function (res) {
+      if (!res.ok) {
+        delete ownersCache[ownersUrl];
+        throw new Error('Could not load owner configuration.');
+      }
+      return res.json();
+    }).catch(function (err) {
+      delete ownersCache[ownersUrl];
+      throw err;
+    });
+    ownersCache[ownersUrl] = p;
+    return p;
+  }
+
   async function getApiUrl(options) {
     var loc = (options && options.location) || global.location;
     var explicitInfo = readExplicitSlugInfo(loc);
@@ -50,11 +70,7 @@
     }
 
     var ownersUrl = (options && options.ownersUrl) || '/owners.json';
-    var res = await fetch(ownersUrl, { cache: 'no-cache' });
-    if (!res.ok) {
-      throw new Error('Could not load owner configuration.');
-    }
-    var data = await res.json();
+    var data = await loadOwnersJson(ownersUrl);
     var owners = Array.isArray(data && data.owners) ? data.owners : [];
     if (owners.length === 0) {
       throw new Error('No owners configured.');
