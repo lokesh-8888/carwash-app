@@ -56,6 +56,7 @@ async function dispatch(db, env, slug, action, payload, clientIp = '') {
     case 'login.owner': return loginOwner(db, env, slug, payload, clientIp);
     case 'admin.listOwners': return Admin.adminListOwners(db, env, payload);
     case 'admin.createOwner': return Admin.adminCreateOwner(db, env, payload);
+    case 'admin.exportBackup': return Admin.adminExportBackup(db, env, payload);
     case 'session.whoami': return { role: actor.role, id: actor.id };
 
     case 'worker.listVehicles': return workerListVehicles(db, slug);

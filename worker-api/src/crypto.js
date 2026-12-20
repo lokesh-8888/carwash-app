@@ -16,6 +16,7 @@ export const ROLE_PERMISSIONS = {
   'login.owner': ['public'],
   'admin.listOwners': ['public'],
   'admin.createOwner': ['public'],
+  'admin.exportBackup': ['public'],
   'session.whoami': ['worker', 'owner'],
   'worker.listVehicles': ['worker', 'owner'],
   'worker.listToday': ['worker', 'owner'],

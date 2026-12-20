@@ -6,7 +6,7 @@
 import * as Core from '../core.js';
 import { constantTimeEqual, hashSecret } from '../crypto.js';
 import { requireSecrets } from '../auth.js';
-import { ApiError } from '../db.js';
+import { ApiError, nowIstIso } from '../db.js';
 
 const SLUG_RE = /^[a-z0-9-]{2,40}$/;
 const RESERVED_SLUGS = new Set(['worker', 'owner', 'admin', 'r', 'shared', 'vendor', 'icons', 'api']);
@@ -117,5 +117,22 @@ export async function adminCreateOwner(db, env, payload) {
       worker_language: workerLanguage,
       env: ownerEnv
     }
+  };
+}
+
+export async function adminExportBackup(db, env, payload) {
+  requireAdminSecret(env, payload);
+  const tables = ['settings', 'plans', 'customers', 'vehicles', 'workers', 'washes', 'invoices', 'payments', 'followups', 'audit'];
+  const data = {};
+  for (const t of tables) {
+    const res = await db.prepare(`SELECT * FROM ${t}`).all();
+    data[t] = res.results || [];
+  }
+  const exportedAt = nowIstIso();
+  await db.prepare('UPDATE settings SET last_backup_at = ?').bind(exportedAt).run();
+  return {
+    exported_at: exportedAt,
+    tables: data,
+    counts: Object.fromEntries(tables.map((t) => [t, data[t].length]))
   };
 }

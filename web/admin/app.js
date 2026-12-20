@@ -154,6 +154,31 @@
       loadOwners();
     });
 
+    el('btn-backup').addEventListener('click', async function () {
+      clearMsg();
+      var btn = el('btn-backup');
+      btn.disabled = true;
+      btn.textContent = 'Exporting...';
+      var res = await global.CarWashApi.call('admin.exportBackup', { adminSecret: adminSecret });
+      btn.disabled = false;
+      btn.textContent = 'Download Backup';
+      if (!res.ok) {
+        showMsg((res.error && res.error.message) || 'Backup failed.', false);
+        return;
+      }
+      var ymd = String(res.data.exported_at || '').slice(0, 10) || 'backup';
+      var blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'carwash-d1-backup-' + ymd + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showMsg('Backup downloaded and last_backup_at updated.', true);
+    });
+
     el('create-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       clearMsg();
