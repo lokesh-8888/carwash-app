@@ -196,7 +196,7 @@ export async function ownerGetCustomerBundle(db, env, slug, payload) {
     ownerGetReportLink(db, env, slug, payload),
     ownerCustomerNotes(db, slug, payload)
   ]);
-  return { customer, link, notes };
+  return { customer, link, notes: Array.isArray(notes && notes.notes) ? notes.notes : [] };
 }
 
 export async function ownerListInvoices(db, slug, payload) {
@@ -299,7 +299,8 @@ export async function ownerUpdateInvoiceAmount(db, slug, actor, payload) {
     throw new ApiError('BAD_REQUEST', 'Only Unpaid invoices with 0 received can be edited.', false);
   }
   let newAmtPaise;
-  try { newAmtPaise = Core.toPaise(payload.newAmount); } catch { throw new ApiError('BAD_REQUEST', 'Invalid amount.', false); }
+  const rawNewAmount = payload.newAmount !== undefined ? payload.newAmount : payload.amount;
+  try { newAmtPaise = Core.toPaise(rawNewAmount); } catch { throw new ApiError('BAD_REQUEST', 'Invalid amount.', false); }
   if (newAmtPaise <= 0 || newAmtPaise > 100000000) throw new ApiError('BAD_REQUEST', 'Amount out of range.', false);
   const newDue = Core.fromPaise(newAmtPaise);
   await db.prepare('UPDATE invoices SET amount_due = ?, balance = ? WHERE owner_slug = ? AND invoice_ref = ?')
@@ -388,8 +389,9 @@ export async function ownerListPlans(db, slug) {
 
 export async function ownerCreatePlan(db, slug, actor, payload) {
   const existing = await readAll(db, 'plans', slug);
+  const fields = (payload && payload.fields && typeof payload.fields === 'object') ? payload.fields : payload;
   let valid;
-  try { valid = Core.validatePlanInput(payload, existing, true); } catch (err) { rethrowCoreError(err); }
+  try { valid = Core.validatePlanInput(fields, existing, true); } catch (err) { rethrowCoreError(err); }
   await db.prepare('INSERT INTO plans (owner_slug, plan_code, label, price, active) VALUES (?, ?, ?, ?, ?)')
     .bind(slug, valid.plan_code, valid.label, valid.price, valid.active).run();
   await logAudit(db, slug, actor.role, actor.id, 'owner.createPlan', valid.plan_code, JSON.stringify(valid), actor.deviceId);
@@ -401,8 +403,9 @@ export async function ownerUpdatePlan(db, slug, actor, payload) {
   const existing = await readAll(db, 'plans', slug);
   const cur = existing.find((p) => p.plan_code === code);
   if (!cur) throw new ApiError('NOT_FOUND', 'Plan not found.', false);
+  const patch = (payload && payload.patch && typeof payload.patch === 'object') ? payload.patch : payload;
   let valid;
-  try { valid = Core.validatePlanInput({ ...cur, ...payload, plan_code: code }, existing, false); } catch (err) { rethrowCoreError(err); }
+  try { valid = Core.validatePlanInput({ ...cur, ...patch, plan_code: code }, existing, false); } catch (err) { rethrowCoreError(err); }
   await db.prepare('UPDATE plans SET label = ?, price = ?, active = ? WHERE owner_slug = ? AND plan_code = ?')
     .bind(valid.label, valid.price, valid.active, slug, code).run();
   await logAudit(db, slug, actor.role, actor.id, 'owner.updatePlan', code, JSON.stringify(valid), actor.deviceId);
@@ -437,8 +440,9 @@ export async function ownerCreateCustomer(db, env, slug, actor, payload) {
     readAll(db, 'plans', slug)
   ]);
 
+  const fields = (payload && payload.fields && typeof payload.fields === 'object') ? payload.fields : payload;
   let validCust;
-  try { validCust = Core.validateCustomerInput(payload, plans, cc, false, false); } catch (err) { rethrowCoreError(err); }
+  try { validCust = Core.validateCustomerInput(fields, plans, cc); } catch (err) { rethrowCoreError(err); }
   const vehInputs = Array.isArray(payload.vehicles) ? payload.vehicles : [];
   if (vehInputs.length === 0) throw new ApiError('BAD_REQUEST', 'At least one vehicle is required.', false);
 
@@ -457,7 +461,6 @@ export async function ownerCreateCustomer(db, env, slug, actor, payload) {
   const token = await deriveReportToken(signingSecret, cid, 1);
   const tokenHash = await hashSecret(salt, 'customer', token);
 
-  let nextVid = Core.nextId('V', vehicles.map((v) => v.vehicle_id), 3);
   const vehIds = vehicles.map((v) => v.vehicle_id);
   const stmts = [
     db.prepare(
@@ -494,10 +497,15 @@ export async function ownerUpdateCustomer(db, slug, actor, payload) {
     getSettings(db, slug)
   ]);
   const cc = (settings && settings.default_country_code) || '91';
+  const patch = (payload && payload.patch && typeof payload.patch === 'object') ? payload.patch : payload;
+  const hasInvoices = (invs.results || []).length > 0;
   let valid;
   try {
-    valid = Core.validateCustomerInput({ ...cur, ...payload }, plans, cc, true, (invs.results || []).length > 0);
+    valid = Core.validateCustomerInput({ ...cur, ...patch }, plans, cc);
   } catch (err) { rethrowCoreError(err); }
+  if (hasInvoices && valid.start_date !== cur.start_date) {
+    throw new ApiError('BAD_REQUEST', 'Start date cannot be changed after invoices exist.', false);
+  }
 
   await db.prepare(
     'UPDATE customers SET name = ?, phone = ?, flat_or_address = ?, plan_code = ?, custom_price = ?, start_date = ?, end_date = ?, active = ? WHERE owner_slug = ? AND customer_id = ?'
@@ -535,8 +543,9 @@ export async function ownerAddVehicle(db, slug, actor, payload) {
   const cid = String((payload && payload.customerId) || '').trim();
   const [customers, vehicles] = await Promise.all([readAll(db, 'customers', slug), readAll(db, 'vehicles', slug)]);
   if (!customers.some((c) => c.customer_id === cid)) throw new ApiError('NOT_FOUND', 'Customer not found.', false);
+  const fields = (payload && payload.fields && typeof payload.fields === 'object') ? payload.fields : payload;
   let valid;
-  try { valid = Core.validateVehicleInput(payload, vehicles, customers, null); } catch (err) { rethrowCoreError(err); }
+  try { valid = Core.validateVehicleInput(fields, vehicles, customers, null); } catch (err) { rethrowCoreError(err); }
   const vid = Core.nextId('V', vehicles.map((v) => v.vehicle_id), 3);
   await db.prepare('INSERT INTO vehicles (owner_slug, vehicle_id, customer_id, number_plate, type, model, colour, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(slug, vid, cid, valid.number_plate, valid.type, valid.model, valid.colour, 'Y').run();
@@ -549,8 +558,9 @@ export async function ownerUpdateVehicle(db, slug, actor, payload) {
   const [customers, vehicles] = await Promise.all([readAll(db, 'customers', slug), readAll(db, 'vehicles', slug)]);
   const cur = vehicles.find((v) => v.vehicle_id === vid);
   if (!cur) throw new ApiError('NOT_FOUND', 'Vehicle not found.', false);
+  const patch = (payload && payload.patch && typeof payload.patch === 'object') ? payload.patch : payload;
   let valid;
-  try { valid = Core.validateVehicleInput({ ...cur, ...payload }, vehicles, customers, vid); } catch (err) { rethrowCoreError(err); }
+  try { valid = Core.validateVehicleInput({ ...cur, ...patch }, vehicles, customers, vid); } catch (err) { rethrowCoreError(err); }
   await db.prepare('UPDATE vehicles SET number_plate = ?, type = ?, model = ?, colour = ? WHERE owner_slug = ? AND vehicle_id = ?')
     .bind(valid.number_plate, valid.type, valid.model, valid.colour, slug, vid).run();
   await logAudit(db, slug, actor.role, actor.id, 'owner.updateVehicle', vid, JSON.stringify(valid), actor.deviceId);
@@ -656,15 +666,20 @@ export async function ownerListWorkers(db, slug) {
   return { workers: rows.map(stripHashFields), as_of: nowIstIso() };
 }
 
+function randomFourDigitPin() {
+  return String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, '0');
+}
+
 export async function ownerCreateWorker(db, env, slug, actor, payload) {
-  const name = String((payload && payload.name) || '').trim();
-  const phone = Core.normalisePhone((payload && payload.phone) || '', '91');
+  const fields = (payload && payload.fields && typeof payload.fields === 'object') ? payload.fields : payload;
+  const name = String((fields && fields.name) || '').trim();
+  const phone = Core.normalisePhone((fields && fields.phone) || '', '91');
   if (!name) throw new ApiError('BAD_REQUEST', 'name is required.', false);
   const existing = await readAll(db, 'workers', slug);
   if (existing.some((w) => String(w.name).trim().toLowerCase() === name.toLowerCase())) {
     throw new ApiError('BAD_REQUEST', 'Worker name already exists.', false);
   }
-  const pin = payload.pin ? String(payload.pin).trim() : Core.pickStrongWorkerPin(() => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296);
+  const pin = fields && fields.pin ? String(fields.pin).trim() : Core.pickStrongWorkerPin(randomFourDigitPin);
   if (!/^\d{4}$/.test(pin) || Core.isWeakPin(pin)) throw new ApiError('BAD_REQUEST', 'PIN must be a strong 4-digit PIN.', false);
   const { salt } = requireSecrets(env);
   const wid = Core.nextId('W', existing.map((w) => w.worker_id), 1);
@@ -677,7 +692,7 @@ export async function ownerCreateWorker(db, env, slug, actor, payload) {
 
 export async function ownerResetWorkerPin(db, env, slug, actor, payload) {
   const wid = String((payload && payload.workerId) || '').trim();
-  const pin = payload.pin ? String(payload.pin).trim() : Core.pickStrongWorkerPin(() => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296);
+  const pin = payload.pin ? String(payload.pin).trim() : Core.pickStrongWorkerPin(randomFourDigitPin);
   if (!/^\d{4}$/.test(pin) || Core.isWeakPin(pin)) throw new ApiError('BAD_REQUEST', 'PIN must be a strong 4-digit PIN.', false);
   const { salt } = requireSecrets(env);
   const pinHash = await hashSecret(salt, 'worker', pin);
@@ -744,9 +759,21 @@ export async function ownerChangeVpa(db, env, slug, actor, payload) {
   let newVpa;
   try { newVpa = Core.validateVpa(payload.newVpa); } catch (err) { rethrowCoreError(err); }
   const oldVpa = cur.owner_vpa || '';
+  const oldMasked = Core.maskVpa(oldVpa);
+  const newMasked = Core.maskVpa(newVpa);
   await db.prepare('UPDATE settings SET owner_vpa = ? WHERE owner_slug = ?').bind(newVpa, slug).run();
-  await logAudit(db, slug, actor.role, actor.id, 'owner.changeVpa', 'OWNER', `${Core.maskVpa(oldVpa)} -> ${Core.maskVpa(newVpa)}`, deviceId);
-  return { owner_vpa: newVpa, old_masked: Core.maskVpa(oldVpa), new_masked: Core.maskVpa(newVpa) };
+  await logAudit(db, slug, actor.role, actor.id, 'owner.changeVpa', 'OWNER', `${oldMasked} -> ${newMasked}`, deviceId);
+  const alertMessage = `Security alert: UPI ID for ${cur.business_name || 'your car wash'} was changed from ${oldMasked || '(empty)'} to ${newMasked} at ${nowIstIso()}. If you did not do this, change your owner PIN immediately.`;
+  return {
+    owner_vpa: newVpa,
+    old_masked: oldMasked,
+    new_masked: newMasked,
+    oldMasked,
+    newMasked,
+    whatsapp_number: cur.whatsapp_number || '',
+    default_country_code: cur.default_country_code || '91',
+    alertMessage
+  };
 }
 
 export async function ownerExportCsv(db, slug, payload) {
@@ -769,6 +796,20 @@ export async function ownerExportCsv(db, slug, payload) {
   };
 }
 
+export async function ownerExportMonth(db, slug, payload) {
+  const month = String((payload && payload.month) || previousIstMonth()).trim();
+  const [invExp, payExp] = await Promise.all([
+    ownerExportCsv(db, slug, { month, type: 'invoices' }),
+    ownerExportCsv(db, slug, { month, type: 'payments' })
+  ]);
+  return {
+    month,
+    filenameBase: `carwash-${month}`,
+    invoicesCsv: invExp.csv,
+    paymentsCsv: payExp.csv
+  };
+}
+
 export async function ownerImportDryRun(db, slug, payload) {
   const [customers, vehicles, plans, settings] = await Promise.all([
     readAll(db, 'customers', slug),
@@ -782,35 +823,55 @@ export async function ownerImportDryRun(db, slug, payload) {
     existingVehicles: vehicles,
     plans,
     settings: settings || { invoice_prefix: 'CW', default_country_code: '91' },
-    todayYmd: todayIstYmd()
+    defaultStartDate: (payload && payload.defaultStartDate) || '',
+    today: todayIstYmd()
   });
 }
 
 export async function ownerImportCommit(db, env, slug, actor, payload) {
+  const [customers, vehicles, settings] = await Promise.all([
+    readAll(db, 'customers', slug),
+    readAll(db, 'vehicles', slug),
+    getSettings(db, slug)
+  ]);
   const dry = await ownerImportDryRun(db, slug, payload);
   if (dry.errors && dry.errors.length > 0) {
     throw new ApiError('BAD_REQUEST', 'Import has validation errors.', false);
   }
   const { salt, signingSecret } = requireSecrets(env);
+  const prefix = (settings && settings.invoice_prefix) || 'CW';
+  const custIds = customers.map((c) => c.customer_id);
+  const vehIds = vehicles.map((v) => v.vehicle_id);
   const stmts = [];
-  for (const c of dry.customersToCreate || []) {
-    const token = await deriveReportToken(signingSecret, c.customer_id, 1);
+  let createdCustomers = 0;
+  let createdVehicles = 0;
+
+  for (const grp of dry.groups || []) {
+    const c = grp && grp.customer;
+    if (!c) continue;
+    const cid = Core.nextId(prefix, custIds, 3);
+    custIds.push(cid);
+    const token = await deriveReportToken(signingSecret, cid, 1);
     const tokenHash = await hashSecret(salt, 'customer', token);
     stmts.push(
       db.prepare(
         'INSERT INTO customers (owner_slug, customer_id, name, phone, flat_or_address, plan_code, custom_price, active, start_date, end_date, report_token_hash, token_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-      ).bind(slug, c.customer_id, c.name, c.phone, c.flat_or_address, c.plan_code, String(c.custom_price || ''), 'Y', c.start_date, '', tokenHash, 1)
+      ).bind(slug, cid, c.name, c.phone, c.flat_or_address, c.plan_code, String(c.custom_price || ''), 'Y', c.start_date, '', tokenHash, 1)
     );
-  }
-  for (const v of dry.vehiclesToCreate || []) {
-    stmts.push(
-      db.prepare('INSERT INTO vehicles (owner_slug, vehicle_id, customer_id, number_plate, type, model, colour, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(slug, v.vehicle_id, v.customer_id, v.number_plate, v.type, v.model || '', v.colour || '', 'Y')
-    );
+    createdCustomers += 1;
+    for (const v of grp.vehicles || []) {
+      const vid = Core.nextId('V', vehIds, 3);
+      vehIds.push(vid);
+      stmts.push(
+        db.prepare('INSERT INTO vehicles (owner_slug, vehicle_id, customer_id, number_plate, type, model, colour, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+          .bind(slug, vid, cid, v.number_plate, v.type, v.model || '', v.colour || '', 'Y')
+      );
+      createdVehicles += 1;
+    }
   }
   if (stmts.length > 0) await db.batch(stmts);
-  await logAudit(db, slug, actor.role, actor.id, 'owner.importCommit', slug, JSON.stringify(dry.counts), actor.deviceId);
-  return { counts: dry.counts, created_customers: (dry.customersToCreate || []).length };
+  await logAudit(db, slug, actor.role, actor.id, 'owner.importCommit', slug, JSON.stringify({ rows: dry.counts.rows, customers: createdCustomers, vehicles: createdVehicles }), actor.deviceId);
+  return { counts: dry.counts, created_customers: createdCustomers, created_vehicles: createdVehicles };
 }
 
 export async function ownerGetWelcomeQueue(db, slug) {
@@ -845,5 +906,6 @@ export async function ownerBuildWelcome(db, env, slug, payload) {
       link: reportUrl
     }
   });
-  return { phone: cust.phone, country_code: (settings && settings.default_country_code) || '91', message: msg };
+  const cc = (settings && settings.default_country_code) || '91';
+  return { name: cust.name, phone: cust.phone, country_code: cc, default_country_code: cc, message: msg };
 }

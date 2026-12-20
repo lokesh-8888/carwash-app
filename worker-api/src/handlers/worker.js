@@ -70,10 +70,12 @@ export async function getPhotoFromR2(db, env, slug, actor, payload) {
 
   const row = await db.prepare('SELECT content_type, data_b64 FROM photos WHERE owner_slug = ? AND file_id = ?').bind(slug, fileId).first();
   if (!row) throw new ApiError('NOT_FOUND', 'Photo not found.', false);
+  const contentType = row.content_type || 'image/jpeg';
   return {
     fileId,
-    contentType: row.content_type || 'image/jpeg',
-    base64: row.data_b64
+    contentType,
+    base64: row.data_b64,
+    dataUrl: `data:${contentType};base64,${row.data_b64}`
   };
 }
 
@@ -121,20 +123,29 @@ export async function workerLogWash(db, env, slug, actor, payload) {
   const decision = Core.decideDuplicate({
     washId: validated.washId,
     vehicleId: validated.vehicleId,
-    targetDay,
+    dayIst: targetDay,
     confirmAgain: validated.confirmAgain,
     existingWashes: recentWashes.results || []
   });
-  if (decision.action === 'ALREADY_WASHED') {
-    throw new ApiError('ALREADY_WASHED', `Already washed at ${decision.existing.washed_at}`, false);
+  if (decision.decision === 'ALREADY_WASHED') {
+    throw new ApiError('ALREADY_WASHED', `Already washed at ${decision.existingWashedAt}`, false);
   }
 
   const fileId = await uploadPhotoToR2(env, slug, 'washes', validated.photoBase64);
   const source = validated.day === 'yesterday' ? 'late' : 'app';
 
-  await db.prepare(
-    'INSERT INTO washes (owner_slug, wash_id, vehicle_id, customer_id, worker_id, washed_at, photo_file_id, photo_deleted, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(slug, validated.washId, vehicle.vehicle_id, customer.customer_id, actor.id, resolved.washedAt, fileId, 'N', source).run();
+  try {
+    await db.prepare(
+      'INSERT INTO washes (owner_slug, wash_id, vehicle_id, customer_id, worker_id, washed_at, photo_file_id, photo_deleted, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(slug, validated.washId, vehicle.vehicle_id, customer.customer_id, actor.id, resolved.washedAt, fileId, 'N', source).run();
+  } catch (err) {
+    if (fileId) {
+      try {
+        await env.DB.prepare('DELETE FROM photos WHERE owner_slug = ? AND file_id = ?').bind(slug, fileId).run();
+      } catch {}
+    }
+    throw err;
+  }
 
   await logAudit(db, slug, actor.role, actor.id, 'worker.logWash', validated.washId, `${vehicle.vehicle_id} ${source}`, actor.deviceId);
   const todayRes = await workerListToday(db, slug, actor, { day: validated.day });

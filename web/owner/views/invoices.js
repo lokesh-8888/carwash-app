@@ -60,7 +60,7 @@
             btn.disabled = true;
             var res = await app.api('owner.updateInvoiceAmount', {
                 invoiceRef: inv.invoice_ref,
-                amount: app.el('edit-amt-val').value,
+                newAmount: app.el('edit-amt-val').value,
                 reason: app.el('edit-amt-reason').value.trim()
             });
             btn.disabled = false;

@@ -110,7 +110,8 @@
                 var compressed = await global.WorkerCamera.compressPhoto(file);
                 var b64 = await global.WorkerCamera.blobToBase64(compressed.blob);
                 var upRes = await app.api('uploadPhoto', {
-                    base64: b64,
+                    photoBase64: b64,
+                    contentType: 'image/jpeg',
                     fileName: 'pay_' + requestId + '.jpg',
                     folderMonth: fmt.istDayToday().slice(0, 7)
                 });

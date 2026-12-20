@@ -260,4 +260,80 @@ test('Cloudflare Worker + D1 + R2 full end-to-end flow', async () => {
   const exp = await callApi(env, { action: 'owner.exportCsv', token: ownerTok, month: '2026-11', type: 'invoices' });
   assert.equal(exp.ok, true);
   assert.ok(exp.data.csv.includes(inv.invoice_ref));
+
+  // 8. Regression assertions for the 19-bug fix pass
+  assert.ok(Array.isArray(bundleRes.data.notes), 'getCustomerBundle.notes must be an array');
+
+  const expMonth = await callApi(env, { action: 'owner.exportMonth', token: ownerTok, month: '2026-11' });
+  assert.equal(expMonth.ok, true);
+  assert.ok(expMonth.data.filenameBase && expMonth.data.invoicesCsv.includes(inv.invoice_ref) && typeof expMonth.data.paymentsCsv === 'string');
+
+  const dupWash = await callApi(env, {
+    action: 'worker.logWash',
+    token: workerTok,
+    washId: 'wash_test_dup_0002',
+    vehicleId: vid,
+    photoBase64: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+    capturedAt: new Date().toISOString(),
+    day: 'today'
+  });
+  assert.equal(dupWash.ok, false);
+  assert.equal(dupWash.error.code, 'ALREADY_WASHED');
+
+  const welcomeRes = await callApi(env, { action: 'owner.buildWelcome', token: ownerTok, customerId: cid, origin: 'https://example.test' });
+  assert.equal(welcomeRes.ok, true);
+  assert.equal(welcomeRes.data.name, 'ZZTEST-Ravi');
+  assert.equal(welcomeRes.data.default_country_code, '91');
+
+  const vpaRes = await callApi(env, { action: 'owner.changeVpa', token: ownerTok, pin: '654321', newVpa: 'newtest@upi' });
+  assert.equal(vpaRes.ok, true);
+  assert.ok(vpaRes.data.oldMasked && vpaRes.data.newMasked && vpaRes.data.alertMessage);
+
+  const regenRes = await callApi(env, { action: 'owner.regenerateCustomerToken', token: ownerTok, customerId: cid });
+  assert.equal(regenRes.ok, true);
+
+  const nestedPlan = await callApi(env, {
+    action: 'owner.createPlan',
+    token: ownerTok,
+    fields: { plan_code: 'SUV', label: 'SUV Wash', price: 600, active: 'Y' }
+  });
+  assert.equal(nestedPlan.ok, true);
+  assert.equal(nestedPlan.data.plan.plan_code, 'SUV');
+
+  const nestedPlanUpd = await callApi(env, {
+    action: 'owner.updatePlan',
+    token: ownerTok,
+    planCode: 'SUV',
+    patch: { label: 'SUV Plus', price: 650, active: 'Y' }
+  });
+  assert.equal(nestedPlanUpd.ok, true);
+  assert.equal(nestedPlanUpd.data.plan.price, 650);
+
+  const nestedWorker = await callApi(env, {
+    action: 'owner.createWorker',
+    token: ownerTok,
+    fields: { name: 'ZZTEST-AutoPin', phone: '9876543222' }
+  });
+  assert.equal(nestedWorker.ok, true);
+  assert.match(nestedWorker.data.pin, /^\d{4}$/);
+
+  const startDateBlocked = await callApi(env, {
+    action: 'owner.updateCustomer',
+    token: ownerTok,
+    customerId: cid,
+    patch: { start_date: '2026-11-15' }
+  });
+  assert.equal(startDateBlocked.ok, false);
+  assert.equal(startDateBlocked.error.code, 'BAD_REQUEST');
+
+  const uploadCompat = await callApi(env, {
+    action: 'uploadPhoto',
+    token: ownerTok,
+    base64: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+    contentType: 'image/jpeg'
+  });
+  assert.equal(uploadCompat.ok, true);
+  const compatPhotoRes = await callApi(env, { action: 'getPhoto', token: ownerTok, fileId: uploadCompat.data.fileId });
+  assert.equal(compatPhotoRes.ok, true);
+  assert.ok(compatPhotoRes.data.dataUrl.startsWith('data:image/jpeg;base64,'));
 });

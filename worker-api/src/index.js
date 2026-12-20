@@ -50,7 +50,7 @@ async function dispatch(db, env, slug, action, payload) {
     case 'worker.listToday': return workerListToday(db, slug, actor, payload);
     case 'worker.logWash': return workerLogWash(db, env, slug, actor, payload);
     case 'worker.myCount': return workerMyCount(db, slug, actor, payload);
-    case 'uploadPhoto': return { fileId: await uploadPhotoToR2(env, slug, 'uploads', payload.photoBase64, payload.contentType) };
+    case 'uploadPhoto': return { fileId: await uploadPhotoToR2(env, slug, 'uploads', payload.photoBase64 || payload.base64, payload.contentType) };
     case 'getPhoto': return getPhotoFromR2(db, env, slug, actor, payload);
 
     case 'customer.report': return customerReport(db, slug, actor, payload);
@@ -96,7 +96,8 @@ async function dispatch(db, env, slug, action, payload) {
     case 'owner.buildReminder': return Owner.ownerBuildReminder(db, env, slug, payload);
     case 'owner.logReminder': return Owner.ownerAddFollowup(db, slug, actor, { ...payload, note: `Reminder sent (${payload.invoiceRef || ''})` }, 'reminder');
     case 'owner.getReportLink': return Owner.ownerGetReportLink(db, env, slug, payload);
-    case 'owner.regenerateReportLink': return Owner.ownerRegenerateReportLink(db, env, slug, actor, payload);
+    case 'owner.regenerateReportLink':
+    case 'owner.regenerateCustomerToken': return Owner.ownerRegenerateReportLink(db, env, slug, actor, payload);
     case 'owner.createWorker': return Owner.ownerCreateWorker(db, env, slug, actor, payload);
     case 'owner.resetWorkerPin': return Owner.ownerResetWorkerPin(db, env, slug, actor, payload);
     case 'owner.deactivateWorker': return Owner.ownerSetWorkerActive(db, slug, actor, payload, 'N');
@@ -106,6 +107,7 @@ async function dispatch(db, env, slug, action, payload) {
     case 'owner.changeVpa': return Owner.ownerChangeVpa(db, env, slug, actor, payload);
     case 'owner.changePin': return ownerChangePin(db, env, slug, actor, payload);
     case 'owner.exportCsv': return Owner.ownerExportCsv(db, slug, payload);
+    case 'owner.exportMonth': return Owner.ownerExportMonth(db, slug, payload);
     case 'owner.importDryRun': return Owner.ownerImportDryRun(db, slug, payload);
     case 'owner.importCommit': return Owner.ownerImportCommit(db, env, slug, actor, payload);
     case 'owner.getWelcomeQueue': return Owner.ownerGetWelcomeQueue(db, slug);
@@ -166,20 +168,25 @@ export default {
     const settingsRes = await env.DB.prepare('SELECT * FROM settings').all();
     for (const s of settingsRes.results || []) {
       const slug = s.owner_slug;
-      // 1. 90-day R2 photo cleanup
-      const retention = Number(s.photo_retention_days || 90);
-      const washesRes = await env.DB.prepare('SELECT wash_id, photo_file_id, photo_deleted, washed_at FROM washes WHERE owner_slug = ? AND photo_deleted = ?')
-        .bind(slug, 'N').all();
-      const toDelete = (washesRes.results || []).filter((w) =>
-        w.photo_file_id && Core.photoState({ wash: w, retentionDays: retention, today: todayYmd }) === 'removed'
-      );
-      for (const w of toDelete) {
-        await env.DB.prepare('DELETE FROM photos WHERE owner_slug = ? AND file_id = ?').bind(slug, w.photo_file_id).run();
-        await env.DB.prepare('UPDATE washes SET photo_deleted = ? WHERE owner_slug = ? AND wash_id = ?').bind('Y', slug, w.wash_id).run();
-      }
-      // 2. Monthly billing check
-      if (todayDay === Number(s.billing_day || 1)) {
-        await Owner.ownerRunInvoices(env.DB, slug, { role: 'system', id: 'CRON', deviceId: '' }, {});
+      try {
+        // 1. 90-day photo cleanup
+        const retention = Number(s.photo_retention_days || 90);
+        const washesRes = await env.DB.prepare('SELECT wash_id, photo_file_id, photo_deleted, washed_at FROM washes WHERE owner_slug = ? AND photo_deleted = ?')
+          .bind(slug, 'N').all();
+        const toDelete = (washesRes.results || []).filter((w) =>
+          w.photo_file_id && Core.photoState({ wash: w, retentionDays: retention, today: todayYmd }) === 'removed'
+        );
+        for (const w of toDelete) {
+          await env.DB.prepare('DELETE FROM photos WHERE owner_slug = ? AND file_id = ?').bind(slug, w.photo_file_id).run();
+          await env.DB.prepare('UPDATE washes SET photo_deleted = ? WHERE owner_slug = ? AND wash_id = ?').bind('Y', slug, w.wash_id).run();
+        }
+        await env.DB.prepare('UPDATE settings SET last_cleanup_at = ? WHERE owner_slug = ?').bind(nowIstIso(), slug).run();
+        // 2. Monthly billing check
+        if (todayDay === Number(s.billing_day || 1)) {
+          await Owner.ownerRunInvoices(env.DB, slug, { role: 'system', id: 'CRON', deviceId: '' }, {});
+        }
+      } catch (err) {
+        console.error(JSON.stringify({ event: 'scheduled_owner_error', slug, message: String(err && err.message || err) }));
       }
     }
   }
