@@ -7,7 +7,7 @@
 
 'use strict';
 
-var CACHE_NAME = 'cw-worker-v0.0.9';
+var CACHE_NAME = 'cw-worker-v0.0.10';
 var SHELL_ASSETS = [
     '/worker/',
     '/worker/index.html',
@@ -68,7 +68,7 @@ self.addEventListener('fetch', function (event) {
 
     var url = new URL(req.url);
     if (url.origin !== self.location.origin) {
-        // Never intercept cross-origin requests (Apps Script API)
+        // Never intercept cross-origin requests (Worker API)
         return;
     }
 

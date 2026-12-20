@@ -118,7 +118,12 @@ export async function recomputeAndPersistCustomers(db, slug, customerIds) {
 
 export function base64ToBytes(b64) {
   const clean = String(b64 || '').replace(/^data:[^;]+;base64,/, '').trim();
-  const bin = atob(clean);
+  let bin;
+  try {
+    bin = atob(clean);
+  } catch {
+    throw new ApiError('BAD_REQUEST', 'Invalid base64 photo data.', false);
+  }
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
