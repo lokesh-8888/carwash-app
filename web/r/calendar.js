@@ -179,7 +179,7 @@
         ariaState = t('r.legend_washed');
       } else if (dayObj.state === 'not_washed') {
         stateCls = 'day-missed';
-        mark = '\u00D7';
+        mark = '\u25CB';
         ariaState = t('r.legend_not_washed');
       } else if (dayObj.state === 'not_recorded') {
         stateCls = 'day-not-recorded';
@@ -227,7 +227,7 @@
 
         [
           { cls: 'day-washed', mark: '\u2713', label: t('r.legend_washed') },
-          { cls: 'day-missed', mark: '\u00D7', label: t('r.legend_not_washed') },
+          { cls: 'day-missed', mark: '\u25CB', label: t('r.legend_not_washed') },
           { cls: 'day-inactive', mark: '\u2013', label: t('r.legend_not_active') },
           { cls: 'day-not-recorded', mark: '\u2022', label: t('r.legend_not_recorded') }
         ].forEach(function (item) {

@@ -588,9 +588,9 @@ button.cal-cell {
 }
 
 .day-missed {
-    background: var(--bad-bg);
-    border-color: var(--bad-line);
-    color: var(--bad-ink);
+    background: var(--surface-soft);
+    border-color: var(--line);
+    color: #64748b;
 }
 
 .day-future {
