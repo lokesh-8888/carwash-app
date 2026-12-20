@@ -110,15 +110,18 @@
         });
 
         var res = await app.api('owner.listDues', { filter: filter });
+        var listWrap = app.el('dues-list-wrap');
+        var searchEl = app.el('dues-search');
+        if (!listWrap || !searchEl) return;
         if (!res.ok) {
-            app.el('dues-list-wrap').innerHTML = '<div class="card">Could not load dues list.</div>';
+            listWrap.innerHTML = '<div class="card">Could not load dues list.</div>';
             app.showError(app.plainError(res.error), render);
             return;
         }
 
         cachedRows = res.data.rows || [];
         app.setLastUpdated(res.data.as_of);
-        renderList(app.el('dues-search').value);
+        renderList(searchEl.value);
     }
 
     global.OwnerDuesView = { render: render };
